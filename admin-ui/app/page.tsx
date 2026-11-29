@@ -378,11 +378,14 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     return true;
   };
 
-  const setPlayerPin = async (userId: string, username: string) => {
-    const password = window.prompt(fmtText(t.players.pinPrompt, { username }));
-    if (!password) return;
-    const res = await postJson(`/api/users/${userId}/password`, { password });
+  // A dialog with a hidden field typed twice (window.prompt showed the PIN in plain text at the desk)
+  const [pinFor, setPinFor] = useState<{ id: string; username: string } | null>(null);
+  const setPlayerPin = (userId: string, username: string) => setPinFor({ id: userId, username });
+  const savePlayerPin = async (password: string) => {
+    if (!pinFor) return false;
+    const res = await postJson(`/api/users/${pinFor.id}/password`, { password });
     toast(res.ok ? t.players.pinChanged : `${t.common.errorPrefix}: ${await errorText(res)}`, res.ok ? 'success' : 'error');
+    return res.ok;
   };
 
 
@@ -935,6 +938,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       {/* Modals */}
       {zoneModal && <ZoneModal onClose={() => setZoneModal(false)} onCreate={createZone} />}
       {playerModal && <PlayerModal onClose={() => setPlayerModal(false)} onCreate={createPlayer} />}
+      {pinFor && <PinDialog username={pinFor.username} onClose={() => setPinFor(null)} onSave={savePlayerPin} />}
       {startDialog && (
         <StartSessionDialog device={startDialog} tariffs={tariffs} players={playersByName} toast={toast} canGiveFree={can.management}
           reservation={startDialog.reservation} canOverride={can.management}
@@ -1048,6 +1052,42 @@ function PlayerModal({ onClose, onCreate }: { onClose: () => void; onCreate: (us
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
           <button type="submit" className="btn btn-primary" disabled={busy || !username.trim() || password.length < 4}>{t.common.create}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function PinDialog({ username, onClose, onSave }: { username: string; onClose: () => void; onSave: (pin: string) => Promise<boolean> }) {
+  const [pin, setPin] = useState('');
+  const [pin2, setPin2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ready = pin.length >= 4 && pin === pin2;
+  const save = async () => {
+    setBusy(true);
+    const ok = await onSave(pin);
+    setBusy(false);
+    if (ok) onClose();
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <form className="modal" role="dialog" aria-modal="true" aria-labelledby="pin-title" onClick={e => e.stopPropagation()}
+        onSubmit={e => { e.preventDefault(); if (!busy && ready) save(); }}>
+        <div className="modal-title" id="pin-title">🔑 {t.players.pin} · @{username}</div>
+        <div className="auth-sub">{fmtText(t.players.pinPrompt, { username })}</div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="pin-new">{t.players.pin}</label>
+          <input id="pin-new" className="form-input" type="password" autoComplete="new-password" value={pin} onChange={e => setPin(e.target.value)} autoFocus />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="pin-repeat">{t.settings.repeatPin}</label>
+          <input id="pin-repeat" className="form-input" type="password" autoComplete="new-password" value={pin2} onChange={e => setPin2(e.target.value)} />
+          {pin2.length >= pin.length && pin2 !== pin && <div className="auth-error" role="alert">{t.settings.pinMismatch}</div>}
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !ready}>{t.save}</button>
         </div>
       </form>
     </div>
