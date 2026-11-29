@@ -862,6 +862,31 @@ from the game grid. Admin UI as Tech and as Cashier. On the PC, Task Manager as 
 - [ ] Offline: shut the PC down: the map menu has no 📋 Processes; Devices → 📋 says "The PC is offline"
 - [ ] UA / EN, and a phone browser: the rows are cards, the confirmation buttons fit the screen
 
+### Test 31: Fixes of the Windows Test of 2026-11-30 (1fb7fdf)
+Bench as in Test 30 (kiosk mode, the agent as LocalService, agent and lock screen of this version). The command rows are in
+the database of the server (`Commands`: Status, Result).
+- [ ] Staff message on a locked PC without a session (MEDIUM 1): map → the PC → Message "Test 31 locked". Within about 3 s
+      the notice "ПОВІДОМЛЕННЯ ВІД ПЕРСОНАЛУ" with the text shows at the top, above the lock screen; the login form still takes
+      the mouse. OK closes it; without OK it closes after about 1 minute. agent.log: "Staff message (14 characters): handed to
+      the lock screen", then "Staff message: shown on the lock screen"; the command row is `done` / `shown`
+- [ ] Staff message in a session, Notepad in front (and a borderless full-screen game if the bench has one): the notice shows
+      on top; typing goes on in Notepad (the notice does not take the keyboard); it closes after about 1 minute. It never comes
+      back after it closed
+- [ ] Plain text: send `<Bold>x</Bold> _a &amp;` (it shows exactly so) and a text of 2000 characters in 20 lines (at most 8
+      lines and 500 characters, "…" at the end). Two messages within a few seconds: the second replaces the first
+- [ ] No lock screen (nobody signed in to Windows, `logoff 1`): Message → after about 8 s the command row is `failed` /
+      `lock_screen_unavailable`; agent.log WARN "Staff message: the lock screen did not answer in 8 s"
+- [ ] Shell processes (LOW 2): on Windows 11 the process list shows ShellHost, CrossDeviceResume, sihost, ctfmon,
+      TextInputHost, StartMenuExperienceHost, SearchHost, RuntimeBroker and the other shell rows as 🔒 System, without End;
+      the kill API with the name "ShellHost" answers 409 `process_protected`
+- [ ] Audit (LOW 3): as Cashier `POST /api/devices/{id}/processes/kill` with a pid and a name answers 403
+      `processes_forbidden`, and the audit log has `device.process_kill` "Process … (pid …) on <PC>: refused, only the owner, a
+      manager or a technician may end a process" with the cashier as the actor. 400 `bad_kill_request` and 409 `pc_offline`
+      give no entry
+- [ ] Installer (LOW 4): see 25.4, "Update without `-ServerUrl`"
+- [ ] Tooltip (LOW 5): in a session hold the mouse still over a game tile until its tooltip shows, then end the session in the
+      admin UI: the lock screen shows without the tooltip
+
 ## Known Issues / Debug
 - If device doesn't appear: check `C:\ProgramData\ClubAgent\agent_heartbeat.txt` timestamp updates and
   `C:\ProgramData\ClubAgent\logs\agent.log`
