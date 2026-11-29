@@ -189,15 +189,18 @@ public sealed class DemoModeTests : IDisposable
         var pc = seed.Pcs.First(p => !p.AlwaysOffline);
 
         var messageId = Enqueue(pc.Id, CommandTypes.Message, new { text = "Your session ends in 5 minutes" });
+        var emptyId = Enqueue(pc.Id, CommandTypes.Message, new { text = "  " });
         var unknownId = Enqueue(pc.Id, "format_c");
         await TickAsync(sim, now.AddSeconds(1));
         await TickAsync(sim, now.AddSeconds(3));
 
         await using var db = _testDb.NewContext();
         var message = await db.Commands.SingleAsync(c => c.Id == messageId);
+        var empty = await db.Commands.SingleAsync(c => c.Id == emptyId);
         var unknown = await db.Commands.SingleAsync(c => c.Id == unknownId);
-        Assert.Equal("done", message.Status);
-        Assert.Contains("Your session ends in 5 minutes", message.Result);
+        // As the real agent (Windows test 2026-11-30, MEDIUM 1): the acknowledgement says that the lock screen showed it
+        Assert.Equal(("done", StaffMessages.Shown), (message.Status, message.Result));
+        Assert.Equal(("failed", RemoteProcessErrors.BadRequest), (empty.Status, empty.Result));
         Assert.Equal("ignored", unknown.Status);
     }
 

@@ -84,6 +84,7 @@ public partial class MainWindow
         if (mode == GuardMode.Off)
         {
             _closer.Plan(Array.Empty<GuardWindow>(), OwnGuardContext(), mode, DateTimeOffset.UtcNow); // forget pending closes
+            RaiseStaffNotice(); // a staff message stays above a game in the session
             return;
         }
         try
@@ -96,8 +97,9 @@ public partial class MainWindow
             foreach (var hwnd in plan.Close) PostMessage(hwnd, WmClose, 0, 0);
             foreach (var pid in plan.Terminate) _processes.Kill(pid, entireTree: false);
 
-            // On top of the top-most band (owned windows such as the staff PIN dialog stay above their owner)
+            // On top of the top-most band (owned windows such as the staff PIN dialog stay above their owner), then a staff message above it
             SetWindowPos(own, HwndTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+            RaiseStaffNotice();
             KeepForeground(facts);
         }
         catch (Exception)

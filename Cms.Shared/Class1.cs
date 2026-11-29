@@ -12,6 +12,7 @@ public static class CommandTypes
     /// <summary>Shutdown of the PC (shutdown /s); Wake-on-LAN starts it again.</summary>
     public const string Shutdown = "shutdown";
     public const string Logoff = "logoff";
+    /// <summary>A staff message for the screen of the PC (payload {"text"}): the lock screen shows it (Cms.Shared.StaffMessages).</summary>
     public const string Message = "message";
     public const string SessionSet = "session_set";
     /// <summary>

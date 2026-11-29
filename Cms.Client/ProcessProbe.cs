@@ -5,9 +5,10 @@ using Cms.Shared;
 namespace Cms.Client;
 
 /// <summary>
-/// Decides which process jobs of the agent (state.json, Cms.Shared.ProcessJob) the lock screen runs: each job once, only while it is
-/// fresh (the clocks of the agent and the lock screen are the same PC), a known kind, and a kill only with a target. A job that the
-/// lock screen saw once is never run again, also when the agent keeps it in state.json for a few more seconds.
+/// Decides which jobs of the agent (state.json, Cms.Shared.ProcessJob) the lock screen runs: each job once, only while it is
+/// fresh (the clocks of the agent and the lock screen are the same PC), a known kind, a kill only with a target, a staff message
+/// only with a text. A job that the lock screen saw once is never run again, also when the agent keeps it in state.json for a
+/// few more seconds (a staff message shows once).
 /// </summary>
 public sealed class ProcessJobTrigger
 {
@@ -29,7 +30,8 @@ public sealed class ProcessJobTrigger
             Remember(job.Id);
             var age = now - job.RequestedUtc;
             if (age > MaxAge || age < -MaxAge) continue;
-            if (job.Kind == ProcessJobKinds.List || (job.Kind == ProcessJobKinds.Kill && job.Target != null)) due.Add(job);
+            if (job.Kind == ProcessJobKinds.List || (job.Kind == ProcessJobKinds.Kill && job.Target != null) ||
+                (job.Kind == ProcessJobKinds.Message && !string.IsNullOrWhiteSpace(job.Text))) due.Add(job);
         }
         return due;
     }
@@ -40,6 +42,42 @@ public sealed class ProcessJobTrigger
         _order.Enqueue(id);
         while (_order.Count > MaxRemembered) _handled.Remove(_order.Dequeue());
     }
+}
+
+/// <summary>
+/// The acknowledgement of a lock screen job (the agent, Worker.Processes.cs). The process jobs answer JSON for the server
+/// (DeviceProcessesController): the list, the kill result or {"error": code}. A staff message answers a plain code: "shown", or
+/// "lock_screen_unavailable" when the lock screen did not answer in time (nobody signed in to Windows, or no lock screen runs).
+/// </summary>
+public static class ProcessJobAnswers
+{
+    /// <summary>True when the answer of the lock screen fits the job: a list, a kill result, "shown" for a message, or an error.</summary>
+    public static bool Fits(string kind, string? result)
+    {
+        if (RemoteProcesses.ParseError(result) != null) return true;
+        return kind switch
+        {
+            ProcessJobKinds.List => RemoteProcesses.ParseList(result) != null,
+            ProcessJobKinds.Kill => RemoteProcesses.ParseKill(result) != null,
+            ProcessJobKinds.Message => result == StaffMessages.Shown,
+            _ => false
+        };
+    }
+
+    /// <summary>Status and Result from the answer of the lock screen; null = no answer in time.</summary>
+    public static (string Status, string Result) Ack(string kind, string? answer)
+    {
+        if (kind == ProcessJobKinds.Message)
+        {
+            if (answer == StaffMessages.Shown) return ("done", StaffMessages.Shown);
+            return ("failed", answer == null ? RemoteProcessErrors.LockScreenUnavailable : RemoteProcesses.ParseError(answer) ?? RemoteProcessErrors.BadAnswer);
+        }
+        if (answer == null) return ("failed", RemoteProcesses.Error(RemoteProcessErrors.LockScreenUnavailable));
+        return (RemoteProcesses.ParseError(answer) == null ? "done" : "failed", answer);
+    }
+
+    /// <summary>The Result of a job that the agent refuses at once (bad_request, busy).</summary>
+    public static string Failure(string kind, string code) => kind == ProcessJobKinds.Message ? code : RemoteProcesses.Error(code);
 }
 
 /// <summary>

@@ -44,6 +44,8 @@ public static class ProcessJobKinds
 {
     public const string List = "list";
     public const string Kill = "kill";
+    /// <summary>Show a staff message (ProcessJob.Text, Cms.Shared.StaffMessages); the answer is StaffMessages.Shown.</summary>
+    public const string Message = "message";
 }
 
 /// <summary>
@@ -76,8 +78,9 @@ public sealed record KillResult(string Outcome, int Pid, string Name, string? Re
 
 /// <summary>
 /// A job of the agent for the lock screen, in state.json. The agent runs as LocalService in session 0: it cannot read the window
-/// titles of the player's session or end the player's processes. The lock screen runs as the player in that session; it does the
-/// job and sends the result back through the pipe (Cms.Client.PipeOps.ProcessResult).
+/// titles of the player's session, end the player's processes or show a window there. The lock screen runs as the player in that
+/// session; it does the job (a process list, a kill, a staff message) and sends the result back through the pipe
+/// (Cms.Client.PipeOps.ProcessResult).
 /// </summary>
 public sealed class ProcessJob
 {
@@ -85,6 +88,8 @@ public sealed class ProcessJob
     public Guid Id { get; init; }
     public string Kind { get; init; } = ProcessJobKinds.List;
     public KillTarget? Target { get; init; }
+    /// <summary>The text of a staff message (ProcessJobKinds.Message), cleaned by StaffMessages.Clean.</summary>
+    public string? Text { get; init; }
     public DateTimeOffset RequestedUtc { get; init; }
 }
 

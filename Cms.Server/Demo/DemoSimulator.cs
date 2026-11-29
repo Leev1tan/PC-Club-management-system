@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Cms.Server.Auth;
 using Cms.Server.Billing;
 using Cms.Server.Controllers;
@@ -325,7 +324,8 @@ public sealed class DemoSimulator
             case CommandTypes.Logoff:
                 return ("done", "Sent to the lock screen: it logs off the player's Windows session");
             case CommandTypes.Message:
-                return ("done", "Message shown: " + Truncate(ReadMessageText(cmd.Payload), 200));
+                // As the real agent: the lock screen showed it ("shown"); a message without a text is a bad request
+                return StaffMessages.ParseText(cmd.Payload) == null ? ("failed", RemoteProcessErrors.BadRequest) : ("done", StaffMessages.Shown);
             case CommandTypes.Restart:
                 pc.RestartingUntilUtc = now + RestartDowntime + TimeSpan.FromSeconds(_rng.Next(0, 10));
                 _logger.LogInformation("Demo: {Host} restarts", pc.Info.Hostname);
@@ -699,17 +699,7 @@ public sealed class DemoSimulator
         _logger.LogInformation("Demo: emergency PIN unlock reported by {Host}", device.Hostname);
     }
 
-    private static string ReadMessageText(object? payload)
-    {
-        if (payload is JsonElement { ValueKind: JsonValueKind.Object } obj &&
-            obj.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String)
-            return text.GetString() ?? string.Empty;
-        if (payload is JsonElement { ValueKind: JsonValueKind.String } str)
-            return str.GetString() ?? string.Empty;
-        return payload?.ToString() ?? string.Empty;
-    }
 
-    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max] + "...";
 
     private sealed class PcState(SimulatedPc info)
     {

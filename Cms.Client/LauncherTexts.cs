@@ -147,6 +147,8 @@ public sealed class LauncherTexts
     public required string PinDialogHeader { get; init; }
     public required string PinUnlocked { get; init; }
     public required string PinWrong { get; init; }
+    /// <summary>The title of the notice with a staff message (the "message" command of the admin UI).</summary>
+    public required string StaffMessageTitle { get; init; }
     public required string Done { get; init; }
     public required string Error { get; init; }
     public required string Ok { get; init; }
@@ -274,6 +276,7 @@ public sealed class LauncherTexts
         PinDialogHeader = "PIN ПЕРСОНАЛУ",
         PinUnlocked = "Розблоковано персоналом.\n\nРозблокування діє до наступного блокування від сервера.",
         PinWrong = "Невірний PIN.",
+        StaffMessageTitle = "ПОВІДОМЛЕННЯ ВІД ПЕРСОНАЛУ",
         Done = "Готово",
         Error = "Помилка",
         Ok = "[ OK ]",
@@ -401,6 +404,7 @@ public sealed class LauncherTexts
         PinDialogHeader = "STAFF PIN",
         PinUnlocked = "Unlocked by the staff.\n\nThe unlock lasts until the server locks the PC again.",
         PinWrong = "Wrong PIN.",
+        StaffMessageTitle = "MESSAGE FROM THE STAFF",
         Done = "Done",
         Error = "Error",
         Ok = "[ OK ]",

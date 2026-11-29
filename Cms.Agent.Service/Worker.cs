@@ -1077,13 +1077,14 @@ public partial class Worker : BackgroundService
         {
             string status = "done";
             string? result = null;
-            var later = false; // a process job: acknowledged when the lock screen answers (Worker.Processes.cs)
+            var later = false; // a lock screen job: acknowledged when the lock screen answers (Worker.Processes.cs)
             try
             {
                 switch (cmd.Type?.ToLowerInvariant())
                 {
                     case CommandTypes.Processes:
                     case CommandTypes.Kill:
+                    case CommandTypes.Message:
                         if (StartProcessJob(http, cmd, ct) is { } now) (status, result) = now;
                         else later = true;
                         break;
@@ -1101,9 +1102,6 @@ public partial class Worker : BackgroundService
                         break;
                     case CommandTypes.Logoff:
                         result = ForwardLogoff();
-                        break;
-                    case CommandTypes.Message:
-                        _logger.LogInformation("MESSAGE: {Text}", cmd.Payload?.ToString() ?? "");
                         break;
                     case CommandTypes.SessionSet:
                         HandleSessionSet(cmd.Payload);
@@ -1311,7 +1309,7 @@ public partial class Worker : BackgroundService
         public LogoffRequest? Logoff { get; init; }
         /// <summary>The reservation that holds the PC now ("Reserved for ... at HH:mm").</summary>
         public ClientReservationInfo? Reservation { get; init; }
-        /// <summary>Process jobs for the lock screen (the process list or a kill of the admin UI); null when there is none.</summary>
+        /// <summary>Jobs for the lock screen (the process list, a kill, a staff message); null when there is none.</summary>
         public IReadOnlyList<ProcessJob>? ProcessJobs { get; init; }
     }
 

@@ -227,7 +227,7 @@ The server also sends `lock` when a PC registers with the enrollment token or st
 | `restart` | Reboot in 5 seconds (`shutdown /r /t 5`; Owner, Manager, Tech) |
 | `shutdown` | Shut down in 5 seconds (`shutdown /s /t 5`; Owner, Manager, Tech; only through `/power`) |
 | `logoff` | Log off the player's Windows session. The agent is a service in session 0 (LocalService) and cannot do it; it puts a request into `state.json` for one minute, and the lock screen (in the player's session) logs the session off once (`ExitWindowsEx`, forced; `Cms.Client.LogoffTrigger`: only a fresh request made after this lock screen started). On a kiosk PC the agent then restarts Windows when the session has ended: Windows 11 signs ClubUser in only at the start (`Cms.Client.KioskRestartPolicy`; the agent also restarts a kiosk PC after 120 s without a signed-in user, at most 3 times in 60 min) |
-| `message` | Log message (UI popup planned) |
+| `message` | Show a staff message on the screen of the PC. Payload `{"text"}`. The agent (LocalService, session 0) cannot show a window: it hands the text to the lock screen as a job in `state.json` (like `processes`), and the lock screen shows it once on top, locked or in a session. Acknowledged `done` / `shown`, or `failed` / `lock_screen_unavailable` after 8 s without an answer (see [Staff message](#staff-message)) |
 | `session_set` | Set the session end time; `{"endUtc": null}` = no end (open-ended or paused session). It does not unlock |
 | `processes` | The process list of the PC. The agent hands it to the lock screen and acknowledges the command with the list (see [Remote process list and kill](#remote-process-list-and-kill)); only through `POST /api/devices/{id}/processes` |
 | `kill` | End a process with its child processes. Payload `{"pid", "name", "startedUtc"}`; the lock screen checks them again (PID reuse) and never ends a protected process; only through `POST /api/devices/{id}/processes/kill` |
@@ -650,6 +650,26 @@ Tech only: window titles can show private data of the player (a cashier gets 403
   with the lock screen running. A program that runs elevated or as another user cannot be ended by the lock screen ("failed",
   with the text of Windows). A kill result that comes after the 12 s wait is stored in the command row only; its audit entry
   says that the PC did not answer in time.
+
+## Staff message
+
+Staff send a message to the screen of a PC (map → Message; `POST /api/devices/{id}/commands` with type `message`, all staff;
+audited as `device.command` with the first 200 characters). Windows test 2026-11-30 (MEDIUM 1): before, the agent only wrote
+it to agent.log.
+
+- **Path.** The same as the process jobs: the agent puts a job `{"kind":"message","text"}` into `state.json`
+  (`Cms.Shared.ProcessJob`), the lock screen takes it once (`Cms.Client.ProcessJobTrigger`, fresh for 15 s) and answers
+  `shown` through the pipe (`process_result`, only from the installed lock screen). The agent acknowledges the command `done` /
+  `shown`, or `failed` / `lock_screen_unavailable` when the lock screen does not answer in 8 s (nobody signed in to Windows, or
+  no lock screen runs), `bad_request` for a message without a text, `busy` with 4 open jobs (`Cms.Client.ProcessJobAnswers`).
+  agent.log gets the length of the text, never the text.
+- **Text** (`Cms.Shared.StaffMessages`, tested on Linux). Plain text: no control characters (a tab is a space), no direction
+  overrides or isolates, at most 8 lines and 500 characters ("…" at a cut). The lock screen puts it into `TextBlock.Text`, which
+  never parses markup.
+- **Notice** (`Cms.Launcher/StaffMessageNotice`). A top-most window at the top of the screen, in the club language and theme,
+  with an OK button; it closes by itself after 60 s. It never takes the focus, so a game keeps the keyboard. The lock guard puts
+  it above the lock screen every second while locked, and above a top-most game in a session. A new message replaces the open
+  one. Limit: a game in exclusive full-screen mode can hide it until the player leaves the game (Alt+Tab).
 
 ## Communication Flow
 
