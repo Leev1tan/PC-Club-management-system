@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AuthStatus, Me, api, errorText, getJson, permissions, postJson, setUnauthorizedHandler } from './api';
+import { AuthStatus, Me, api, errorText, getJson, isOffline, permissions, postJson, setUnauthorizedHandler } from './api';
 import { LangSwitch, LoginScreen, SetupScreen, roleLabel } from './auth';
 import { AnalyticsTab } from './analytics-tab';
 import { AuditTab, SettingsTab, StaffTab } from './admin-tabs';
@@ -184,6 +184,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [loading, setLoading] = useState(true);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
+  const [offline, setOffline] = useState(false); // the last refresh did not reach the server
   const [zoneFilter, setZoneFilter] = useState<string | null>(null);
   const [, setCurrencyRev] = useState(0); // a new club currency renders every screen again
   const [sessionFilter, setSessionFilter] = useState<'all' | 'active' | 'ended'>('all');
@@ -222,15 +223,18 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         setNewOrders(q.newCount);
       });
     }
-    const [d, z, t, u, s, r, who] = await Promise.all([
+    const [d, z, t, u, s, r, meRes] = await Promise.all([
       getJson<Device[]>('/api/devices'),
       getJson<Zone[]>('/api/zones'),
       can.frontDesk ? getJson<Tariff[]>('/api/tariffs') : Promise.resolve(null),
       can.frontDesk ? getJson<User[]>('/api/users') : Promise.resolve(null),
       can.frontDesk ? getJson<Session[]>('/api/sessions') : Promise.resolve(null),
       can.management ? getJson<Revenue>('/api/sessions/revenue') : Promise.resolve(null),
-      getJson<Me>('/api/auth/me'),
+      api('/api/auth/me'),
     ]);
+    // Without the server the screen keeps the old data: the banner says so
+    setOffline(isOffline(meRes));
+    const who = meRes.ok ? (await meRes.json().catch(() => null)) as Me | null : null;
     // The owner may change the club currency at any time: every screen follows within one refresh
     if (who && setCurrency(who.currency)) setCurrencyRev(v => v + 1);
     if (d) setDevices(d);
@@ -907,6 +911,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             {` · ${t.banner.simulated}`}
           </div>
         )}
+        {offline && <div className="auth-error offline-banner" role="alert">{t.common.offline}</div>}
         <div className="top-bar">
           <span className="top-bar-title">
             {tabs.find(t => t.id === activeTab)?.icon} {tabs.find(t => t.id === activeTab)?.label}

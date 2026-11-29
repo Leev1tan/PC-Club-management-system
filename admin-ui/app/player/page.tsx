@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { LangSwitch } from '../auth';
-import { api, postJson } from '../api';
+import { api, isOffline, postJson } from '../api';
 import { cash, clubClock, clubDateTime, fmt, lang, ledgerTypeLabel, setClubZone, setCurrency, t } from '../i18n';
 import { ClubThemeProvider, useClubTheme } from '../theme';
 
@@ -69,6 +69,7 @@ function PlayerContent() {
     try {
       const res = await postJson('/api/player/login', { username: username.trim(), pin });
       if (res.ok) { setPin(''); await loadMe(); return; }
+      if (isOffline(res)) { setError(t.common.unreachable); return; }
       if (res.status === 429) {
         const body = await res.json().catch(() => null) as { code?: string; args?: string[] } | null;
         setError(body?.code === 'login_locked' ? fmt(t.portal.locked, { min: body.args?.[0] ?? '15' }) : t.portal.tooMany);

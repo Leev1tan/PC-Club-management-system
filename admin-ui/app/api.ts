@@ -41,10 +41,22 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   const headers = new Headers(init.headers);
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-CCMS-CSRF', '1');
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const res = await fetch(`${API}${path}`, { ...init, method, headers, credentials: 'include' });
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, { ...init, method, headers, credentials: 'include' });
+  } catch {
+    // No network or no server: an answer like a server error, so every caller shows its error toast
+    // ("server unreachable") instead of an unhandled rejection and no feedback
+    return new Response(JSON.stringify({ code: 'unreachable', error: t.common.unreachable }),
+      { status: 503, headers: { 'Content-Type': 'application/json', [OFFLINE_HEADER]: '1' } });
+  }
   if (res.status === 401 && unauthorizedHandler && !path.startsWith('/api/auth/')) unauthorizedHandler();
   return res;
 }
+
+const OFFLINE_HEADER = 'X-CCMS-Offline';
+/** True for the answer of api() when the request did not reach the server (network down, server stopped). */
+export const isOffline = (res: Response) => res.headers.get(OFFLINE_HEADER) === '1';
 
 export const postJson = (path: string, body?: unknown, method = 'POST') =>
   api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });

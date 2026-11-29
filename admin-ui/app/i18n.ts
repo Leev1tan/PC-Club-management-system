@@ -449,6 +449,7 @@ export const uk = {
     demoBlocked: 'Ця дія вимкнена в публічному демо',
     tooMany: 'Забагато спроб, зачекайте',
     unreachable: 'Сервер недоступний',
+    offline: 'Немає зв\'язку з сервером. Дані на екрані можуть бути застарілими; сторінка оновиться сама, коли зв\'язок повернеться.',
   },
 
   roles: { Owner: 'Власник', Manager: 'Менеджер', Cashier: 'Касир', Tech: 'Технік' } as Record<string, string>,
@@ -1678,6 +1679,7 @@ export const en: typeof uk = {
     demoBlocked: 'This action is off in the public demo',
     tooMany: 'Too many attempts, wait a moment',
     unreachable: 'Server not reachable',
+    offline: 'No connection to the server. The data on the screen can be out of date; the page updates itself when the connection is back.',
   },
 
   roles: { Owner: 'Owner', Manager: 'Manager', Cashier: 'Cashier', Tech: 'Tech' } as Record<string, string>,

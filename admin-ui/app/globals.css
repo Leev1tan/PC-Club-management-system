@@ -2035,3 +2035,12 @@ body::after {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* No connection to the server: a full-width line above the top bar (the data below can be out of date) */
+.offline-banner {
+  margin: 0;
+  padding: 6px 24px;
+  border-bottom: 1px solid var(--danger);
+  background: var(--danger-soft);
+  text-align: center;
+}
