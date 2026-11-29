@@ -229,6 +229,8 @@ The server also sends `lock` when a PC registers with the enrollment token or st
 | `logoff` | Log off the player's Windows session. The agent is a service in session 0 (LocalService) and cannot do it; it puts a request into `state.json` for one minute, and the lock screen (in the player's session) logs the session off once (`ExitWindowsEx`, forced; `Cms.Client.LogoffTrigger`: only a fresh request made after this lock screen started). On a kiosk PC the agent then restarts Windows when the session has ended: Windows 11 signs ClubUser in only at the start (`Cms.Client.KioskRestartPolicy`; the agent also restarts a kiosk PC after 120 s without a signed-in user, at most 3 times in 60 min) |
 | `message` | Log message (UI popup planned) |
 | `session_set` | Set the session end time; `{"endUtc": null}` = no end (open-ended or paused session). It does not unlock |
+| `processes` | The process list of the PC. The agent hands it to the lock screen and acknowledges the command with the list (see [Remote process list and kill](#remote-process-list-and-kill)); only through `POST /api/devices/{id}/processes` |
+| `kill` | End a process with its child processes. Payload `{"pid", "name", "startedUtc"}`; the lock screen checks them again (PID reuse) and never ends a protected process; only through `POST /api/devices/{id}/processes/kill` |
 
 **Local State Communication** (written every second, also while the server is unreachable):
 ```
@@ -608,6 +610,39 @@ erDiagram
   is `PlayerLoginLimiter` (the account counters of the lock screens); the rate limiter policy `player-login` limits per IP; the
   CSRF middleware covers `/api/player`. Config `PlayerPortal:*`, on by default only in demo mode. `/player` is the static
   `player.html` (the server rewrites it; nginx `try_files $uri.html`).
+
+## Remote process list and kill
+
+Staff open a PC (the map or the Devices table), see its processes and end a frozen or forbidden program. Owner, Manager and
+Tech only: window titles can show private data of the player (a cashier gets 403 `processes_forbidden`).
+
+- **Why the lock screen does the work.** The agent runs as LocalService in session 0. Windows gives it no window titles of the
+  player's session and no right to end the player's processes. So the agent puts a job into `state.json` (like `logoff`). The
+  lock screen runs as the player in that session: it reads the processes (`Cms.Client.ProcessProbe`: two samples 1 s apart for
+  the CPU use, the main window titles of its session) or ends one, and sends the result to the agent through the pipe
+  (`process_result`, only from the installed lock screen). The agent acknowledges the command with it. If the lock screen does
+  not answer in 8 s, the agent answers `{"error":"lock_screen_unavailable"}`. A job never holds up a lock or an unlock.
+- **Rules** (`Cms.Shared.RemoteProcesses`, tested on Linux). Protected: session 0, another Windows session, the Windows and shell
+  names (System, csrss, winlogon, lsass, svchost, dwm, explorer and similar) and the club programs (`Cms.Agent.Service`,
+  `Cms.Launcher`). A kill needs the same pid, name and start time as in the list (PID reuse); a start time that Windows did not
+  give (a process of another user) must be unknown in both. The list has at most 400 rows (the player's programs stay), names
+  64 and titles 120 characters. Start time and CPU are empty for processes of other users (access denied).
+- **Server** (`DeviceProcessesController`). Each request queues `processes` or `kill` and waits up to
+  `RemoteProcesses:WaitSeconds` (12 s) for the acknowledgement, in memory (`Devices/CommandWaits`). Codes for the admin UI:
+  `pc_offline` (no heartbeat for 20 s; answered at once), `pc_timeout`, `agent_outdated` (an older agent answers "ignored":
+  update the club PC software), `lock_screen_unavailable`, `processes_busy` (one list per PC at a time), `process_protected`,
+  `bad_kill_request`, `pc_error`. The server refuses protected names itself and marks them protected in the list.
+- **Storage and audit.** A process list is never stored: the repository does not write its Result, the request deletes the
+  command row, and the clean-up deletes `processes` rows older than 10 minutes. A kill that got no answer and was never
+  delivered is expired, so it never runs later. Every kill request is audited as `device.process_kill` (who, the PC, the
+  process, the session of which player, the result); the list views are not audited.
+- **Demo.** `Demo/DemoProcesses` answers both commands for the simulated PCs through the same queue (about 1-3 s): a realistic
+  list per PC, and a kill removes the process and its children from that list until the session changes (the end of the game
+  stops its play on the map). The audit text ends with "(simulated: demo mode)".
+- **Limits.** One server process (the waits are in memory, like `DeviceRuntimeState`). The list needs a signed-in Windows user
+  with the lock screen running. A program that runs elevated or as another user cannot be ended by the lock screen ("failed",
+  with the text of Windows). A kill result that comes after the 12 s wait is stored in the command row only; its audit entry
+  says that the PC did not answer in time.
 
 ## Communication Flow
 

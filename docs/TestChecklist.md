@@ -828,6 +828,36 @@ or on the public demo; a player account with a PIN. Outside the demo set `Player
 - [ ] In the same browser, sign in to the admin UI as Owner, then open `/player`: it still asks for the player sign-in
 - [ ] Outside the demo without `PlayerPortal__Enabled`: `/player` says the page is off
 
+### Test 30: Process List and the End of a Process (remote processes)
+Bench as in Test 27 (kiosk mode, the agent as LocalService, the catalog entry Notepad), agent and lock screen of this
+version. Start a session on the PC, open Notepad and one program with child processes (for example Steam or a browser)
+from the game grid. Admin UI as Tech and as Cashier. On the PC, Task Manager as administrator to compare (Ctrl+Alt+Del).
+- [ ] As Cashier: the map menu and the Devices table have no 📋 Processes; `POST /api/devices/{id}/processes` answers 403
+      with the code `processes_forbidden`
+- [ ] As Tech: PC map → the PC → 📋 Processes: the list shows within about 5 s. Notepad has its window title, memory, CPU %
+      and the start time; pid, name and memory match Task Manager. `C:\ProgramData\ClubAgent\logs\agent.log` has "Process
+      list: handed to the lock screen" and no "a process result from ... refused"
+- [ ] "Show system processes": svchost, csrss, lsass, dwm and explorer show 🔒 System without an End button, the session 0
+      rows show n/a for the start and the CPU; the two `Cms.Launcher` and `Cms.Agent.Service` show 🔒 Club
+- [ ] Sort by CPU: the busiest program is first; Refresh gives new values; the game keeps its frame rate while the list loads
+- [ ] Type text in Notepad and do not save. End Notepad: the confirmation names Notepad and the PC and warns about unsaved
+      progress; Cancel ends nothing. Confirm: Notepad closes at once without a "Save?" question, the toast says it ended, the
+      list refreshes without it; the audit log has `device.process_kill` "Process notepad (pid …) ended on <PC> during the
+      session of …" with the Tech as the actor
+- [ ] End the program with child processes: in Task Manager its child processes are gone too
+- [ ] PID reuse: open the list, close Notepad on the PC, start it again, then press End on the old row: the toast says it runs
+      no more, the new Notepad keeps running
+- [ ] Protected on the server: in the browser console of the admin UI run `fetch('/api/devices/<id>/processes/kill',
+      {method:'POST', headers:{'Content-Type':'application/json','X-CCMS-CSRF':'1'}, body:JSON.stringify({pid:<explorer pid>,
+      name:'explorer'})}).then(r => r.json()).then(console.log)`: the answer is `process_protected`, explorer keeps running
+- [ ] Optional: a program that runs as administrator in the session (UAC with ClubAdmin): End answers "Could not end …"
+      with the text of Windows (access denied); it keeps running
+- [ ] No lock screen: on a PC without kiosk mode sign out of Windows (or keep the lock screen of the previous release with the
+      new agent): 📋 Processes says after about 10 s that the lock screen of the PC does not answer
+- [ ] Old agent: a PC with the agent of the previous release: 📋 Processes says at once "Update the club PC software"
+- [ ] Offline: shut the PC down: the map menu has no 📋 Processes; Devices → 📋 says "The PC is offline"
+- [ ] UA / EN, and a phone browser: the rows are cards, the confirmation buttons fit the screen
+
 ## Known Issues / Debug
 - If device doesn't appear: check `C:\ProgramData\ClubAgent\agent_heartbeat.txt` timestamp updates and
   `C:\ProgramData\ClubAgent\logs\agent.log`
