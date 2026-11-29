@@ -2,9 +2,14 @@
 # Run as Administrator, or as SYSTEM (RMM tools, Intune, a VM guest agent): no step needs a console.
 # Usage: .\install-client.ps1 -ServerUrl "http://server:5081" [-EnrollmentToken "<token>"] [-KioskMode] [-AdminPassword <SecureString>]
 #
+# -ServerUrl: the fixed address of the server. Without it a first install uses LAN discovery (UDP 5082), and an update keeps
+#   the server URL of the earlier install (Windows test 2026-11-30: an update without it cut a PC with a fixed URL off where
+#   the broadcast does not reach the server). -AutoDiscovery (or an empty -ServerUrl) switches an update to LAN discovery.
+#   An update keeps the other settings of C:\ClubAgent\appsettings.json too (Set-AgentConfig).
 # -EnrollmentToken: the server's CMS_ENROLLMENT_TOKEN / Devices:EnrollmentToken. With it the PC is
 #   approved at once; without it the PC waits as "pending" until staff approve it in the admin UI.
-#   The token is used only with an explicit -ServerUrl (never sent to a server found by discovery),
+#   The token is used only with a fixed server URL (-ServerUrl, or the URL that an update keeps; never sent to a server found
+#   by discovery),
 #   is stored in C:\ProgramData\ClubAgent\private (SYSTEM, Administrators, agent only) and is
 #   deleted by the agent after its first successful registration or heartbeat. On a PC that is registered
 #   already (an update) the installer does not store it, and removes a token file of an earlier run.
@@ -21,7 +26,8 @@
 #     .\install-client.ps1 -ServerUrl "http://server:5081" -KioskMode -AdminPassword (Read-Host -AsSecureString)
 
 param(
-    [string]$ServerUrl = "",  # Empty = auto-discovery
+    [string]$ServerUrl = "",  # Not given: the URL of the earlier install, else auto-discovery. Empty: auto-discovery
+    [switch]$AutoDiscovery = $false,  # LAN discovery, also on an update of a PC with a fixed server URL
     [string]$EnrollmentToken = "",
     [string]$AgentPath = "C:\ClubAgent",
     [string]$LauncherPath = "C:\ClubLauncher",
@@ -608,21 +614,46 @@ function New-PrivateWorkFolder([string[]]$TrustedOwners) {
     return $path
 }
 
-# The agent settings: the shipped appsettings.json with the server URL of this run, and the parts that an administrator
-# may have changed on this PC (Teardown, AccountPool) kept from the earlier install.
+# The server URL of this run: -AutoDiscovery or an empty -ServerUrl = LAN discovery; -ServerUrl = that URL; neither = the URL of
+# the earlier install (an update keeps it; Windows test 2026-11-30, LOW 5), else LAN discovery. Source: discovery, given, kept or
+# default. Previous: the URL of the earlier install ("" = discovery or none).
+function Resolve-ServerUrl([bool]$Given, [string]$Url, [bool]$Discovery, $PreviousConfig) {
+    $previous = ''
+    if ($PreviousConfig -and $PreviousConfig.Server -and $PreviousConfig.Server.BaseUrl) { $previous = ([string]$PreviousConfig.Server.BaseUrl).Trim() }
+    if ($Discovery -or ($Given -and [string]::IsNullOrWhiteSpace($Url))) { return @{ Url = ''; Source = 'discovery'; Previous = $previous } }
+    if ($Given) { return @{ Url = $Url.Trim(); Source = 'given'; Previous = $previous } }
+    if ($previous) { return @{ Url = $previous; Source = 'kept'; Previous = $previous } }
+    return @{ Url = ''; Source = 'default'; Previous = '' }
+}
+
+# The agent settings: the shipped appsettings.json with every section of the earlier install on top of it, so an update keeps
+# what an administrator may have changed on this PC (Logging, Teardown, AccountPool and any other section; Windows test
+# 2026-11-30, LOW 5). Two values come from this run: Server:BaseUrl (Resolve-ServerUrl; empty = auto-discovery) and
+# AccountPool:LauncherPath (the lock screen of this install). An old Server:EnrollmentToken is not kept: the token must not stay
+# on the PCs (the agent reads the token file of the private folder).
 function Set-AgentConfig([string]$Path, $PreviousConfig) {
     try {
         $config = [IO.File]::ReadAllText($Path) | ConvertFrom-Json
     } catch {
         $config = [pscustomobject]@{ Logging = @{ LogLevel = @{ Default = "Information"; "Microsoft.Hosting.Lifetime" = "Information" } } }
     }
-    $config | Add-Member -NotePropertyName Server -NotePropertyValue @{ BaseUrl = $ServerUrl } -Force  # Empty = auto-discovery
-    foreach ($section in @('Teardown', 'AccountPool')) {
-        if ($PreviousConfig -and $PreviousConfig.$section) {
-            $config | Add-Member -NotePropertyName $section -NotePropertyValue $PreviousConfig.$section -Force
-            Write-Host "   Kept the $section settings of the earlier install" -ForegroundColor Gray
+    $kept = @()
+    if ($PreviousConfig) {
+        foreach ($section in @($PreviousConfig.PSObject.Properties)) {
+            if ($null -eq $section.Value) { continue }
+            $config | Add-Member -NotePropertyName $section.Name -NotePropertyValue $section.Value -Force
+            $kept += $section.Name
         }
     }
+    if ($kept.Count -gt 0) { Write-Host "   Kept the settings of the earlier install: $($kept -join ', ')" -ForegroundColor Gray }
+    $server = [pscustomobject]@{}
+    if ($config.Server -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($p in @($config.Server.PSObject.Properties)) {
+            if ($p.Name -notin @('BaseUrl', 'EnrollmentToken')) { $server | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value -Force }
+        }
+    }
+    $server | Add-Member -NotePropertyName BaseUrl -NotePropertyValue $ServerUrl -Force  # Empty = auto-discovery
+    $config | Add-Member -NotePropertyName Server -NotePropertyValue $server -Force
     # The agent trusts only this program on its pipe (club accounts, lock screen status): the lock screen of this install
     if (-not $config.AccountPool) {
         $config | Add-Member -NotePropertyName AccountPool -NotePropertyValue ([pscustomobject]@{ Platforms = [pscustomobject]@{} }) -Force
@@ -809,6 +840,9 @@ $notChanged = "The old version (if any) runs as before. Only new, empty program 
 # private folder of this run (New-PrivateWorkFolder; with the merged agent settings), and the old files are copied there.
 # A failure here changes nothing on the PC (only new, empty program folders and their stricter permissions may stay).
 Write-Host "[1/8] Checking the package and preparing the files..." -ForegroundColor Yellow
+if ($AutoDiscovery -and -not [string]::IsNullOrWhiteSpace($ServerUrl)) {
+    Stop-Install "Give -ServerUrl or -AutoDiscovery, not both. Nothing was changed."
+}
 if (!(Test-Path (Join-Path $agentFiles "Cms.Agent.Service.exe"))) {
     Stop-Install "Agent files not found at: $agentFiles. Extract the agent zip and the launcher zip into the same folder. Nothing was changed."
 }
@@ -821,6 +855,9 @@ $previousConfig = $null
 if (Test-Path (Join-Path $AgentPath "appsettings.json")) {
     try { $previousConfig = [IO.File]::ReadAllText((Join-Path $AgentPath "appsettings.json")) | ConvertFrom-Json } catch { }
 }
+# Without -ServerUrl an update keeps the server URL of the earlier install (Resolve-ServerUrl)
+$serverChoice = Resolve-ServerUrl $PSBoundParameters.ContainsKey('ServerUrl') $ServerUrl $AutoDiscovery.IsPresent $previousConfig
+$ServerUrl = $serverChoice.Url
 try {
     # Never a junction, a symbolic link or a folder of a player (a new folder gets its permissions when it is created).
     # An older install may have left a program folder open to every user: no junction may be inside it, and it gets the
@@ -952,10 +989,13 @@ if (Test-Path $deviceFile) {
     Write-Host "   No enrollment token: approve this PC in the admin UI (Devices) after the first start" -ForegroundColor Gray
 }
 
+$wasUrl = if ($serverChoice.Previous -and $serverChoice.Previous -ne $ServerUrl) { $serverChoice.Previous } else { $null }
 if ([string]::IsNullOrWhiteSpace($ServerUrl)) {
-    Write-Host "   Server URL: Auto-discovery (LAN broadcast)" -ForegroundColor Gray
+    Write-Host "   Server URL: Auto-discovery (LAN broadcast)$(if ($wasUrl) { "; was $wasUrl" })" -ForegroundColor Gray
+} elseif ($serverChoice.Source -eq 'kept') {
+    Write-Host "   Server URL: $ServerUrl (kept from the earlier install; -ServerUrl changes it, -AutoDiscovery switches to LAN discovery)" -ForegroundColor Gray
 } else {
-    Write-Host "   Server URL: $ServerUrl" -ForegroundColor Gray
+    Write-Host "   Server URL: $ServerUrl$(if ($wasUrl) { " (was $wasUrl)" })" -ForegroundColor Gray
 }
 
 # Steps 3 and 4 run with the agent stopped: any error there restores the old version and starts it again.

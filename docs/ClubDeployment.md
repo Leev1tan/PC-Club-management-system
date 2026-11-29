@@ -80,8 +80,11 @@ self-contained (no .NET needed on the PCs) and not code-signed.
    restores the old version, starts it again and ends with exit code 1. On success it signs out ClubUser.
    Windows 11 does not sign ClubUser in again after a sign-out: on a kiosk PC the agent restarts the PC about
    2 minutes after the last user signs out, and ClubUser signs in with the new lock screen (see Kiosk mode). The
-   installer never restarts the PC itself. The last line says `RESULT: OK` or `RESULT: FAILED`. The installer keeps the `Teardown` and `AccountPool` settings of
-   `C:\ClubAgent\appsettings.json`, and on a registered PC it does not store the enrollment token.
+   installer never restarts the PC itself. The last line says `RESULT: OK` or `RESULT: FAILED`. The installer keeps the settings of
+   `C:\ClubAgent\appsettings.json` (`Logging`, `Teardown`, `AccountPool` and every other section), and on a registered PC it
+   does not store the enrollment token. Without `-ServerUrl` an update keeps the server URL of the earlier install
+   ("Server URL: ... (kept from the earlier install ...)" in step 2); `-ServerUrl` changes it, and `-AutoDiscovery`
+   switches the PC to LAN discovery.
 
 Option B (Docker) does not use these files; CI publishes the images to `ghcr.io` for the same tags.
 
@@ -205,7 +208,11 @@ ClubClientSetup.exe -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>"
 
 - With the enrollment token the PC is approved at once. The agent deletes the token file after its first
   successful registration or heartbeat. On a PC that is registered already (an update) the installer does not
-  store the token. The token is sent only to the explicit `-ServerUrl`, never to a server found by discovery.
+  store the token. The token is sent only to a fixed server URL (`-ServerUrl`, or the URL that an update keeps), never
+  to a server found by discovery.
+- Server URL: a first install without `-ServerUrl` uses LAN discovery (UDP 5082). An update without `-ServerUrl` keeps
+  the URL of the earlier install, also a fixed one; give `-AutoDiscovery` to switch a PC with a fixed URL to LAN
+  discovery (`-ServerUrl` and `-AutoDiscovery` together stop the install, nothing is changed).
 - Without the token the PC appears as "pending" in the admin UI (Devices). Approve it there (Owner,
   Manager or Tech). Reject unknown PCs.
 - A reinstalled PC with the same name keeps its record (zone, history) when it registers with the token;

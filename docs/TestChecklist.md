@@ -464,6 +464,10 @@ PowerShell on the club PC (Ctrl+Alt+Del > Switch user > `ClubAdmin`, or the gues
       stays in `C:\Windows\Temp`, `C:\Windows\SystemTemp` or the TEMP folder of the administrator (see 26.7).
 - [ ] `C:\ClubAgent\appsettings.json` keeps `Teardown` and `AccountPool:Platforms`; `AccountPool:LauncherPath` is
       `C:\ClubLauncher\Cms.Launcher.exe`.
+- [ ] Update without `-ServerUrl` (Windows test 2026-11-30, LOW 5): run `Install.cmd -KioskMode` on the PC that was installed
+      with `-ServerUrl`. Step 2 says "Server URL: http://<server>:5081 (kept from the earlier install ...)", and
+      `Server:BaseUrl` in `C:\ClubAgent\appsettings.json` is unchanged; agent.log has no "attempting LAN discovery". A
+      changed `Logging:LogLevel:Default` stays too. `Install.cmd -AutoDiscovery -KioskMode` switches it to "Auto-discovery".
 2. Failure test. In an administrator PowerShell keep the lock screen file open for reading only:
    `$f = [IO.File]::Open('C:\ClubLauncher\Cms.Launcher.exe', 'Open', 'Read', 'Read')`. Run the same `Install.cmd` in a
    second window.

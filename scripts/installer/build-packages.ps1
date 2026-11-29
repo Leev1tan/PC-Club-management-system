@@ -173,7 +173,8 @@ Project by Volodymyr Shabat
    Or run ClubClientSetup.exe as Administrator.
 
 ## Options
-- ``-ServerUrl "http://server:5081"`` (recommended; auto-discovers if empty)
+- ``-ServerUrl "http://server:5081"`` (recommended). Without it a first install auto-discovers the server, and an update keeps the server URL of the earlier install.
+- ``-AutoDiscovery`` (LAN discovery, also on an update of a PC with a fixed server URL)
 - ``-EnrollmentToken "<token>"`` (the server's CMS_ENROLLMENT_TOKEN; without it, approve the PC in the admin UI, Devices)
 - ``-AgentPath "C:\ClubAgent"`` (default)
 - ``-LauncherPath "C:\ClubLauncher"`` (default)
