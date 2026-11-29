@@ -52,6 +52,8 @@ public static class LedgerTypes
     public const string EventFeeRelease = "event_fee_release";
     /// <summary>A held entry fee kept by the club when the event is over (no balance change; revenue like PC time from the balance).</summary>
     public const string EventFeeKept = "event_fee_kept";
+    /// <summary>A promo code used at a session start: +bonus (bonus kinds), or no money change (percent; Amount = the discount of the start price).</summary>
+    public const string PromoUse = "promo_use";
 }
 
 public static class PaymentMethods

@@ -80,6 +80,10 @@ public static class AuditActions
     public const string BillingSettingsChanged = "billing.settings_changed";
     /// <summary>The loyalty tiers changed (Owner).</summary>
     public const string LoyaltySettingsChanged = "loyalty.settings_changed";
+    /// <summary>Promo codes: created, changed (on / off, days, uses, zone), used at a session start.</summary>
+    public const string PromoCreated = "promo.created";
+    public const string PromoUpdated = "promo.updated";
+    public const string PromoRedeemed = "promo.redeemed";
     public const string ZoneCreated = "zone.created";
     public const string ZoneUpdated = "zone.updated";
     public const string ZoneDeleted = "zone.deleted";

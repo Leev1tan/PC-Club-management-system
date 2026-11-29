@@ -108,7 +108,8 @@ public static partial class DemoSeeder
     /// <summary>Tables with many rows: PostgreSQL empties them with one TRUNCATE.</summary>
     private static readonly string[] BigTables =
         { "Commands", "Heartbeats", "Transactions", "GamePlays", "SessionSegments", "Sessions", "SaleItems", "Sales", "StockMovements", "Shifts", "LedgerEntries", "AuditLog", "Reservations",
-          "BarOrderItems", "BarOrders", "EventMatches", "EventPlayers", "EventTeams", "EventDevices", "Events", "GameAccountLeases", "GameAccounts" };
+          "BarOrderItems", "BarOrders", "EventMatches", "EventPlayers", "EventTeams", "EventDevices", "Events", "GameAccountLeases", "GameAccounts",
+          "PromoRedemptions", "PromoCodes" };
 
     /// <summary>Tables of the bulk insert whose foreign keys PostgreSQL checks once at the end.</summary>
     private static readonly string[] BulkTables = { "Sessions", "SessionSegments", "GamePlays", "Sales", "SaleItems", "StockMovements", "LedgerEntries" };
@@ -140,6 +141,7 @@ public static partial class DemoSeeder
                && !await db.BarOrders.AnyAsync(ct)
                && !await db.Events.AnyAsync(ct)
                && !await db.GameAccounts.AnyAsync(ct)
+               && !await db.PromoCodes.AnyAsync(ct)
                && !await db.StaffUsers.AnyAsync(ct);
     }
 
@@ -187,6 +189,8 @@ public static partial class DemoSeeder
         else
         {
             // Children first (foreign key order); the append-only tables are cleared the demo way
+            await db.PromoRedemptions.ExecuteDeleteAsync(ct);
+            await db.PromoCodes.ExecuteDeleteAsync(ct);
             await db.GameAccountLeases.ExecuteDeleteAsync(ct);
             await db.GameAccounts.ExecuteDeleteAsync(ct);
             await db.EventMatches.ExecuteDeleteAsync(ct);
@@ -258,6 +262,9 @@ public static partial class DemoSeeder
         await SeedUpcomingEventAsync(db, now, zone, ct);
         db.ChangeTracker.Clear();
         await DemoReservations.SeedAsync(db, now, zone, rng, ct);
+        db.ChangeTracker.Clear();
+        // Promo codes of each kind and state, and uses of the bonus codes (ledger and audit rows at the head)
+        await DemoPromos.SeedAsync(db, now, zone, ct);
         db.ChangeTracker.Clear();
         return result;
     }

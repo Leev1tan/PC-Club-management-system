@@ -208,7 +208,7 @@ public class SessionsController : ControllerBase
 /// OverrideReservation: start on a PC held for a reservation of someone else (Owner, Manager; audited).
 public record StartSessionRequest(Guid DeviceId, Guid? TariffId, Guid? UserId, int? DurationMinutes,
     Guid? PackageId = null, string? PaymentMethod = null, bool UseBonus = true, string? Reason = null, bool LimitToBalance = false,
-    bool OverrideReservation = false);
+    bool OverrideReservation = false, string? PromoCode = null);
 /// <summary>PaymentMethod as for the start; free needs Owner or Manager and a Reason.</summary>
 public record ExtendSessionRequest(int Minutes, string? PaymentMethod = null, bool UseBonus = true, string? Reason = null);
 /// <summary>

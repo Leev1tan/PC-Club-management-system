@@ -188,11 +188,39 @@ public sealed class SessionService
         var prepaid = package != null || minutes.HasValue;
         // A player who owes money plays prepaid until the debt is paid (an open-ended session could add to it)
         if (!prepaid && user is { Debt: > 0 }) return BillingErrors.PlayerHasDebt.With(user.Debt);
+        // Promo code of a player account: a percent discount on the PC time, or bonus money / minutes onto the bonus balance
+        PromoCodeEntity? promo = null;
+        decimal promoBonus = 0m;
+        if (!string.IsNullOrWhiteSpace(req.PromoCode))
+        {
+            if (user == null) return PromoErrors.NeedsPlayer;
+            if (Event != null || IsFree(req.PaymentMethod)) return PromoErrors.NotForFreeTime;
+            var found = await PromoCodes.CheckAsync(_db, req.PromoCode, user.Id, device.ZoneId, DateOnly.FromDateTime(_clock.ToLocal(now).DateTime));
+            if (!found.Ok) return found.Error!;
+            promo = found.Value!;
+            if (promo.Kind == PromoKinds.BonusMoney) promoBonus = promo.Value;
+            else if (promo.Kind == PromoKinds.BonusMinutes)
+            {
+                if (tariff == null) return PromoErrors.NoTariff;
+                promoBonus = TariffCalculator.QuoteFixed(await PricingAsync(tariff), now, (int)promo.Value, _clock.Zone, applyMinimum: false).Total;
+                if (promoBonus <= 0) return PromoErrors.NoTariff;
+            }
+        }
         // Loyalty: the tier of a registered player gives a discount on PC time (not on free time or the price of an event)
         LoyaltyTier? tier = null;
         if (user != null && Event == null && !IsFree(req.PaymentMethod))
             tier = (await Loyalty.OfPlayerAsync(_db, user.Id, now))?.Tier is { PcDiscountPercent: > 0 } t ? t : null;
         var discountPercent = tier?.PcDiscountPercent ?? 0m;
+        // A percent code replaces the tier discount when it is higher (the two do not add up)
+        var discountName = tier?.Name;
+        var discountNameEn = tier != null ? $"tier {tier.Name}" : null;
+        if (promo is { Kind: PromoKinds.Percent })
+        {
+            if (promo.Value <= discountPercent) return PromoErrors.NotBetter.With(discountPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            discountPercent = promo.Value;
+            discountName = $"промокод {promo.Code}";
+            discountNameEn = $"promo {promo.Code}";
+        }
         var listPrice = price;
         var discount = Loyalty.Discount(price, discountPercent);
         price -= discount;
@@ -208,7 +236,7 @@ public sealed class SessionService
             if (other != Guid.Empty)
                 return BillingErrors.PlayerBusy.With(await _db.Devices.AsNoTracking().Where(d => d.Id == other).Select(d => d.Hostname).FirstOrDefaultAsync() ?? "?");
             var pricing = await PricingAsync(tariff!);
-            var available = user.Balance + (req.UseBonus ? user.BonusPoints : 0m);
+            var available = user.Balance + (req.UseBonus ? user.BonusPoints + promoBonus : 0m);
             balanceEnd = ProjectEnd(until => Loyalty.Apply(TariffCalculator.QuotePlayed(new[] { (pricing, now, until) }, pricing, _clock.Zone).Total, discountPercent), available, now);
             if (balanceEnd < now.AddMinutes(MinBalanceMinutes))
                 return BillingErrors.InsufficientBalance.With(
@@ -261,7 +289,7 @@ public sealed class SessionService
             BalanceEndUtc = balanceEnd,
             DiscountPercent = discountPercent
         };
-        var discountText = discount > 0 ? $" (знижка {tier!.Name} {discountPercent:0.##}%: -{MoneyText.Of(discount)} {cur})" : "";
+        var discountText = discount > 0 ? $" (знижка {discountName} {discountPercent:0.##}%: -{MoneyText.Of(discount)} {cur})" : "";
 
         // A check-in runs inside the transaction of the reservation (it commits both)
         await using (var tx = await JoinedTransaction.BeginAsync(_db))
@@ -277,6 +305,12 @@ public sealed class SessionService
                 {
                     await CloseAsync(expired, now);
                     await _db.SaveChangesAsync(); // free the unique index first
+                }
+
+                if (promo != null)
+                {
+                    var refused = await PromoCodes.RedeemAsync(_db, _audit, _actor, promo, user!, session.Id, device.Id, device.Hostname, promoBonus, discount, now, cur);
+                    if (refused != null) return refused;
                 }
 
                 if (price > 0)
@@ -308,13 +342,14 @@ public sealed class SessionService
             await AuditAsync(AuditActions.SessionStarted, session.Id,
                 $"Session on {device.Hostname} for {(user != null ? "@" + user.Username : "a guest")}: {what}" +
                 (price > 0 ? $", {MoneyText.Of(price)} {cur} " + PaidText(method) : "") +
-                (discountPercent > 0 ? $", tier {tier!.Name} -{discountPercent:0.##}%" + (discount > 0 ? $" ({MoneyText.Of(discount)} {cur} off {MoneyText.Of(listPrice)} {cur})" : "") : ""),
+                (discountPercent > 0 ? $", {discountNameEn} -{discountPercent:0.##}%" + (discount > 0 ? $" ({MoneyText.Of(discount)} {cur} off {MoneyText.Of(listPrice)} {cur})" : "") : "") +
+                (promo != null && promoBonus > 0 ? $", promo {promo.Code} +{MoneyText.Of(promoBonus)} {cur} bonus" : ""),
                 new
                 {
                     device.Hostname, deviceId = device.Id, tariff = tariff?.Name, package = package?.Name, minutes, cost = price,
                     prepaid, player = user?.Username, paymentMethod = method, endUtc = session.EndUtc, cutoffUtc = session.CutoffUtc,
                     limitToBalance = session.LimitToBalance, balanceEndUtc = session.BalanceEndUtc, eventId = Event?.EventId,
-                    tier = tier?.Name, discountPercent, discount
+                    tier = tier?.Name, discountPercent, discount, promo = promo?.Code, promoBonus
                 });
             if (prepaid && price == 0)
             {

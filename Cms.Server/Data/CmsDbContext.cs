@@ -526,6 +526,7 @@ public partial class CmsDbContext : DbContext
         ConfigureEvents(modelBuilder);
         ConfigureAccounts(modelBuilder);
         ConfigureBranding(modelBuilder);
+        ConfigurePromo(modelBuilder);
     }
 }
 

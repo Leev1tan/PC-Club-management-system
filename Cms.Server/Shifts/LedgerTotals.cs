@@ -35,6 +35,9 @@ public sealed class LedgerTotals
     public decimal BonusSpent { get; private set; }
     public decimal BonusReversed { get; private set; }
     public decimal BonusAdjusted { get; private set; }
+    /// <summary>Promo codes used (rows promo_use) and the bonus they put on the bonus balances (also in BonusIssued).</summary>
+    public int PromoUses { get; private set; }
+    public decimal PromoBonus { get; private set; }
     public decimal DebtRecorded { get; private set; }
     public MethodSums DebtPaid { get; private set; } = MethodSums.Zero;
     public decimal DebtWrittenOff { get; private set; }
@@ -146,6 +149,12 @@ public sealed class LedgerTotals
                 Refunds = Refunds.Add(r.Method, -r.DeskAmount);
                 break;
             case LedgerTypes.BonusAccrual:
+                BonusIssued += r.BonusDelta;
+                break;
+            case LedgerTypes.PromoUse:
+                // Bonus of a promo code is bonus issued; a percent code moves no money (the PC time row holds the lower price)
+                PromoUses++;
+                PromoBonus += r.BonusDelta;
                 BonusIssued += r.BonusDelta;
                 break;
             case LedgerTypes.BonusReversal:
