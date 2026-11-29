@@ -70,6 +70,8 @@ export function ShiftTab({ can, toast, onChanged }: { can: Permissions; toast: T
 
   const close = async () => {
     if (!shift) return;
+    // The close is final: a typo in the counted cash would stay in the Z-report
+    if (!window.confirm(fmt(t.shift.closeConfirm, { id: shift.id, amount: money(parseAmount(counted)) }))) return;
     setBusy(true);
     const res = await postJson(`/api/shifts/${shift.id}/close`, { countedCash: parseAmount(counted), note: closeNote || null });
     setBusy(false);

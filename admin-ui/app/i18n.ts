@@ -267,6 +267,7 @@ export const uk = {
 
   audit: {
     packages: 'Пакети',
+    products: 'Товари',
     billing: 'Кешбек',
     shifts: 'Зміни',
     bar: 'Бар і склад',
@@ -305,6 +306,7 @@ export const uk = {
     counted: 'Пораховано готівки в касі, ₴',
     countHint: 'Перерахуйте готівку в касі (разом із розмінною сумою) і введіть суму. Сервер порахує очікувану суму й розбіжність.',
     closed: 'Зміну #{id} закрито ✓',
+    closeConfirm: 'Закрити зміну #{id}? Пораховано готівки: {amount} ₴. Закриту зміну не можна змінити.',
     result: 'Очікувалось {expected} ₴, пораховано {counted} ₴, розбіжність {variance} ₴',
     variance: 'Розбіжність',
     zreport: '📄 Z-звіт',
@@ -444,6 +446,7 @@ export const uk = {
     create: 'Створити',
     all: 'Всі',
     forbidden: 'Немає прав для цієї дії',
+    demoBlocked: 'Ця дія вимкнена в публічному демо',
     tooMany: 'Забагато спроб, зачекайте',
     unreachable: 'Сервер недоступний',
   },
@@ -640,7 +643,8 @@ export const uk = {
     message: '💬 Повідомлення',
     logoff: '🚪 Вийти з системи',
     messagePrompt: 'Повідомлення на екран {host}:',
-    commandSent: 'Команду «{type}» надіслано',
+    commandSent: 'Команду «{type}» надіслано на {host}',
+    confirmLogoff: 'Вийти з Windows на {host}? Відкриті програми та ігри на цьому ПК закриються без збереження.',
   },
 
   devices: {
@@ -761,6 +765,8 @@ export const uk = {
     eraseAfterDays: 'Видаляти ім\'я й телефон через, днів після броні', maxOpenPerPhone: 'Відкритих запитів на один телефон',
     reservedAt: '📅 {time}', reservedFor: 'Заброньовано для {name} на {time}',
     heldWarning: 'Цей ПК утримується для броні: {name} на {time}. Розпочніть сесію через «Вхід за бронню».',
+    overlapWarning: 'Увага: цей ПК заброньовано на {time} ({name}). Сесія закінчиться о {end} і зайде на час броні.',
+    overlapOpen: 'Увага: цей ПК заброньовано на {time} ({name}). Завершіть відкриту сесію до цього часу.',
     override: 'Зняти утримання й розпочати сесію для іншого гостя (власник або менеджер; записується в журнал дій)',
   },
 
@@ -1490,6 +1496,7 @@ export const en: typeof uk = {
 
   audit: {
     packages: 'Packages',
+    products: 'Products',
     billing: 'Cashback',
     shifts: 'Shifts',
     bar: 'Bar and stock',
@@ -1528,6 +1535,7 @@ export const en: typeof uk = {
     counted: 'Cash counted in the drawer, ₴',
     countHint: 'Count the cash in the drawer (with the float) and enter the sum. The server computes the expected cash and the variance.',
     closed: 'Shift #{id} closed ✓',
+    closeConfirm: 'Close shift #{id}? Counted cash: {amount} ₴. A closed shift cannot be changed.',
     result: 'Expected {expected} ₴, counted {counted} ₴, variance {variance} ₴',
     variance: 'Variance',
     zreport: '📄 Z-report',
@@ -1667,6 +1675,7 @@ export const en: typeof uk = {
     create: 'Create',
     all: 'All',
     forbidden: 'Your role may not do this',
+    demoBlocked: 'This action is off in the public demo',
     tooMany: 'Too many attempts, wait a moment',
     unreachable: 'Server not reachable',
   },
@@ -1863,7 +1872,8 @@ export const en: typeof uk = {
     message: '💬 Message',
     logoff: '🚪 Log off',
     messagePrompt: 'Message on the screen of {host}:',
-    commandSent: 'Command "{type}" sent',
+    commandSent: 'Command "{type}" sent to {host}',
+    confirmLogoff: 'Log off Windows on {host}? The open programs and games on this PC close without saving.',
   },
 
   devices: {
@@ -1984,6 +1994,8 @@ export const en: typeof uk = {
     eraseAfterDays: 'Erase the name and the phone after, days after the slot', maxOpenPerPhone: 'Open requests per phone number',
     reservedAt: '📅 {time}', reservedFor: 'Reserved for {name} at {time}',
     heldWarning: 'This PC is held for a reservation: {name} at {time}. Start the session with "Check in".',
+    overlapWarning: 'Note: this PC is reserved at {time} ({name}). The session ends at {end} and runs into the reservation.',
+    overlapOpen: 'Note: this PC is reserved at {time} ({name}). End the open session before that time.',
     override: 'Override the hold and start a session for another guest (owner or manager; written to the audit log)',
   },
 

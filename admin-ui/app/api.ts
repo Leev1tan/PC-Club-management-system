@@ -50,7 +50,11 @@ export const postJson = (path: string, body?: unknown, method = 'POST') =>
   api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 export async function errorText(res: Response): Promise<string> {
-  if (res.status === 403) return t.common.forbidden;
+  if (res.status === 403) {
+    // The public demo refuses some changes with its own 403 (Demo/DemoEndpoints.cs): say so, not "no permission"
+    const body = await res.text().catch(() => '');
+    return /public demo/i.test(body) ? t.common.demoBlocked : t.common.forbidden;
+  }
   if (res.status === 429) return t.common.tooMany;
   const text = await res.text();
   try {

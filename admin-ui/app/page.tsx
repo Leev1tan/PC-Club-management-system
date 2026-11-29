@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { AuthStatus, Me, api, errorText, getJson, permissions, postJson, setUnauthorizedHandler } from './api';
 import { LangSwitch, LoginScreen, SetupScreen, roleLabel } from './auth';
 import { AnalyticsTab } from './analytics-tab';
@@ -10,6 +10,7 @@ import { PlayerCard } from './player-card';
 import { PosTab } from './pos-tab';
 import { EndSessionDialog, StartSessionDialog, TransferDialog } from './session-dialogs';
 import { ZONE_COLORS } from './palettes';
+import { pressable } from './pressable';
 import { ClubLogo, ClubThemeProvider, ModeToggle } from './theme';
 import { GamesTab } from './games-tab';
 import { LoginLockouts } from './lockouts';
@@ -110,6 +111,17 @@ function timeAgo(iso: string | null): string {
   return fmtText(t.ago.days, { n: Math.floor(h / 24) });
 }
 
+/** The PC menu opens to the left when it does not fit on the right of the screen (right column, phones). */
+function keepPopoverOnScreen(el: HTMLDivElement | null) {
+  if (!el) return;
+  el.style.left = '';
+  el.style.right = '';
+  if (el.getBoundingClientRect().right > document.documentElement.clientWidth - 8) {
+    el.style.left = 'auto';
+    el.style.right = '0';
+  }
+}
+
 // ===== Auth gate: setup screen, login page or the admin UI, all in the club theme =====
 export default function Page() {
   return <ClubThemeProvider staff><Gate /></ClubThemeProvider>;
@@ -192,10 +204,12 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [power, setPower] = useState<{ target: PowerTarget; action: PowerAction } | null>(null);
   const [processesOf, setProcessesOf] = useState<ProcessTarget | null>(null);
 
+  const toastSeq = useRef(0);
   const toast = useCallback((message: string, type: Toast['type'] = 'info') => {
-    const id = Date.now();
-    setToasts(t => [...t, { id, message, type }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+    const id = ++toastSeq.current;
+    setToasts(t => [...t.slice(-3), { id, message, type }]); // at most 4 on the screen
+    // An error stays longer: it usually needs to be read to the end
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), type === 'error' ? 6000 : 3500);
   }, []);
 
   // Only what the role may read (Tech: PCs and zones; Cashier: no revenue)
@@ -228,18 +242,28 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     setLoading(false);
   }, [can.frontDesk, can.management]);
 
-  // The tab and modal components below are declared inside this component, so every
-  // re-render remounts them and resets their inputs. Auto-refresh therefore pauses
-  // while a modal is open.
-  const modalOpen = !!(zoneModal || playerModal);
-  const modalOpenRef = useRef(false);
-  useEffect(() => { modalOpenRef.current = modalOpen; }, [modalOpen]);
-
   useEffect(() => {
     fetchAll();
-    const iv = setInterval(() => { if (!modalOpenRef.current) fetchAll(); }, 5000);
+    const iv = setInterval(fetchAll, 5000);
     return () => clearInterval(iv);
   }, [fetchAll]);
+
+  // Esc closes the PC menu, else the top dialog (the same as a click on its background).
+  // The process list has its own Esc handling (it waits while a process ends).
+  // A click outside the PC cards closes the PC menu.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const overlays = document.querySelectorAll<HTMLElement>('.app-layout .modal-overlay');
+      const top = overlays[overlays.length - 1];
+      if (top) { if (!top.querySelector('.proc-modal, .proc-confirm')) top.click(); return; }
+      setPcPopover(null);
+    };
+    const onDown = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.pc-card')) setPcPopover(null); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown); };
+  }, []);
 
   useEffect(() => {
     getJson<DemoInfo>('/api/demo').then(setDemo);
@@ -247,9 +271,14 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   // ===== API Actions =====
   const sendCommand = async (deviceId: string, type: string, payload?: object) => {
+    const host = devices.find(d => d.id === deviceId)?.hostname ?? '';
+    // A log-off closes the games of the player without saving: ask first
+    if (type === 'logoff' && !window.confirm(fmtText(t.map.confirmLogoff, { host }))) return;
     const res = await postJson(`/api/devices/${deviceId}/commands`, { type, payload: payload || null });
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
-    toast(fmtText(t.map.commandSent, { type }), 'success');
+    // The command in the words of the menu (not the API code "lock"), without its icon
+    const label = ({ lock: t.map.lock, unlock: t.map.unlock, logoff: t.map.logoff, message: t.map.message } as Record<string, string>)[type];
+    toast(fmtText(t.map.commandSent, { type: label ? label.replace(/^\S+\s+/, '') : type, host }), 'success');
     fetchAll();
     setTimeout(fetchAll, 2500); // the agent usually confirms within 1-2 s
   };
@@ -308,9 +337,10 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   const createZone = async (name: string, color: string) => {
     const res = await postJson('/api/zones', { name, color, sortOrder: zones.length });
-    if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
+    if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return false; }
     toast(fmtText(t.zones.created, { name }), 'success');
     fetchAll();
+    return true;
   };
 
   const deleteZone = async (id: string) => {
@@ -338,9 +368,10 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   const createPlayer = async (username: string, displayName: string, password: string) => {
     const res = await postJson('/api/users/register', { username, displayName, password });
-    if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
+    if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return false; }
     toast(fmtText(t.players.created, { username }), 'success');
     fetchAll();
+    return true;
   };
 
   const setPlayerPin = async (userId: string, username: string) => {
@@ -377,16 +408,19 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     </div>
   );
 
+  // The five tabs below are render functions of this component (no hooks), called as functions: as
+  // <MapTab /> every refresh would be a new component type, and React would rebuild the whole tab every
+  // 5 s (lost focus, a closed select, a flicker).
   const renderTabContent = () => {
     switch (activeTab) {
-      case 'dashboard': return <DashboardTab />;
-      case 'map': return <MapTab />;
-      case 'devices': return <DevicesTab />;
-      case 'sessions': return <SessionsTab />;
+      case 'dashboard': return DashboardTab();
+      case 'map': return MapTab();
+      case 'devices': return DevicesTab();
+      case 'sessions': return SessionsTab();
       case 'reservations': return <ReservationsTab players={users} toast={toast} management={can.management} onChanged={fetchAll} />;
       case 'events': return <EventsTab players={users} zones={zones} devices={devices} toast={toast} management={can.management} onChanged={fetchAll} />;
       case 'orders': return <OrdersTab toast={toast} management={can.management} onChanged={fetchAll} />;
-      case 'users': return <>{can.management && <LoginLockouts toast={toast} />}<UsersTab /></>;
+      case 'users': return <>{can.management && <LoginLockouts toast={toast} />}{UsersTab()}</>;
       case 'tariffs': return <TariffsTab can={can} zones={zones} devices={devices} tariffs={tariffs} toast={toast}
         onChanged={fetchAll} onAddZone={() => setZoneModal(true)} onDeleteZone={deleteZone} />;
       case 'pos': return <PosTab can={can} players={users} toast={toast} onChanged={fetchAll} />;
@@ -545,8 +579,8 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           <div className="pc-map">
             {filtered.map(d => (
               <div key={d.id} className={`pc-card status-${d.occupancyStatus} ${d.sessionPausedUtc ? 'paused' : ''}`}
-                style={{ borderLeftColor: d.zoneColor || undefined }}
-                onClick={() => setPcPopover(pcPopover === d.id ? null : d.id)}>
+                style={{ borderLeftColor: d.zoneColor || undefined }} aria-expanded={pcPopover === d.id} aria-haspopup="menu"
+                {...pressable(() => setPcPopover(pcPopover === d.id ? null : d.id))}>
                 <div className="pc-card-name">{d.hostname}</div>
                 <div className="pc-card-status">
                   <span className={`dot ${d.sessionPausedUtc ? 'amber' : d.occupancyStatus === 'free' ? 'green' : d.occupancyStatus === 'occupied' ? 'blue' : 'red'}`} />
@@ -580,7 +614,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                 </div>
 
                 {pcPopover === d.id && (
-                  <div className="popover" onClick={e => e.stopPropagation()}>
+                  <div className="popover" role="menu" ref={keepPopoverOnScreen} onClick={e => e.stopPropagation()}>
                     {can.frontDesk && !d.activeSessionId && d.reservation?.held && (
                       <button className="popover-item" onClick={() => { setPcPopover(null); setCheckInId(d.reservation!.id); }}>📅 {t.resv.checkIn}</button>
                     )}
@@ -816,78 +850,6 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     );
   }
 
-  // ===== Modals =====
-  function ZoneModal() {
-    if (!zoneModal) return null;
-    const [name, setName] = useState('');
-    const [color, setColor] = useState(ZONE_COLORS[0]);
-    const colors = ZONE_COLORS;
-
-    return (
-      <div className="modal-overlay" onClick={() => setZoneModal(false)}>
-        <div className="modal" onClick={e => e.stopPropagation()}>
-          <div className="modal-title">{t.zones.newTitle}</div>
-          <div className="form-group">
-            <label className="form-label">{t.zones.name}</label>
-            <input className="form-input" placeholder={t.zones.namePlaceholder} value={name} onChange={e => setName(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">{t.zones.color}</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {colors.map(c => (
-                <div key={c} onClick={() => setColor(c)}
-                  style={{
-                    width: 32, height: 32, borderRadius: 8, background: c, cursor: 'pointer',
-                    border: color === c ? '2px solid white' : '2px solid transparent', transition: 'border 0.15s'
-                  }} />
-              ))}
-            </div>
-          </div>
-          <div className="modal-actions">
-            <button className="btn" onClick={() => setZoneModal(false)}>{t.cancel}</button>
-            <button className="btn btn-primary" disabled={!name.trim()} onClick={() => { createZone(name.trim(), color); setZoneModal(false); }}>
-              {t.common.create}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  function PlayerModal() {
-    if (!playerModal) return null;
-    const [username, setUsername] = useState('');
-    const [displayName, setDisplayName] = useState('');
-    const [password, setPassword] = useState('');
-
-    return (
-      <div className="modal-overlay" onClick={() => setPlayerModal(false)}>
-        <div className="modal" onClick={e => e.stopPropagation()}>
-          <div className="modal-title">{t.players.newTitle}</div>
-          <div className="form-group">
-            <label className="form-label">{t.players.login}</label>
-            <input className="form-input" value={username} onChange={e => setUsername(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">{t.players.name}</label>
-            <input className="form-input" value={displayName} onChange={e => setDisplayName(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">{t.players.password}</label>
-            <input className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />
-          </div>
-          <div className="modal-actions">
-            <button className="btn" onClick={() => setPlayerModal(false)}>{t.cancel}</button>
-            <button className="btn btn-primary" disabled={!username.trim() || password.length < 4}
-              onClick={() => { createPlayer(username.trim(), displayName.trim(), password); setPlayerModal(false); }}>
-              {t.common.create}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // ===== Main Layout =====
   if (loading) {
     return (
@@ -958,13 +920,13 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
         </div>
         <div className="content-area">
-          {renderTabContent()}
+          <Fragment key={activeTab}>{renderTabContent()}</Fragment>
         </div>
       </main>
 
       {/* Modals */}
-      <ZoneModal />
-      <PlayerModal />
+      {zoneModal && <ZoneModal onClose={() => setZoneModal(false)} onCreate={createZone} />}
+      {playerModal && <PlayerModal onClose={() => setPlayerModal(false)} onCreate={createPlayer} />}
       {startDialog && (
         <StartSessionDialog device={startDialog} tariffs={tariffs} players={users} toast={toast} canGiveFree={can.management}
           reservation={startDialog.reservation} canOverride={can.management}
@@ -995,11 +957,91 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       )}
 
       {/* Toasts */}
-      <div className="toast-container">
+      <div className="toast-container" role="status" aria-live="polite">
         {toasts.map(t => (
-          <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>
+          <div key={t.id} className={`toast toast-${t.type}`} role={t.type === 'error' ? 'alert' : undefined}
+            onClick={() => setToasts(list => list.filter(x => x.id !== t.id))}>{t.message}</div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ===== Modals (top level: a refresh or a toast of the page does not reset what was typed) =====
+function ZoneModal({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string, color: string) => Promise<boolean> }) {
+  const [name, setName] = useState('');
+  const [color, setColor] = useState(ZONE_COLORS[0]);
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    const ok = await onCreate(name.trim(), color);
+    setBusy(false);
+    if (ok) onClose(); // on an error the dialog stays open with the input
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <div className="modal-title">{t.zones.newTitle}</div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="zone-name">{t.zones.name}</label>
+          <input id="zone-name" className="form-input" placeholder={t.zones.namePlaceholder} value={name} onChange={e => setName(e.target.value)} autoFocus />
+        </div>
+        <div className="form-group">
+          <label className="form-label">{t.zones.color}</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {ZONE_COLORS.map(c => (
+              <button key={c} type="button" onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c}
+                style={{
+                  width: 32, height: 32, padding: 0, borderRadius: 8, background: c, cursor: 'pointer',
+                  border: color === c ? '2px solid var(--text-primary)' : '2px solid transparent', transition: 'border 0.15s'
+                }} />
+            ))}
+          </div>
+        </div>
+        <div className="modal-actions">
+          <button className="btn" onClick={onClose}>{t.cancel}</button>
+          <button className="btn btn-primary" disabled={busy || !name.trim()} onClick={create}>{t.common.create}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlayerModal({ onClose, onCreate }: { onClose: () => void; onCreate: (username: string, displayName: string, password: string) => Promise<boolean> }) {
+  const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    const ok = await onCreate(username.trim(), displayName.trim(), password);
+    setBusy(false);
+    if (ok) onClose(); // on an error (the login is taken) the dialog stays open with the input
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <form className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}
+        onSubmit={e => { e.preventDefault(); if (!busy && username.trim() && password.length >= 4) create(); }}>
+        <div className="modal-title">{t.players.newTitle}</div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="player-login">{t.players.login}</label>
+          <input id="player-login" className="form-input" autoComplete="off" value={username} onChange={e => setUsername(e.target.value)} autoFocus />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="player-name">{t.players.name}</label>
+          <input id="player-name" className="form-input" autoComplete="off" value={displayName} onChange={e => setDisplayName(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="player-password">{t.players.password}</label>
+          <input id="player-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !username.trim() || password.length < 4}>{t.common.create}</button>
+        </div>
+      </form>
     </div>
   );
 }

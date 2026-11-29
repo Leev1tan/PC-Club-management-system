@@ -953,6 +953,9 @@ body::after {
 }
 
 .toast {
+  max-width: min(420px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+  cursor: pointer;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   color: var(--text-primary);
@@ -2017,3 +2020,11 @@ body::after {
   border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
 .book-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .book-logo { width: 40px; height: 40px; flex-shrink: 0; }
+
+/* Keyboard focus: a visible ring on every control. It is inset, because the cut corners (clip-path)
+   of the Cyber and Arcade themes cut an outside ring away. :where() keeps the specificity at zero,
+   so the own focus styles of the inputs and swatches stay. */
+:where(button, a, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

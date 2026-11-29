@@ -30,12 +30,15 @@ const auditFilters = (): { prefix: string; label: string }[] => [
   { prefix: 'shift.', label: t.audit.shifts },
   { prefix: 'sale.', label: t.audit.bar },
   { prefix: 'stock.', label: '📦 ' + t.nav.stock },
-  { prefix: 'product.', label: '🛒 ' + t.stock.name },
+  { prefix: 'product.', label: '🛒 ' + t.audit.products },
   { prefix: 'player.debt', label: t.audit.debt },
   { prefix: 'player.', label: t.auditPage.balances },
   { prefix: 'session.', label: t.auditPage.sessions },
   { prefix: 'reservation.', label: '📅 ' + t.resv.title },
   { prefix: 'order.', label: '🥤 ' + t.nav.orders },
+  { prefix: 'event.', label: '🏆 ' + t.nav.events },
+  { prefix: 'promo.', label: t.promo.title },
+  { prefix: 'game_account.', label: '🔑 ' + t.nav.accounts },
   { prefix: 'tariff.', label: t.auditPage.tariffs },
   { prefix: 'package.', label: t.audit.packages },
   { prefix: 'billing.', label: t.audit.billing },
@@ -79,7 +82,9 @@ function VerifyChain() {
 export function AuditTab({ owner = false }: { owner?: boolean }) {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [filter, setFilter] = useState('');
-  const [actor, setActor] = useState('');
+  const [actorInput, setActorInput] = useState('');
+  const [actor, setActor] = useState(''); // the search starts 350 ms after the last key, not on every key
+  useEffect(() => { const h = setTimeout(() => setActor(actorInput), 350); return () => clearTimeout(h); }, [actorInput]);
   const [loading, setLoading] = useState(false);
   const [more, setMore] = useState(false);
 
@@ -109,7 +114,7 @@ export function AuditTab({ owner = false }: { owner?: boolean }) {
           <button key={f.prefix} className={`filter-chip ${filter === f.prefix ? 'active' : ''}`} onClick={() => setFilter(f.prefix)}>{f.label}</button>
         ))}
         <input className="form-input" style={{ width: 180, padding: '4px 10px' }} placeholder={t.auditPage.actor}
-          value={actor} onChange={e => setActor(e.target.value)} />
+          aria-label={t.auditPage.actor} value={actorInput} onChange={e => setActorInput(e.target.value)} />
         <button className="btn btn-sm" onClick={() => load()} title={t.refresh}>↻</button>
       </div>
       <div className="table-wrapper">
@@ -240,7 +245,7 @@ const MAX_LOGO_BYTES = 512 * 1024;
 
 /** The text of a theme or logo error of the server (code, and for the accent the mode and the ratio). */
 async function themeProblem(res: Response): Promise<string> {
-  if (res.status === 403) return t.common.forbidden;
+  if (res.status === 403) return errorText(res); // "off in the public demo" or "no permission"
   try {
     const body = await res.clone().json();
     const text = body?.code ? t.settings.themeErrors[body.code] : undefined;

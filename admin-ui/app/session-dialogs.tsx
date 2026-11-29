@@ -1,4 +1,5 @@
 'use client';
+import { pressable } from './pressable';
 import { useEffect, useMemo, useState } from 'react';
 import { api, errorText, getJson, postJson } from './api';
 import { Package, Quote, Tariff, TransferQuote, clockTime } from './billing';
@@ -23,7 +24,7 @@ function MethodPicker({ value, onChange, player, free }: { value: Method; onChan
   return (
     <div className="quick-select-grid" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
       {options.map(m => (
-        <div key={m} className={`quick-select-item ${value === m ? 'selected' : ''}`} onClick={() => onChange(m)}>
+        <div key={m} className={`quick-select-item ${value === m ? 'selected' : ''}`} {...pressable(() => onChange(m), value === m)}>
           <div className="quick-select-label">{methodLabel(m)}</div>
         </div>
       ))}
@@ -41,7 +42,7 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
   device: { id: string; hostname: string; zoneId: string | null }; tariffs: Tariff[]; players: PlayerLite[];
   toast: ToastFn; onClose: () => void; onDone: () => void; canGiveFree?: boolean;
   /** The reservation that holds the PC (a start needs the override of a manager). */
-  reservation?: { name: string; startLocal: string; held: boolean; isEvent?: boolean } | null; canOverride?: boolean;
+  reservation?: { name: string; startLocal: string; startUtc?: string; held: boolean; isEvent?: boolean } | null; canOverride?: boolean;
 }) {
   const held = !!reservation?.held;
   const [override, setOverride] = useState(false);
@@ -88,6 +89,10 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
   const promoCode = player && !free && promo.trim() ? promo.trim() : null;
   const affordable = !player || method !== 'balance' || !!promoCode || player.balance + (useBonus ? player.bonusPoints : 0) >= price;
   const debtBlocks = !prepaid && (player?.debt ?? 0) > 0;
+  // A later reservation of this PC (not held yet): warn when the new session runs into it
+  const upcoming = reservation && !reservation.held && reservation.startUtc ? reservation : null;
+  const endMs = mode === 'package' ? (pkg?.endsAtIfStartedNow ? Date.parse(pkg.endsAtIfStartedNow) : null) : duration ? Date.now() + duration * 60000 : null;
+  const overlaps = !!upcoming && (endMs === null || endMs > Date.parse(upcoming.startUtc!));
 
   const start = async () => {
     setBusy(true);
@@ -97,7 +102,9 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
     const res = await postJson('/api/sessions', body);
     setBusy(false);
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
-    toast(t.session.started, 'success');
+    // The paid amount: it shows a promo discount or a bonus payment at once
+    const started = await res.json().catch(() => null) as { totalCost?: number; isPrepaid?: boolean } | null;
+    toast(t.session.started + (started?.isPrepaid && typeof started.totalCost === 'number' ? ` · ${money(started.totalCost)} ${t.currency}` : ''), 'success');
     onDone();
   };
 
@@ -132,7 +139,7 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
               <label className="form-label">{t.session.duration}</label>
               <div className="quick-select-grid">
                 {durations.map(d => (
-                  <div key={d.label} className={`quick-select-item ${duration === d.min ? 'selected' : ''}`} onClick={() => setDuration(d.min)}>
+                  <div key={d.label} className={`quick-select-item ${duration === d.min ? 'selected' : ''}`} {...pressable(() => setDuration(d.min), duration === d.min)}>
                     <div className="quick-select-label">{d.label}</div>
                   </div>
                 ))}
@@ -147,7 +154,8 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
                 <div className="package-list">
                   {packages.map(p => (
                     <div key={p.id} className={`quick-select-item ${packageId === p.id ? 'selected' : ''} ${p.availableNow ? '' : 'disabled'}`}
-                      title={p.unavailableReason ?? ''} onClick={() => p.availableNow && setPackageId(p.id)}>
+                      title={p.unavailableReason ?? ''} {...pressable(() => { if (p.availableNow) setPackageId(p.id); }, packageId === p.id)}
+                      aria-disabled={!p.availableNow}>
                       <div className="quick-select-label">{p.name}</div>
                       <div className="quick-select-sub">
                         {money(p.price)} {t.currency} · {p.availableNow && p.endsAtIfStartedNow
@@ -195,6 +203,10 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
               </>
             )}
           </div>
+        )}
+        {overlaps && upcoming && (
+          <div className="auth-error">{fmt(endMs === null ? t.resv.overlapOpen : t.resv.overlapWarning,
+            { name: upcoming.name, time: upcoming.startLocal, end: endMs === null ? '' : clockTime(new Date(endMs).toISOString()) })}</div>
         )}
         {debtBlocks && <div className="auth-error">{fmt(t.session.playerDebt, { amount: money(player?.debt) })}</div>}
 
@@ -338,7 +350,7 @@ export function EndSessionDialog({ session, players, toast, onClose, onDone }: {
                   <label className="form-label">{t.session.deskMethod}</label>
                   <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                     {(['cash', 'card', 'debt'] as const).map(m => (
-                      <div key={m} className={`quick-select-item ${deskMethod === m ? 'selected' : ''}`} onClick={() => setDeskMethod(m)}>
+                      <div key={m} className={`quick-select-item ${deskMethod === m ? 'selected' : ''}`} {...pressable(() => setDeskMethod(m), deskMethod === m)}>
                         <div className="quick-select-label">{methodLabel(m)}</div>
                       </div>
                     ))}

@@ -1,4 +1,5 @@
 'use client';
+import { pressable } from './pressable';
 import { useCallback, useEffect, useState } from 'react';
 import { Permissions, errorText, getJson, postJson } from './api';
 import { BillingSettings, LedgerCheck, LedgerEntry, cashbackFor } from './billing';
@@ -161,7 +162,7 @@ function TopUpForm({ player, settings, toast, onCancel, onDone }: {
       <div className="section-card-title" style={{ marginBottom: 8 }}>{t.player.topUpTitle}</div>
       <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
         {[50, 100, 200, 500, 1000].map(p => (
-          <div key={p} className={`quick-select-item ${amount === String(p) ? 'selected' : ''}`} onClick={() => setAmount(String(p))}>
+          <div key={p} className={`quick-select-item ${amount === String(p) ? 'selected' : ''}`} {...pressable(() => setAmount(String(p)), amount === String(p))}>
             <div className="quick-select-label">{p} {t.currency}</div>
             {cashbackFor(settings?.bonusTopUpRules ?? [], p) > 0 && <div className="quick-select-sub">+{money(cashbackFor(settings?.bonusTopUpRules ?? [], p))}</div>}
           </div>
@@ -171,7 +172,7 @@ function TopUpForm({ player, settings, toast, onCancel, onDone }: {
         <input className="form-input" type="number" min="1" value={amount} onChange={e => setAmount(e.target.value)} />
         <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 0 }}>
           {(['cash', 'card'] as const).map(m => (
-            <div key={m} className={`quick-select-item ${method === m ? 'selected' : ''}`} onClick={() => setMethod(m)}>
+            <div key={m} className={`quick-select-item ${method === m ? 'selected' : ''}`} {...pressable(() => setMethod(m), method === m)}>
               <div className="quick-select-label">{methodLabel(m)}</div>
             </div>
           ))}
@@ -209,7 +210,7 @@ function RefundForm({ player, toast, onCancel, onDone }: { player: Player; toast
         <input className="form-input" type="number" min="1" max={player.balance} placeholder={`${t.player.amount} (≤ ${money(player.balance)})`} value={amount} onChange={e => setAmount(e.target.value)} />
         <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 0 }}>
           {(['cash', 'card'] as const).map(m => (
-            <div key={m} className={`quick-select-item ${method === m ? 'selected' : ''}`} onClick={() => setMethod(m)}>
+            <div key={m} className={`quick-select-item ${method === m ? 'selected' : ''}`} {...pressable(() => setMethod(m), method === m)}>
               <div className="quick-select-label">{methodLabel(m)}</div>
             </div>
           ))}
@@ -246,7 +247,7 @@ function AdjustForm({ player, toast, onCancel, onDone }: { player: Player; toast
       <div className="form-grid">
         <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 0 }}>
           {(['balance', 'bonus'] as const).map(x => (
-            <div key={x} className={`quick-select-item ${target === x ? 'selected' : ''}`} onClick={() => setTarget(x)}>
+            <div key={x} className={`quick-select-item ${target === x ? 'selected' : ''}`} {...pressable(() => setTarget(x), target === x)}>
               <div className="quick-select-label">{x === 'balance' ? t.player.targetBalance : t.player.targetBonus}</div>
             </div>
           ))}
@@ -291,7 +292,7 @@ function DebtForm({ player, writeOff, toast, onCancel, onDone }: {
         {!writeOff && (
           <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 0 }}>
             {(['cash', 'card', 'balance'] as const).map(m => (
-              <div key={m} className={`quick-select-item ${method === m ? 'selected' : ''}`} onClick={() => setMethod(m)}>
+              <div key={m} className={`quick-select-item ${method === m ? 'selected' : ''}`} {...pressable(() => setMethod(m), method === m)}>
                 <div className="quick-select-label">{methodLabel(m)}</div>
               </div>
             ))}
