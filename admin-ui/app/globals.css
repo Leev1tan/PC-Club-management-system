@@ -1296,6 +1296,17 @@ body::after {
 .promo-form .form-input, .promo-form .form-select { min-width: 120px; }
 .promo-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
+/* Happy hours on the PC map: one chip per zone; the running one stands out */
+.happy-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.happy-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px;
+  border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg-card);
+}
+.happy-chip.active {
+  color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
 /* ══════════════════════════
    BAR / POS, SHIFTS, STOCK, Z-REPORT (phase 4)
    ══════════════════════════ */

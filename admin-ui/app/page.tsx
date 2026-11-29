@@ -22,6 +22,7 @@ import { PowerAction, PowerDialog, PowerTarget } from './power-dialog';
 import { ShiftTab } from './shift-tab';
 import { StockTab } from './stock-tab';
 import { TariffsTab } from './tariffs-tab';
+import { HappyHourStrip } from './happy-hour';
 
 // ===== Types =====
 type Zone = { id: string; name: string; color: string; sortOrder: number };
@@ -520,6 +521,8 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             ))}
           </div>
         )}
+
+        <HappyHourStrip zones={zones} tariffs={tariffs} />
 
         {filtered.length === 0 ? (
           <div className="empty-state">

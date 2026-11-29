@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { API, getJson } from './api';
-import { cash, dateTime, fmt, locale, methodLabel, t } from './i18n';
+import { cash, dateTime, daysLabel, fmt, locale, methodLabel, money, t } from './i18n';
 import { MethodSums } from './pos';
 
 // Owner analytics (GET /api/analytics, Owner and Manager): KPI tiles, revenue per day or hour (PC time and
@@ -33,6 +33,8 @@ export type Analytics = {
   check: { ledgerRows: number; reconciled: boolean; shiftsInside: number; zReports: Sums; outsideShifts: Sums; shiftsAddUp: boolean };
   topGames?: GameStat[];
   holds?: { depositsHeld: number; depositsReleased: number; depositsKept: number; eventFeesHeld?: number; eventFeesReleased?: number; eventFeesKept?: number };
+  happyHour?: { time: number; share: number | null; rules: { tariff: string; zone: string | null; name: string; days: number[]; start: string; end: string; pricePerHour: number }[] };
+  promo?: { uses: number; bonus: number };
 };
 type GameStat = { gameId: string; name: string; category: string; color: string; plays: number; hours: number; share: number | null };
 
@@ -410,6 +412,17 @@ export function AnalyticsTab() {
             <div className="auth-sub" style={{ marginBottom: 8 }}>
               {fmt(t.analytics.eventFees, { held: cash(a.holds.eventFeesHeld), released: cash(a.holds.eventFeesReleased), kept: cash(a.holds.eventFeesKept) })}
             </div>
+          )}
+          {a.happyHour && a.happyHour.rules.length > 0 && (
+            <div className="auth-sub" style={{ marginBottom: 8 }}>
+              {fmt(t.analytics.happyHour, {
+                amount: cash(a.happyHour.time), share: a.happyHour.share ?? 0,
+                rules: a.happyHour.rules.map(r => `${r.zone ?? r.tariff} ${daysLabel(r.days)} ${r.start}–${r.end} ${money(r.pricePerHour)} ${t.perHour}`).join('; '),
+              })}
+            </div>
+          )}
+          {a.promo && a.promo.uses > 0 && (
+            <div className="auth-sub" style={{ marginBottom: 8 }}>{fmt(t.analytics.promo, { uses: a.promo.uses, bonus: cash(a.promo.bonus) })}</div>
           )}
           <div className={a.check.reconciled && a.check.shiftsAddUp ? 'chain-ok' : 'auth-error'} role="status">
             {a.check.reconciled && a.check.shiftsAddUp

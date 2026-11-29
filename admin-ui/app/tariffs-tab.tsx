@@ -208,6 +208,7 @@ function TariffRow({ tariff, open, onToggle, canEdit, onEdit, onDelete }: {
                     <span>{daysLabel(r.days)}</span>
                     <span>{r.start}–{r.end}</span>
                     <span style={{ color: 'var(--ok)' }}>{money(r.pricePerHour)} {t.perHour}</span>
+                    {r.happyHour && <span className="badge badge-amber">{t.happy.badge}</span>}
                   </div>
                 ))}
               </div>
@@ -322,6 +323,9 @@ function TariffEditor({ tariff, zones, toast, onClose, onSaved }: {
             </span>
             <input className="form-input" type="number" min="0" step="5" value={r.pricePerHour} title={t.perHour}
               onChange={e => setRule(i, { pricePerHour: e.target.value === '' ? 0 : Number(e.target.value) })} />
+            <label className="check-row" title={t.happy.hint}>
+              <input type="checkbox" checked={!!r.happyHour} onChange={e => setRule(i, { happyHour: e.target.checked })} /> {t.happy.badge}
+            </label>
             <span style={{ display: 'flex', gap: 2 }}>
               <button className="btn btn-sm" type="button" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
               <button className="btn btn-sm" type="button" disabled={i === rules.length - 1} onClick={() => move(i, 1)}>↓</button>

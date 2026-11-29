@@ -1,9 +1,14 @@
 // Types of the billing API (tariffs with rules, packages, ledger, transfer) used by the admin UI.
 
-export type TariffRule = { name: string; days: number[]; start: string; end: string; pricePerHour: number };
+export type TariffRule = { name: string; days: number[]; start: string; end: string; pricePerHour: number; happyHour?: boolean };
+/** The happy hour of a tariff now (active) or the next one within 24 hours. */
+export type HappyHour = {
+  active: boolean; name: string; start: string; end: string; pricePerHour: number; normalPricePerHour: number; fromUtc: string; untilUtc: string;
+};
 export type Tariff = {
   id: string; name: string; pricePerHour: number; isDefault: boolean; zoneId: string | null; zoneName: string | null;
   billingStepMinutes: number; minimumCharge: number; rules: TariffRule[]; priceNow: number; ruleNow: string | null;
+  happyHour?: HappyHour | null;
 };
 export type Package = {
   id: string; name: string; zoneId: string | null; zoneName: string | null; price: number; durationMinutes: number | null;
@@ -13,7 +18,7 @@ export type Package = {
 };
 export type BonusTier = { minAmount: number; percent: number };
 export type BillingSettings = { timeZone: string; clubTimeNow: string; currency: string; bonusTopUpRules: BonusTier[] };
-export type QuoteSlice = { startUtc: string; endUtc: string; pricePerHour: number; ruleName: string | null; minutes: number; amount: number };
+export type QuoteSlice = { startUtc: string; endUtc: string; pricePerHour: number; ruleName: string | null; minutes: number; amount: number; happyHour?: boolean };
 export type Quote = { tariffId: string; tariffName: string; total: number; minutes: number; minimumApplied: boolean; slices: QuoteSlice[] };
 export type TransferQuote = {
   sessionId: string; targetDeviceId: string; targetHostname: string; targetZoneId: string | null;

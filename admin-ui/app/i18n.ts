@@ -944,9 +944,18 @@ export const uk = {
     shiftLine: 'зміна #{id} · {time} · {who}',
     checkOk: 'Збігається з журналом операцій ({rows} рядків) і з Z-звітами змін, що повністю в періоді ({shifts}) ✓',
     deposits: 'Депозити броні: утримано {held}, повернуто на баланси {released}, залишено клубу за неявку {kept} (у виручці за час).',
+    happyHour: 'Щасливі години: {amount} виручки за час на ПК ({share}% часу на ПК). Правила: {rules}.',
+    promo: 'Промокоди: {uses} використань, {bonus} бонусу (у нарахованих бонусах).',
     eventFees: 'Внески за участь у подіях: утримано {held}, повернуто на баланси {released}, залишено клубу {kept} (у виручці за час).',
     checkBad: 'Суми НЕ збігаються з журналом операцій або Z-звітами — перевірте журнал',
     noData: 'Немає даних за період',
+  },
+
+  happy: {
+    badge: 'Щаслива година',
+    hint: 'Позначте правило як щасливу годину: карта ПК і екран блокування показують його, аналітика рахує його виручку окремо. Ціна — це ціна правила.',
+    now: '{name} до {until} · {price} ₴/год (потім {normal})',
+    next: '{name} з {from} · {price} ₴/год',
   },
 
   promo: {
@@ -2080,9 +2089,18 @@ export const en: typeof uk = {
     shiftLine: 'shift #{id} · {time} · {who}',
     checkOk: 'Matches the ledger ({rows} rows) and the Z-reports of the shifts fully in the period ({shifts}) ✓',
     deposits: 'Reservation deposits: held {held}, back on balances {released}, kept for no-shows {kept} (in the PC time revenue).',
+    happyHour: 'Happy hours: {amount} of the PC time revenue ({share}% of the PC time). Rules: {rules}.',
+    promo: 'Promo codes: {uses} uses, {bonus} bonus (in the bonus issued).',
     eventFees: 'Event entry fees: held {held}, back on balances {released}, kept {kept} (in the PC time revenue).',
     checkBad: 'The sums do NOT match the ledger or the Z-reports — check the ledger',
     noData: 'No data for the period',
+  },
+
+  happy: {
+    badge: 'Happy hour',
+    hint: 'Mark the rule as a happy hour: the PC map and the lock screen show it, and the analytics count its revenue apart. The price is the rule price.',
+    now: '{name} until {until} · {price} ₴/h (then {normal})',
+    next: '{name} from {from} · {price} ₴/h',
   },
 
   promo: {
