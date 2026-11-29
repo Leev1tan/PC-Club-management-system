@@ -30,7 +30,8 @@ namespace Cms.Server.Demo;
 ///    visitor closes the shift the demo cashier opens a new one a few minutes later;
 ///  - once in a while a PC reports an emergency staff PIN unlock (audit log);
 ///  - players start games of the catalog in running sessions and sometimes switch (current game, top games);
-///  - players and guests order from the bar on the lock screen; the cashier prepares and delivers the orders.
+///  - players and guests order from the bar on the lock screen; the cashier prepares and delivers the orders;
+///  - the process list of a PC and the end of a process are simulated (DemoProcesses): nothing on a real computer is touched.
 /// Sessions, sales and shifts go through the real services, so prices, ledger rows and commands follow the real rules.
 /// Not thread-safe: called from one background loop only.
 /// </summary>
@@ -76,6 +77,7 @@ public sealed class DemoSimulator
     private DateTimeOffset _nextOrderDeskUtc;
 
     private readonly Cms.Server.Accounts.GameAccountVault? _vault;
+    private readonly DemoProcesses _processes = new();
 
     public DemoSimulator(ILogger<DemoSimulator> logger, DeviceRuntimeState runtime, Random? rng = null, ClubClock? clock = null, Random? posRng = null,
         Random? reservationRng = null, Random? orderRng = null, Cms.Server.Accounts.GameAccountVault? vault = null)
@@ -100,6 +102,7 @@ public sealed class DemoSimulator
     {
         _pcs.Clear();
         _acks.Clear();
+        _processes.Clear();
         foreach (var pc in seed.Pcs)
         {
             _pcs[pc.Id] = new PcState(pc)
@@ -151,7 +154,7 @@ public sealed class DemoSimulator
         HandleWakes(now);
         SendHeartbeats(repo, now);
         await PickUpCommandsAsync(db, repo, now, ct);
-        ExecuteDueCommands(repo, now);
+        await ExecuteDueCommandsAsync(db, repo, now, ct);
 
         if (now >= _nextAutopilotUtc)
         {
@@ -255,20 +258,58 @@ public sealed class DemoSimulator
         {
             if (!_pcs.TryGetValue(deviceId, out var pc) || !pc.IsUp(now)) continue;
             foreach (var cmd in repo.PollCommands(deviceId, 10).ToList())
-                _acks.Add(new PendingAck(deviceId, cmd, now.AddMilliseconds(_rng.Next(300, 1500))));
+            {
+                // A real lock screen samples the CPU use for 1 s before it answers with the process list
+                var sampling = string.Equals(cmd.Type, CommandTypes.Processes, StringComparison.OrdinalIgnoreCase) ? 1000 : 0;
+                _acks.Add(new PendingAck(deviceId, cmd, now.AddMilliseconds(_rng.Next(300, 1500) + sampling)));
+            }
         }
     }
 
-    private void ExecuteDueCommands(IDeviceRepository repo, DateTimeOffset now)
+    private async Task ExecuteDueCommandsAsync(CmsDbContext db, IDeviceRepository repo, DateTimeOffset now, CancellationToken ct)
     {
         var due = _acks.Where(a => a.DueUtc <= now).OrderBy(a => a.DueUtc).ToList();
         foreach (var ack in due)
         {
             _acks.Remove(ack);
             if (!_pcs.TryGetValue(ack.DeviceId, out var pc)) continue;
-            var (status, result) = Execute(pc, ack.Command, now);
+            var type = ack.Command.Type?.ToLowerInvariant();
+            var (status, result) = type is CommandTypes.Processes or CommandTypes.Kill
+                ? await ExecuteProcessCommandAsync(db, pc, ack.Command, now, ct)
+                : Execute(pc, ack.Command, now);
             repo.AckCommand(ack.DeviceId, ack.Command.Id, new AckCommandRequest(status, result));
         }
+    }
+
+    /// <summary>The simulated process list, or a simulated kill (the end of the game stops its play, like on a real PC).</summary>
+    private async Task<(string Status, string? Result)> ExecuteProcessCommandAsync(CmsDbContext db, PcState pc, CommandView cmd, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var activity = await ActivityAsync(db, pc.Info.Id, ct);
+        if (string.Equals(cmd.Type, CommandTypes.Processes, StringComparison.OrdinalIgnoreCase))
+            return ("done", RemoteProcesses.Serialize(_processes.List(pc.Info.Id, pc.BootedUtc, activity, now)));
+        if (RemoteProcesses.ParseTarget(cmd.Payload) is not { } target)
+            return ("failed", RemoteProcesses.Error(RemoteProcessErrors.BadRequest));
+        var result = _processes.Kill(pc.Info.Id, pc.BootedUtc, activity, target, out var gameKilled);
+        if (gameKilled && activity.Game is { } game)
+        {
+            await GamePlays.StopAsync(db, pc.Info.Id, game.GameId, now, ct);
+            db.ChangeTracker.Clear();
+        }
+        _logger.LogInformation("Demo: process {Name} on {Host}: {Outcome} (simulated)", target.Name, pc.Info.Hostname, result.Outcome);
+        return ("done", RemoteProcesses.Serialize(result));
+    }
+
+    private static async Task<DemoPcActivity> ActivityAsync(CmsDbContext db, Guid deviceId, CancellationToken ct)
+    {
+        var session = await db.Sessions.AsNoTracking().Where(s => s.DeviceId == deviceId && s.Status == "active")
+            .Select(s => new { s.Id, s.StartUtc }).FirstOrDefaultAsync(ct);
+        if (session == null) return new DemoPcActivity(null, null, null);
+        var current = await GamePlays.CurrentAsync(db, new Dictionary<Guid, Guid> { [deviceId] = session.Id }, ct);
+        if (!current.TryGetValue(deviceId, out var play)) return new DemoPcActivity(session.Id, session.StartUtc, null);
+        var game = await db.Games.AsNoTracking().Where(g => g.Id == play.GameId).Select(g => new { g.ProcessName, g.SteamAppId }).FirstOrDefaultAsync(ct);
+        return new DemoPcActivity(session.Id, session.StartUtc,
+            new DemoGameRun(play.GameId, play.Name, game?.ProcessName, game?.SteamAppId != null, play.StartUtc));
     }
 
     private (string Status, string? Result) Execute(PcState pc, CommandView cmd, DateTimeOffset now)
