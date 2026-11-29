@@ -1285,6 +1285,17 @@ body::after {
   white-space: nowrap;
 }
 
+/* Promo codes (Tariffs tab): the form wraps on a narrow screen */
+.promo-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: flex-end;
+  margin: 8px 0;
+}
+.promo-form .form-input, .promo-form .form-select { min-width: 120px; }
+.promo-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
 /* ══════════════════════════
    BAR / POS, SHIFTS, STOCK, Z-REPORT (phase 4)
    ══════════════════════════ */

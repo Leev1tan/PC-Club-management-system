@@ -59,6 +59,7 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
+  const [promo, setPromo] = useState('');
   const player = players.find(p => p.id === playerId) ?? null;
 
   useEffect(() => {
@@ -82,15 +83,17 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
   const pkg = packages?.find(p => p.id === packageId) ?? null;
   const price = mode === 'package' ? pkg?.price ?? 0 : quote?.total ?? 0;
   const prepaid = mode === 'package' || duration !== null;
-  const affordable = !player || method !== 'balance' || player.balance + (useBonus ? player.bonusPoints : 0) >= price;
   const free = prepaid && method === 'free';
+  // A promo code can lower the price or add bonus: the server decides then
+  const promoCode = player && !free && promo.trim() ? promo.trim() : null;
+  const affordable = !player || method !== 'balance' || !!promoCode || player.balance + (useBonus ? player.bonusPoints : 0) >= price;
   const debtBlocks = !prepaid && (player?.debt ?? 0) > 0;
 
   const start = async () => {
     setBusy(true);
     const body = mode === 'package'
-      ? { deviceId: device.id, userId: playerId || null, packageId, paymentMethod: method, useBonus, reason: free ? reason : null, overrideReservation: held && override }
-      : { deviceId: device.id, tariffId, userId: playerId || null, durationMinutes: duration, paymentMethod: prepaid ? method : null, useBonus, reason: free ? reason : null, overrideReservation: held && override };
+      ? { deviceId: device.id, userId: playerId || null, packageId, paymentMethod: method, useBonus, reason: free ? reason : null, overrideReservation: held && override, promoCode }
+      : { deviceId: device.id, tariffId, userId: playerId || null, durationMinutes: duration, paymentMethod: prepaid ? method : null, useBonus, reason: free ? reason : null, overrideReservation: held && override, promoCode };
     const res = await postJson('/api/sessions', body);
     setBusy(false);
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
@@ -167,6 +170,15 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
             ))}
           </select>
         </div>
+
+        {player && !free && (
+          <div className="form-group">
+            <label className="form-label">{t.promo.codeLabel}</label>
+            <input className="form-input data" maxLength={32} placeholder={t.promo.codePlaceholder} value={promo}
+              onChange={e => setPromo(e.target.value.toUpperCase())} />
+            {promoCode && <div className="auth-sub">{t.promo.codeHint}</div>}
+          </div>
+        )}
 
         {prepaid && (
           <div className="form-group">
