@@ -35,6 +35,8 @@ Important rules:
 
 - The session keeps the discount percent of its start. A tier change during the session does not change it.
 - The discount does not apply to free time or to the fixed price of an event.
+- A percent promo code does not add to the tier discount. The session takes the higher percent; a code that is not
+  higher is refused (see [Promotions.md](Promotions.md)).
 - The ledger row of the PC time holds the price that the player pays. Its description names the discount, for example
   "знижка Gold 10%: -4.50 ₴". So the balances, the Z-report and the analytics reconcile exactly as before.
 - A session "from the balance" lasts longer for a player with a discount, because the server projects the end with the

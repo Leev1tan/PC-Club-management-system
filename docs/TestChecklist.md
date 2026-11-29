@@ -808,6 +808,26 @@ the agent log with `Get-Content C:\ProgramData\ClubAgent\logs\agent.log -Tail 30
       in: ClubUser (session 1, Active)"; no restart by the agent.
 2. Test 18 (staff Restart and Shutdown, Wake-on-LAN), 27.4 (staff lock and unlock), a player session (start, end).
 
+### Test 29: Promo Codes, Happy Hours and the Player Page (phase 15)
+Prepare: the admin UI as Manager and as Cashier; one approved PC (or the demo); a phone with a browser in the club Wi-Fi
+or on the public demo; a player account with a PIN. Outside the demo set `PlayerPortal__Enabled=true` and restart.
+- [ ] Manager → Тарифи → Промокоди → create `TEST10` (знижка 10 %, most uses 1): the list shows "Діє", 0 uses
+- [ ] Cashier: start a 1-hour session for the player with `test10`: the price is 10 % lower, the ledger of the player has a
+      row "Промокод TEST10"; the code shows "Використано" and "Хто використав" lists the player and the cashier
+- [ ] Start a session for another player with `TEST10`: refused with "Цей промокод уже використано повністю"; the balance
+      of that player does not change
+- [ ] Manager: edit a zone tariff, add a rule for the next hour with a lower price, mark "Щаслива година", move it to the top:
+      within 5 s the PC map shows the chip of the zone with "до HH:MM" and both prices; the session start dialog shows the lower
+      price now
+- [ ] After a paid session in the happy hour: Аналітика → today shows "Щасливі години: ... виручки" with the amount
+- [ ] Phone: open `/player`: the page fits the screen without a side scroll; sign in with the user name and the PIN of the lock
+      screen: the balance, the bonus, the active session and the last ledger rows are the same as on the player card
+- [ ] Type a wrong PIN 5 times: the page says "Забагато невдалих спроб"; the lock screen login of this account is locked too;
+      Manager → Блокування входу clears it
+- [ ] Staff set a new PIN for the player: the next refresh of `/player` shows the sign-in form again
+- [ ] In the same browser, sign in to the admin UI as Owner, then open `/player`: it still asks for the player sign-in
+- [ ] Outside the demo without `PlayerPortal__Enabled`: `/player` says the page is off
+
 ## Known Issues / Debug
 - If device doesn't appear: check `C:\ProgramData\ClubAgent\agent_heartbeat.txt` timestamp updates and
   `C:\ProgramData\ClubAgent\logs\agent.log`

@@ -133,6 +133,8 @@ POST/PUT/DELETE /api/tariffs     → Tariff with its rule list                  
 GET  /api/packages[?zoneId|deviceId]              → Package catalog, "on sale now" and end time    [front desk]
 POST/PUT/DELETE /api/packages    → Package catalog                                [Owner, Manager]
 GET  /api/billing/settings, PUT  → Club time zone, cashback tiers (PUT: Owner, Manager)
+GET/POST /api/promo-codes, PUT /api/promo-codes/{id}, GET .../{id}/uses → promo codes, audited promo.*  [Owner, Manager]
+                                   (applied with promoCode in POST /api/sessions; docs/Promotions.md)
 POST /api/users/{id}/topup       → Top-up in cash or by card, cashback            [front desk]
 POST /api/users/{id}/refund | adjust              → Refund / correction of balance or bonus, reason  [Owner, Manager]
 POST /api/users/{id}/debt/pay    → Debt paid in cash, by card or from the balance          [front desk]
@@ -174,7 +176,9 @@ GET  /api/public/booking/availability?date=&duration= → free capacity per zone
 POST /api/public/booking         → request (zone, date, time, duration, name, phone; honeypot "website")  [public, 5 per
                                    10 min per IP, 3 a day and 2 open per phone, body <= 2 KB]
 POST /api/users/login            → Check a player password or PIN (older launchers; starts nothing)   [public, rate limited]
-GET  /api/devices/{id}/login-offers → Zone tariff now, 1 / 2 / 3 h prices, packages on sale    [X-Device-Key, approved, own PC]
+GET  /api/player/status, POST /api/player/login | logout → the player page /player (off by default)   [public; login 10/min per IP]
+GET  /api/player/me              → own balances, sessions, last 50 ledger rows, reservations   [player cookie ccms_player]
+GET  /api/devices/{id}/login-offers → Zone tariff now (with its happy hour), 1 / 2 / 3 h prices, packages on sale  [X-Device-Key, approved, own PC]
 POST /api/devices/{id}/player-login → Player login on the lock screen + session start, paid from the balance:
                                    offer balance (until used up) | minutes | package; lockout  [X-Device-Key, approved, own PC]
 POST /api/devices/{id}/player-logout → The player ends the session of a registered player     [X-Device-Key, approved, own PC]
@@ -585,6 +589,25 @@ erDiagram
   (`GetNamedPipeClientProcessId`, `AccountPool:LauncherPath`), calls the lease and the credential endpoints and answers
   with `AccountLease`; it writes `account-pool.json` from `AccountPool:Platforms`; the lock screen builds the client start
   with `AccountLogin.Plan` (argument list) and starts the game after it.
+
+## Promo codes, happy hours and the player page (phase 15)
+
+- **Promo codes** (`PromoCodes`, `PromoRedemptions`; migration `PromoCodes`; `Billing/PromoCodes`). `SessionService.StartAsync`
+  checks the code before the transaction (`CheckAsync`) and uses it inside (`RedeemAsync`): a conditional `UPDATE` of `UsedCount`
+  (enabled, below `MaxUses`; on PostgreSQL it locks the code row), the one use per account (a check after the lock and the unique
+  index `(PromoCodeId, UserId)`), the bonus credit, the ledger row `promo_use`, the redemption row, the audit row `promo.redeemed`.
+  A percent code becomes `SessionEntity.DiscountPercent` when it is above the tier discount. `PromoCodes.ZoneId` is a plain id
+  (no foreign key): a deleted zone leaves a code that matches no PC. `LedgerTotals`: `PromoUses`, `PromoBonus` (also in `BonusIssued`).
+- **Happy hours** (migration `HappyHour`). `TariffRuleEntity.IsHappyHour` flows into `PriceRule` and `PriceSlice.HappyHour`;
+  `Billing/HappyHours.Find` gives the happy hour of now or the next one within 24 h (tariffs API, login offers);
+  `HappyHours.Part` gives the happy-hour part of a charge (amount × list price of the happy slices / list price of all slices),
+  stored in `LedgerEntryEntity.HappyHourAmount` of the PC time rows; `LedgerTotals.HappyHourTime`; `AnalyticsReport.HappyHour`.
+- **Player page** (`Auth/PlayerAuth`, `Controllers/PlayerPortalController`, `admin-ui/app/player`). A second cookie scheme
+  `Player` (cookie `ccms_player`, path `/api/player`, fixed lifetime, the stamp of the PIN hash checked per request) and the policy
+  `Player` that reads only this scheme; the staff policies and the fallback policy read only the staff scheme. The account lockout
+  is `PlayerLoginLimiter` (the account counters of the lock screens); the rate limiter policy `player-login` limits per IP; the
+  CSRF middleware covers `/api/player`. Config `PlayerPortal:*`, on by default only in demo mode. `/player` is the static
+  `player.html` (the server rewrites it; nginx `try_files $uri.html`).
 
 ## Communication Flow
 
