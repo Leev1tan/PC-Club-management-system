@@ -26,16 +26,18 @@ export function PromoCodesSection({ zones, toast }: { zones: { id: string; name:
   const [codes, setCodes] = useState<PromoCode[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [usesOf, setUsesOf] = useState<{ id: number; uses: PromoUse[] } | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(async () => setCodes(await getJson<PromoCode[]>('/api/promo-codes')), []);
   useEffect(() => { load(); }, [load]);
   if (!codes) return null;
 
   const create = async () => {
-    if (!draft) return;
+    if (!draft || busy) return;
+    setBusy(true);
     const res = await postJson('/api/promo-codes', {
       code: draft.code, kind: draft.kind, value: draft.value, validFrom: draft.validFrom || null, validTo: draft.validTo || null,
       maxUses: draft.maxUses ? Number(draft.maxUses) : null, zoneId: draft.zoneId || null, note: draft.note || null,
-    });
+    }).finally(() => setBusy(false));
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
     toast(t.promo.created, 'success');
     setDraft(null);
@@ -98,7 +100,7 @@ export function PromoCodesSection({ zones, toast }: { zones: { id: string; name:
           </label>
           <div className="modal-actions">
             <button className="btn btn-sm" onClick={() => setDraft(null)}>{t.cancel}</button>
-            <button className="btn btn-primary btn-sm" disabled={draft.code.trim().length < 3} onClick={create}>{t.promo.create}</button>
+            <button className="btn btn-primary btn-sm" disabled={busy || draft.code.trim().length < 3} onClick={create}>{t.promo.create}</button>
           </div>
         </div>
       )}
