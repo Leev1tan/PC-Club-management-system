@@ -42,6 +42,10 @@ Before you turn the page on for the internet, put the server behind HTTPS and se
 - **Cap for the whole page.** If the page gets 30 failed sign-ins in one minute (all names and IPs together), the
   page refuses all sign-ins for 1 minute with 429 `login_busy`. This stops one PIN tried on many names from many
   IPs. The lock screens go on.
+- **Trade-off of the cap.** An attacker with a few IPs can keep the page paused. The page does not check a PIN
+  while it is paused: if it did, the guesses would go on and the cap would protect nothing. The pause stops only
+  this page; the lock screens, the PCs and the staff admin UI are not affected. If an attack goes on, turn the page
+  off (`PlayerPortal__Enabled=false`). The balances of the players are worth more than the page.
 - **CSRF.** The sign-in and the sign-out need the header `X-CCMS-CSRF: 1` from the same origin, like every
   state-changing call.
 - **New PIN.** When staff set a new PIN or password, every sign-in of the page for this account ends at once.
