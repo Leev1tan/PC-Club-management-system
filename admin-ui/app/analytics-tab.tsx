@@ -219,7 +219,7 @@ function TopGames({ games }: { games: GameStat[] }) {
         <div key={g.gameId} className="viz-zone-row">
           <div className="viz-zone-label">
             <span className="zone-dot" style={{ background: g.color }} />
-            <span title={g.category}>{g.name}</span>
+            <span title={g.category ? `${g.name} · ${g.category}` : g.name}>{g.name}</span>
             <span className="viz-muted">{fmt(t.analytics.gamePlays, { n: g.plays })}</span>
           </div>
           <div className="viz-zone-track" title={g.share != null ? `${g.share}%` : ''}>
