@@ -114,9 +114,9 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
               {lines.map(l => (
                 <div key={l.product.id} className="cart-line">
                   <span className="cart-name">{l.product.name}</span>
-                  <button className="btn btn-sm" aria-label="-" onClick={() => add(l.product, -1)}>−</button>
+                  <button className="btn btn-sm" aria-label={`− ${l.product.name}`} onClick={() => add(l.product, -1)}>−</button>
                   <span className="cart-qty">{l.quantity}</span>
-                  <button className="btn btn-sm" aria-label="+" onClick={() => add(l.product, 1)}>+</button>
+                  <button className="btn btn-sm" aria-label={`+ ${l.product.name}`} onClick={() => add(l.product, 1)}>+</button>
                   <span className="cart-sum">{money(l.product.price * l.quantity)}</span>
                 </div>
               ))}
@@ -124,8 +124,8 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
           )}
           <div className="cart-total">{t.total}: <strong>{money(total)} {t.currency}</strong></div>
           <div className="form-group">
-            <label className="form-label">{t.pos.player}</label>
-            <select className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)}>
+            <label className="form-label" htmlFor="pos-player">{t.pos.player}</label>
+            <select id="pos-player" className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)}>
               <option value="">{t.guest}</option>
               {players.map(u => <option key={u.id} value={u.id}>{u.displayName} (@{u.username}) — {money(u.balance)} {t.currency}</option>)}
             </select>

@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AuthStatus, Me, api, errorText, getJson, permissions, postJson, setUnauthorizedHandler } from './api';
 import { LangSwitch, LoginScreen, SetupScreen, roleLabel } from './auth';
 import { AnalyticsTab } from './analytics-tab';
@@ -383,6 +383,8 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
 
   // ===== Computed =====
+  // The player lists of the dialogs, the checkout and the reservations by name (the server sends the newest first)
+  const playersByName = useMemo(() => [...users].sort((a, b) => a.displayName.localeCompare(b.displayName, locale, { sensitivity: 'base' })), [users]);
   const activeSessions = sessions.filter(s => s.status === 'active');
   const onlineDevices = devices.filter(d => d.status === 'online');
   const freeDevices = devices.filter(d => d.occupancyStatus === 'free');
@@ -417,13 +419,13 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       case 'map': return MapTab();
       case 'devices': return DevicesTab();
       case 'sessions': return SessionsTab();
-      case 'reservations': return <ReservationsTab players={users} toast={toast} management={can.management} onChanged={fetchAll} />;
-      case 'events': return <EventsTab players={users} zones={zones} devices={devices} toast={toast} management={can.management} onChanged={fetchAll} />;
+      case 'reservations': return <ReservationsTab players={playersByName} toast={toast} management={can.management} onChanged={fetchAll} />;
+      case 'events': return <EventsTab players={playersByName} zones={zones} devices={devices} toast={toast} management={can.management} onChanged={fetchAll} />;
       case 'orders': return <OrdersTab toast={toast} management={can.management} onChanged={fetchAll} />;
       case 'users': return <>{can.management && <LoginLockouts toast={toast} />}{UsersTab()}</>;
       case 'tariffs': return <TariffsTab can={can} zones={zones} devices={devices} tariffs={tariffs} toast={toast}
         onChanged={fetchAll} onAddZone={() => setZoneModal(true)} onDeleteZone={deleteZone} />;
-      case 'pos': return <PosTab can={can} players={users} toast={toast} onChanged={fetchAll} />;
+      case 'pos': return <PosTab can={can} players={playersByName} toast={toast} onChanged={fetchAll} />;
       case 'shift': return <ShiftTab can={can} toast={toast} onChanged={fetchAll} />;
       case 'stock': return <StockTab can={can} toast={toast} />;
       case 'games': return <GamesTab zones={zones} toast={toast} />;
@@ -928,20 +930,20 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       {zoneModal && <ZoneModal onClose={() => setZoneModal(false)} onCreate={createZone} />}
       {playerModal && <PlayerModal onClose={() => setPlayerModal(false)} onCreate={createPlayer} />}
       {startDialog && (
-        <StartSessionDialog device={startDialog} tariffs={tariffs} players={users} toast={toast} canGiveFree={can.management}
+        <StartSessionDialog device={startDialog} tariffs={tariffs} players={playersByName} toast={toast} canGiveFree={can.management}
           reservation={startDialog.reservation} canOverride={can.management}
           onClose={() => setStartDialog(null)} onDone={() => { setStartDialog(null); fetchAll(); }} />
       )}
       {transferTarget && (
-        <TransferDialog session={transferTarget} devices={devices} players={users} toast={toast}
+        <TransferDialog session={transferTarget} devices={devices} players={playersByName} toast={toast}
           onClose={() => setTransferTarget(null)} onDone={() => { setTransferTarget(null); fetchAll(); }} />
       )}
       {endTarget && (
-        <EndSessionDialog session={endTarget} players={users} toast={toast}
+        <EndSessionDialog session={endTarget} players={playersByName} toast={toast}
           onClose={() => setEndTarget(null)} onDone={() => { setEndTarget(null); fetchAll(); }} />
       )}
       {checkInId !== null && (
-        <CheckInDialog reservationId={checkInId} players={users} toast={toast}
+        <CheckInDialog reservationId={checkInId} players={playersByName} toast={toast}
           onClose={() => setCheckInId(null)} onDone={() => { setCheckInId(null); fetchAll(); }} />
       )}
       {processesOf && (

@@ -128,8 +128,8 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
         {mode === 'tariff' ? (
           <>
             <div className="form-group">
-              <label className="form-label">{t.session.tariff}</label>
-              <select className="form-select" value={tariffId} onChange={e => setTariffId(e.target.value)}>
+              <label className="form-label" htmlFor="start-tariff">{t.session.tariff}</label>
+              <select id="start-tariff" className="form-select" value={tariffId} onChange={e => setTariffId(e.target.value)}>
                 {zoneTariffs.map(x => (
                   <option key={x.id} value={x.id}>{x.name} — {t.session.current.toLowerCase()} {money(x.priceNow)} {t.perHour}{x.ruleNow ? ` (${x.ruleNow})` : ''}</option>
                 ))}
@@ -170,8 +170,8 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
         )}
 
         <div className="form-group">
-          <label className="form-label">{t.session.player}</label>
-          <select className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)}>
+          <label className="form-label" htmlFor="start-player">{t.session.player}</label>
+          <select id="start-player" className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)}>
             <option value="">{t.guest}</option>
             {players.map(u => (
               <option key={u.id} value={u.id}>{u.displayName} (@{u.username}) — {money(u.balance)} {t.currency} + {money(u.bonusPoints)} {t.player.bonus.toLowerCase()}{(u.debt ?? 0) > 0 ? ` · ${t.player.debtShort} ${money(u.debt)}` : ''}</option>
@@ -181,8 +181,8 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
 
         {player && !free && (
           <div className="form-group">
-            <label className="form-label">{t.promo.codeLabel}</label>
-            <input className="form-input data" maxLength={32} placeholder={t.promo.codePlaceholder} value={promo}
+            <label className="form-label" htmlFor="start-promo">{t.promo.codeLabel}</label>
+            <input id="start-promo" className="form-input data" maxLength={32} placeholder={t.promo.codePlaceholder} value={promo}
               onChange={e => setPromo(e.target.value.toUpperCase())} />
             {promoCode && <div className="auth-sub">{t.promo.codeHint}</div>}
           </div>
@@ -278,9 +278,9 @@ export function TransferDialog({ session, devices, players, toast, onClose, onDo
       <div className="modal" onClick={e => e.stopPropagation()}>
         <div className="modal-title">{fmt(t.transfer.title, { host: session.deviceHostname ?? '' })}</div>
         <div className="form-group">
-          <label className="form-label">{t.transfer.target}</label>
+          <label className="form-label" htmlFor="transfer-target">{t.transfer.target}</label>
           {free.length === 0 ? <div className="user-chip">{t.transfer.noFree}</div> : (
-            <select className="form-select" value={target} onChange={e => setTarget(e.target.value)}>
+            <select id="transfer-target" className="form-select" value={target} onChange={e => setTarget(e.target.value)}>
               <option value="">—</option>
               {free.map(d => (
                 <option key={d.id} value={d.id}>
