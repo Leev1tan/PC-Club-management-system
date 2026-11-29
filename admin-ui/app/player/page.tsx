@@ -73,6 +73,8 @@ function PlayerContent() {
         const body = await res.json().catch(() => null) as { code?: string; args?: string[] } | null;
         setError(body?.code === 'login_locked' ? fmt(t.portal.locked, { min: body.args?.[0] ?? '15' }) : t.portal.tooMany);
       } else setError(t.portal.wrong);
+    } catch {
+      setError(t.common.unreachable);
     } finally {
       setBusy(false);
     }

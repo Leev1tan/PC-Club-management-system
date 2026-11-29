@@ -33,6 +33,7 @@ function BookContent() {
   const [date, setDate] = useState('');
   const [duration, setDuration] = useState(120);
   const [avail, setAvail] = useState<Availability | null>(null);
+  const [availFailed, setAvailFailed] = useState(false); // the free times could not be loaded (network, too many requests)
   const [time, setTime] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -57,7 +58,10 @@ function BookContent() {
 
   const load = useCallback(async () => {
     if (!date || !duration) return;
-    setAvail(await getJson<Availability>(`/api/public/booking/availability?date=${date}&duration=${duration}`));
+    setAvailFailed(false);
+    const a = await getJson<Availability>(`/api/public/booking/availability?date=${date}&duration=${duration}`);
+    setAvail(a);
+    setAvailFailed(!a);
   }, [date, duration]);
   useEffect(() => { setTime(''); load(); }, [load]);
 
@@ -93,7 +97,7 @@ function BookContent() {
           <div className="book-card book-done" role="status">
             <div className="book-done-icon">✓</div>
             <div className="book-step-title">{t.book.sentTitle}</div>
-            <p>{fmt(t.book.sentText, { zone: chosen?.name ?? '', date, time, duration: durationText(duration) })}</p>
+            <p>{fmt(t.book.sentText, { zone: chosen?.name ?? '', date: `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`, time, duration: durationText(duration) })}</p>
             <button className="btn" onClick={() => { setSent(false); setTime(''); setName(''); setPhone(''); load(); }}>{t.book.again}</button>
           </div>
         ) : (
@@ -132,7 +136,9 @@ function BookContent() {
             <section>
               <h2 className="book-step-title">4 · {t.book.start}</h2>
               <div className="book-hint">{fmt(t.book.clubTime, { zone: info.timeZone ?? '' })}</div>
-              {avail === null ? <div className="book-muted">{t.loading}</div> : slots.length === 0 ? <div className="book-muted">{t.book.noSlots}</div> : (
+              {availFailed ? (
+                <div className="book-muted" role="alert">{t.common.unreachable} <button type="button" className="btn btn-sm" onClick={load}>{t.refresh}</button></div>
+              ) : avail === null ? <div className="book-muted">{t.loading}</div> : slots.length === 0 ? <div className="book-muted">{t.book.noSlots}</div> : (
                 <div className="book-slots">
                   {slots.map(s => (
                     <button type="button" key={s.time} disabled={s.free <= 0} className={`book-slot ${time === s.time ? 'active' : ''}`} aria-pressed={time === s.time}
