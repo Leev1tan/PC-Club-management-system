@@ -19,6 +19,7 @@ import { AccountsTab } from './accounts-tab';
 import { PcReservation } from './reservations';
 import { OrderQueue, OrdersTab, orderChime } from './orders-tab';
 import { PowerAction, PowerDialog, PowerTarget } from './power-dialog';
+import { ProcessesDialog, ProcessTarget } from './processes-dialog';
 import { ShiftTab } from './shift-tab';
 import { StockTab } from './stock-tab';
 import { TariffsTab } from './tariffs-tab';
@@ -189,6 +190,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [playerCard, setPlayerCard] = useState<{ user: User; form?: 'topup' } | null>(null);
   const [pcPopover, setPcPopover] = useState<string | null>(null);
   const [power, setPower] = useState<{ target: PowerTarget; action: PowerAction } | null>(null);
+  const [processesOf, setProcessesOf] = useState<ProcessTarget | null>(null);
 
   const toast = useCallback((message: string, type: Toast['type'] = 'info') => {
     const id = Date.now();
@@ -261,6 +263,15 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         id: d.id, hostname: d.hostname, macAddress: d.macAddress, online: d.status === 'online',
         sessionOf: d.activeSessionId ? (player ? `@${player.username}` : d.activeUserId ? t.power.player : t.power.guest) : null,
       },
+    });
+  };
+
+  // The process list of a PC with the end of a process (Owner, Manager, Tech; the server asks the PC)
+  const openProcesses = (d: Device) => {
+    const player = d.activeUserId ? users.find(u => u.id === d.activeUserId) : null;
+    setProcessesOf({
+      id: d.id, hostname: d.hostname,
+      sessionOf: d.activeSessionId ? (player ? `@${player.username}` : d.activeUserId ? t.power.player : t.power.guest) : null,
     });
   };
 
@@ -610,6 +621,9 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                     {can.deviceAdmin && d.status !== 'online' && d.macAddress && (
                       <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'wake'); }}>{t.power.wake.menu}</button>
                     )}
+                    {can.deviceAdmin && d.status === 'online' && d.enrollment === 'approved' && (
+                      <button className="popover-item" onClick={() => { setPcPopover(null); openProcesses(d); }}>{t.processes.menu}</button>
+                    )}
                     <button className="popover-item" onClick={() => { setPcPopover(null); sendMessage(d.id, d.hostname); }}>{t.map.message}</button>
                     <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'logoff'); }}>{t.map.logoff}</button>
                   </div>
@@ -677,6 +691,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                           {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'reboot')} title={t.power.reboot.menu} aria-label={t.power.reboot.menu}>🔄</button>}
                           {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'shutdown')} title={t.power.shutdown.menu} aria-label={t.power.shutdown.menu}>⏻</button>}
                           {can.deviceAdmin && d.macAddress && <button className="btn btn-sm" onClick={() => openPower(d, 'wake')} title={t.power.wake.menu} aria-label={t.power.wake.menu}>⚡</button>}
+                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openProcesses(d)} title={t.processes.open} aria-label={t.processes.open}>📋</button>}
                           <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'lock')} title={t.devices.lock}>🔒</button>
                           <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'logoff')} title={t.devices.logoff}>🚪</button>
                           {can.deviceAdmin && <button className="btn btn-danger btn-sm" onClick={() => deviceAction(d.id, 'revoke', d.hostname)} title={t.devices.revoke}>⛔</button>}
@@ -966,6 +981,9 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       {checkInId !== null && (
         <CheckInDialog reservationId={checkInId} players={users} toast={toast}
           onClose={() => setCheckInId(null)} onDone={() => { setCheckInId(null); fetchAll(); }} />
+      )}
+      {processesOf && (
+        <ProcessesDialog key={processesOf.id} target={processesOf} toast={toast} onClose={() => setProcessesOf(null)} />
       )}
       {power && (
         <PowerDialog target={power.target} action={power.action} toast={toast}
