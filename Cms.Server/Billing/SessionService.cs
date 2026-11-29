@@ -144,6 +144,7 @@ public sealed class SessionService
         PackageTerms? terms = null;
         decimal price;
         int? minutes = null;
+        PriceQuote? startQuote = null; // prepaid tariff minutes: the slices give the happy-hour part of the charge
 
         if (Event is { } ev)
         {
@@ -180,9 +181,8 @@ public sealed class SessionService
             }
             if (tariff == null) return BillingErrors.NoTariff;
             minutes = req.DurationMinutes is > 0 ? req.DurationMinutes : null;
-            price = minutes.HasValue
-                ? TariffCalculator.QuoteFixed(await PricingAsync(tariff), now, minutes.Value, _clock.Zone).Total
-                : 0m;
+            startQuote = minutes.HasValue ? TariffCalculator.QuoteFixed(await PricingAsync(tariff), now, minutes.Value, _clock.Zone) : null;
+            price = startQuote?.Total ?? 0m;
         }
 
         var prepaid = package != null || minutes.HasValue;
@@ -321,7 +321,8 @@ public sealed class SessionService
                             ? $"Пакет «{package.Name}» на {device.Hostname} — {MoneyText.Of(price)} {cur}"
                             : Event != null
                                 ? $"Подія №{Event.EventId} на {device.Hostname} (до {_clock.ToLocal(Event.EndUtc):HH:mm}) — {MoneyText.Of(price)} {cur}"
-                                : $"Сесія на {device.Hostname} ({minutes} хв, {tariff!.Name}) — {MoneyText.Of(price)} {cur}") + discountText);
+                                : $"Сесія на {device.Hostname} ({minutes} хв, {tariff!.Name}) — {MoneyText.Of(price)} {cur}") + discountText,
+                        package == null && Event == null ? HappyHours.PartOrNull(startQuote, price) : null);
                     if (!paid.Ok) return paid.Error!;
                 }
 
@@ -436,7 +437,7 @@ public sealed class SessionService
                         {
                             UserId = session.UserId, Type = LedgerTypes.SessionCharge, Method = PaymentMethods.Balance,
                             Amount = charge.Total, BalanceDelta = -charge.FromBalance, BonusDelta = -charge.FromBonus,
-                            SessionId = session.Id, DeviceId = session.DeviceId,
+                            SessionId = session.Id, DeviceId = session.DeviceId, HappyHourAmount = HappyHours.PartOrNull(quote, charge.Total),
                             Description = $"Сесія на {device?.Hostname ?? "?"} ({minutesText}) — {MoneyText.Of(charge.Total)} {cur}"
                         }, _actor, now);
                     }
@@ -449,7 +450,7 @@ public sealed class SessionService
                     await Ledger.AppendAsync(_db, new LedgerEntryEntity
                     {
                         UserId = session.UserId, Type = LedgerTypes.SessionCharge, Method = PaymentMethods.Debt,
-                        Amount = amountDue, DebtDelta = amountDue, SessionId = session.Id, DeviceId = session.DeviceId,
+                        Amount = amountDue, DebtDelta = amountDue, SessionId = session.Id, DeviceId = session.DeviceId, HappyHourAmount = HappyHours.PartOrNull(quote, amountDue),
                         Description = $"Сесія на {device?.Hostname ?? "?"} ({minutesText}) — {MoneyText.Of(amountDue)} {cur} у борг"
                     }, _actor, now);
                     debt = amountDue;
@@ -461,7 +462,7 @@ public sealed class SessionService
                     await Ledger.AppendAsync(_db, new LedgerEntryEntity
                     {
                         UserId = session.UserId, Type = LedgerTypes.SessionCharge, Method = deskMethod,
-                        Amount = amountDue, DeskAmount = amountDue, SessionId = session.Id, DeviceId = session.DeviceId,
+                        Amount = amountDue, DeskAmount = amountDue, SessionId = session.Id, DeviceId = session.DeviceId, HappyHourAmount = HappyHours.PartOrNull(quote, amountDue),
                         Description = $"Сесія на {device?.Hostname ?? "?"} ({minutesText}) — {MoneyText.Of(amountDue)} {cur} на касі"
                     }, _actor, now);
                 }
@@ -531,9 +532,8 @@ public sealed class SessionService
             return BillingErrors.PastCutoff.With($"{_clock.ToLocal(session.CutoffUtc.Value):HH:mm}");
 
         var tariff = session.TariffId.HasValue ? await _db.Tariffs.AsNoTracking().FirstOrDefaultAsync(t => t.Id == session.TariffId.Value) : null;
-        var listCost = tariff != null
-            ? TariffCalculator.QuoteFixed(await PricingAsync(tariff), baseEnd, req.Minutes, _clock.Zone, applyMinimum: false).Total
-            : 0m;
+        var extendQuote = tariff != null ? TariffCalculator.QuoteFixed(await PricingAsync(tariff), baseEnd, req.Minutes, _clock.Zone, applyMinimum: false) : null;
+        var listCost = extendQuote?.Total ?? 0m;
         var value = listCost;
         // The loyalty discount of the start applies to extensions too
         var extraCost = Loyalty.Apply(listCost, session.DiscountPercent);
@@ -561,7 +561,8 @@ public sealed class SessionService
             {
                 var paid = await PayAsync(user, resolved.Value!, extraCost, req.UseBonus, LedgerTypes.SessionCharge, session, now,
                     $"Продовження сесії на {device?.Hostname ?? "?"} (+{req.Minutes} хв) — {MoneyText.Of(extraCost)} {cur}" +
-                    (extraCost < listCost ? $" (знижка {session.DiscountPercent:0.##}%: -{MoneyText.Of(listCost - extraCost)} {cur})" : ""));
+                    (extraCost < listCost ? $" (знижка {session.DiscountPercent:0.##}%: -{MoneyText.Of(listCost - extraCost)} {cur})" : ""),
+                    HappyHours.PartOrNull(extendQuote, extraCost));
                 if (!paid.Ok) return paid.Error!;
             }
 
@@ -999,11 +1000,11 @@ public sealed class SessionService
 
     /// <summary>Takes the price from the balances (bonus first) or records a desk payment; one ledger row.</summary>
     private async Task<BillingResult<Charge>> PayAsync(UserEntity? user, string method, decimal amount, bool useBonus, string type,
-        SessionEntity session, DateTimeOffset now, string description)
+        SessionEntity session, DateTimeOffset now, string description, decimal? happyHour = null)
     {
         var entry = new LedgerEntryEntity
         {
-            UserId = user?.Id, Type = type, Method = method, Amount = amount,
+            UserId = user?.Id, Type = type, Method = method, Amount = amount, HappyHourAmount = happyHour,
             SessionId = session.Id, PackageId = session.PackageId, DeviceId = session.DeviceId, Description = description
         };
         var charge = Charge.None;

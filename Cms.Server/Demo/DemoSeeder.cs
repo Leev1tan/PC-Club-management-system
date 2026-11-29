@@ -56,7 +56,7 @@ public static partial class DemoSeeder
 
     private const int Mon = 1, Tue = 2, Wed = 4, Thu = 8, Fri = 16, Sat = 32, Sun = 64;
     private const int MonThu = Mon | Tue | Wed | Thu, FriSun = Fri | Sat | Sun, MonFri = MonThu | Fri, All = 127;
-    private const int H8 = 8 * 60, H12 = 12 * 60, H17 = 17 * 60, H22 = 22 * 60;
+    private const int H8 = 8 * 60, H12 = 12 * 60, H14 = 14 * 60, H16 = 16 * 60, H17 = 17 * 60, H22 = 22 * 60;
 
     private static readonly ZoneSpec[] Zones =
     {
@@ -359,10 +359,12 @@ public static partial class DemoSeeder
                 };
                 var rules = new List<TariffRuleEntity>
                 {
-                    Rule(tariff, 0, "Будні вдень (Пн–Чт 08–17)", MonThu, H8, H17, spec.WeekdayDay),
-                    Rule(tariff, 1, "Вихідні вдень (Пт–Нд 08–17)", FriSun, H8, H17, spec.WeekendDay),
-                    Rule(tariff, 2, "Вечір (17–22)", All, H17, H22, spec.Evening),
-                    Rule(tariff, 3, "Ніч (22–08)", All, H22, H8, spec.Night),
+                    // The happy hour comes first: the first matching rule gives the price
+                    Rule(tariff, 0, "Щаслива година (Пн–Пт 14–16)", MonFri, H14, H16, Math.Round(spec.WeekdayDay * 2m / 3m / 5m) * 5m, happyHour: true),
+                    Rule(tariff, 1, "Будні вдень (Пн–Чт 08–17)", MonThu, H8, H17, spec.WeekdayDay),
+                    Rule(tariff, 2, "Вихідні вдень (Пт–Нд 08–17)", FriSun, H8, H17, spec.WeekendDay),
+                    Rule(tariff, 3, "Вечір (17–22)", All, H17, H22, spec.Evening),
+                    Rule(tariff, 4, "Ніч (22–08)", All, H22, H8, spec.Night),
                 };
                 Club.Add(zone);
                 Club.Add(tariff);
@@ -419,10 +421,11 @@ public static partial class DemoSeeder
             return pcs;
         }
 
-        private static TariffRuleEntity Rule(TariffEntity tariff, int order, string name, int days, int start, int end, decimal price) => new()
+        private static TariffRuleEntity Rule(TariffEntity tariff, int order, string name, int days, int start, int end, decimal price,
+            bool happyHour = false) => new()
         {
             Id = Guid.NewGuid(), TariffId = tariff.Id, Name = name, DaysMask = days, StartMinute = start, EndMinute = end,
-            PricePerHour = price, SortOrder = order
+            PricePerHour = price, SortOrder = order, IsHappyHour = happyHour
         };
 
         private void SeedStaff()
@@ -629,15 +632,17 @@ public static partial class DemoSeeder
             else if (plan.PostPaid)
             {
                 // Post-paid: billed at the end per rule, rounded to the tariff step
-                var cost = TariffCalculator.QuotePlayed(new[] { (pc.Pricing, plan.Start, plan.End) }, pc.Pricing, _zone).Total;
+                var quote = TariffCalculator.QuotePlayed(new[] { (pc.Pricing, plan.Start, plan.End) }, pc.Pricing, _zone);
+                var cost = quote.Total;
                 var s = AddSession(pc, plan.Start, plan.End, cost, false, null, null, user, "ended");
-                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({(int)Math.Round((plan.End - plan.Start).TotalMinutes)} хв) — {MoneyText.Of(cost)} ₴");
+                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({(int)Math.Round((plan.End - plan.Start).TotalMinutes)} хв) — {MoneyText.Of(cost)} ₴", quote);
             }
             else
             {
-                var cost = TariffCalculator.QuoteFixed(pc.Pricing, plan.Start, plan.Minutes!.Value, _zone).Total;
+                var quote = TariffCalculator.QuoteFixed(pc.Pricing, plan.Start, plan.Minutes!.Value, _zone);
+                var cost = quote.Total;
                 var s = AddSession(pc, plan.Start, plan.End, cost, true, null, plan.Minutes, user, "ended");
-                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({plan.Minutes} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴");
+                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({plan.Minutes} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote);
             }
         }
 
@@ -670,9 +675,10 @@ public static partial class DemoSeeder
                 {
                     // One paused session (the player went out for a moment); the simulator resumes it
                     var start = _now.AddMinutes(-_rng.Next(30, 50));
-                    var cost = TariffCalculator.QuoteFixed(pc.Pricing, start, 120, _zone).Total;
+                    var quote = TariffCalculator.QuoteFixed(pc.Pricing, start, 120, _zone);
+                    var cost = quote.Total;
                     session = AddSession(pc, start, start.AddMinutes(120), cost, true, null, 120, user, "active", pausedUtc: _now.AddMinutes(-4));
-                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} (120 хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴");
+                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} (120 хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote);
                     paused.Add(session.Id);
                     locked = true;
                 }
@@ -687,9 +693,10 @@ public static partial class DemoSeeder
                     // The first two expire within minutes, so auto-lock is visible soon after a reset
                     var remaining = i < 2 ? _rng.Next(2, 6) : _rng.Next(8, duration - 4);
                     var start = _now.AddMinutes(remaining - duration);
-                    var cost = TariffCalculator.QuoteFixed(pc.Pricing, start, duration, _zone).Total;
+                    var quote = TariffCalculator.QuoteFixed(pc.Pricing, start, duration, _zone);
+                    var cost = quote.Total;
                     session = AddSession(pc, start, _now.AddMinutes(remaining), cost, true, null, duration, user, "active");
-                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({duration} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴");
+                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({duration} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote);
                 }
                 Reserve(pc, session.StartUtc, _now.AddDays(1));
                 if (user != null) Playing(user, session.StartUtc, _now.AddDays(1));
@@ -738,10 +745,11 @@ public static partial class DemoSeeder
         }
 
         /// <summary>A player pays from the balances (bonus first; topped up first when too low), a guest at the desk.</summary>
-        private void Pay(SessionEntity session, UserEntity? user, decimal amount, string type, string description)
+        private void Pay(SessionEntity session, UserEntity? user, decimal amount, string type, string description, PriceQuote? quote = null)
         {
             if (amount <= 0) return;
             var at = session.StartUtc;
+            var happyHour = HappyHours.PartOrNull(quote, amount);
             if (user == null)
             {
                 var method = _rng.NextDouble() < 0.7 ? PaymentMethods.Cash : PaymentMethods.Card;
@@ -749,7 +757,7 @@ public static partial class DemoSeeder
                 {
                     CreatedUtc = session.IsPrepaid ? at : session.EndUtc ?? at, Type = type, Method = method, Amount = amount,
                     DeskAmount = amount, SessionId = session.Id, PackageId = session.PackageId, DeviceId = session.DeviceId,
-                    Description = description
+                    Description = description, HappyHourAmount = happyHour
                 });
                 session.PaymentMethod = method;
                 return;
@@ -766,7 +774,7 @@ public static partial class DemoSeeder
                 (balance, bonus) = _wallets[user.Id];
                 var fromBonus = useBonus ? Math.Min(bonus, amount) : 0m;
                 var fromBalance = amount - fromBonus;
-                Post(user, when, type, PaymentMethods.Balance, amount, -fromBalance, -fromBonus, 0m, description, session);
+                Post(user, when, type, PaymentMethods.Balance, amount, -fromBalance, -fromBonus, 0m, description, session).HappyHourAmount = happyHour;
             }));
         }
 

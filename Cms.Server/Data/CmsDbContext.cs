@@ -235,6 +235,7 @@ public partial class CmsDbContext : DbContext
             entity.Property(e => e.BonusAfter).HasColumnType("decimal(10,2)");
             entity.Property(e => e.DebtDelta).HasColumnType("decimal(10,2)");
             entity.Property(e => e.DebtAfter).HasColumnType("decimal(10,2)");
+            entity.Property(e => e.HappyHourAmount).HasColumnType("decimal(10,2)");
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.Reason).HasMaxLength(300);
             entity.Property(e => e.ActorUsername).HasMaxLength(64);
@@ -590,6 +591,8 @@ public class TariffRuleEntity
     public int EndMinute { get; set; }
     public decimal PricePerHour { get; set; }
     public int SortOrder { get; set; }
+    /// <summary>A "happy hour": the PC map and the lock screen show its label and window, the analytics show its revenue apart.</summary>
+    public bool IsHappyHour { get; set; }
 }
 
 /// <summary>
@@ -720,6 +723,8 @@ public class LedgerEntryEntity
     public long? BarOrderId { get; set; }
     /// <summary>Event (tournament) of an entry fee row (event_fee_hold, event_fee_release, event_fee_kept).</summary>
     public long? EventId { get; set; }
+    /// <summary>PC time rows: the part of Amount priced by happy-hour rules (null = none; analytics).</summary>
+    public decimal? HappyHourAmount { get; set; }
 }
 
 public static class BarOrderStatuses

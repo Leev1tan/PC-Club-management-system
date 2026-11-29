@@ -939,6 +939,9 @@ namespace Cms.Server.Migrations
                     b.Property<long?>("EventId")
                         .HasColumnType("bigint");
 
+                    b.Property<decimal?>("HappyHourAmount")
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1725,6 +1728,9 @@ namespace Cms.Server.Migrations
 
                     b.Property<int>("EndMinute")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsHappyHour")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()

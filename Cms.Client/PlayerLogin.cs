@@ -12,7 +12,15 @@ public sealed class LoginOffers
     public IReadOnlyList<PackageOffer> Packages { get; init; } = Array.Empty<PackageOffer>();
 }
 
-public sealed record TariffOffer(Guid Id, string Name, decimal PricePerHourNow, string? RuleNow);
+public sealed record TariffOffer(Guid Id, string Name, decimal PricePerHourNow, string? RuleNow)
+{
+    /// <summary>The happy hour of the zone tariff now (Active) or the next one within 24 hours; null = none. Older servers send none.</summary>
+    public HappyHourOffer? HappyHour { get; init; }
+}
+
+/// <summary>A happy hour of the login offers: the rule name, its club-local window "HH:mm", its price and the price after it.</summary>
+public sealed record HappyHourOffer(bool Active, string Name, string Start, string End, decimal PricePerHour, decimal NormalPricePerHour,
+    DateTimeOffset FromUtc, DateTimeOffset UntilUtc);
 public sealed record MinutesOffer(int Minutes, decimal Price);
 public sealed record PackageOffer(Guid Id, string Name, decimal Price, DateTimeOffset EndsAtUtc, int Minutes);
 

@@ -122,7 +122,7 @@ public class TariffsController : ControllerBase
         var quote = TariffCalculator.QuoteFixed(TariffPricing.From(tariff, rules), start, req.Minutes, _clock.Zone);
         return Ok(new QuoteView(tariff.Id, tariff.Name, quote.Total, req.Minutes, quote.MinimumApplied,
             quote.Slices.Select(s => new QuoteSliceView(s.StartUtc, s.EndUtc, s.PricePerHour, s.RuleName,
-                (int)Math.Round((s.EndUtc - s.StartUtc).TotalMinutes), TariffCalculator.Round(s.Amount))).ToList()));
+                (int)Math.Round((s.EndUtc - s.StartUtc).TotalMinutes), TariffCalculator.Round(s.Amount)) { HappyHour = s.HappyHour }).ToList()));
     }
 
     private async Task<TariffView> ViewAsync(Guid id)
@@ -136,7 +136,8 @@ public class TariffsController : ControllerBase
     private TariffView View(TariffEntity t, IReadOnlyList<TariffRuleEntity> allRules, IReadOnlyDictionary<Guid, string> zones)
     {
         var rules = allRules.Where(r => r.TariffId == t.Id).OrderBy(r => r.SortOrder).ToList();
-        var (priceNow, ruleNow) = TariffCalculator.PriceAt(TariffPricing.From(t, rules), _clock.ToLocal(_clock.UtcNow));
+        var pricing = TariffPricing.From(t, rules);
+        var (priceNow, ruleNow) = TariffCalculator.PriceAt(pricing, _clock.ToLocal(_clock.UtcNow));
         return new TariffView(t.Id, t.Name, t.PricePerHour, t.IsDefault, t.ZoneId,
             t.ZoneId.HasValue && zones.TryGetValue(t.ZoneId.Value, out var zone) ? zone : null)
         {
@@ -144,15 +145,16 @@ public class TariffsController : ControllerBase
             MinimumCharge = t.MinimumCharge,
             Rules = rules.Select(ToRequest).ToList(),
             PriceNow = priceNow,
-            RuleNow = ruleNow
+            RuleNow = ruleNow,
+            HappyHour = HappyHours.Find(pricing, _clock.UtcNow, _clock.Zone)
         };
     }
 
     private static TariffRuleRequest ToRequest(TariffRuleEntity r) => new(r.Name, TariffCalculator.MaskToDays(r.DaysMask),
-        TariffCalculator.MinuteText(r.StartMinute), TariffCalculator.MinuteText(r.EndMinute), r.PricePerHour);
+        TariffCalculator.MinuteText(r.StartMinute), TariffCalculator.MinuteText(r.EndMinute), r.PricePerHour, r.IsHappyHour);
 
     private static string RulesText(IReadOnlyList<TariffRuleRequest>? rules, string cur) => rules == null ? "" :
-        string.Join("; ", rules.Select(r => $"{r.Name}: {string.Join(",", r.Days ?? Array.Empty<int>())} {r.Start}-{r.End} {MoneyText.Of(r.PricePerHour)} {cur}/h"));
+        string.Join("; ", rules.Select(r => $"{r.Name}: {string.Join(",", r.Days ?? Array.Empty<int>())} {r.Start}-{r.End} {MoneyText.Of(r.PricePerHour)} {cur}/h{(r.HappyHour ? " (happy hour)" : "")}"));
 
     private static void Apply(TariffEntity tariff, CreateTariffRequest req)
     {
@@ -174,7 +176,7 @@ public class TariffsController : ControllerBase
             _db.TariffRules.Add(new TariffRuleEntity
             {
                 Id = Guid.NewGuid(), TariffId = tariffId, Name = r.Name.Trim(), DaysMask = TariffCalculator.DaysToMask(r.Days)!.Value,
-                StartMinute = start, EndMinute = end, PricePerHour = r.PricePerHour, SortOrder = i
+                StartMinute = start, EndMinute = end, PricePerHour = r.PricePerHour, SortOrder = i, IsHappyHour = r.HappyHour
             });
         }
     }
@@ -200,8 +202,11 @@ public class TariffsController : ControllerBase
     }
 }
 
-/// <summary>Days: ISO weekdays of the window start (1 = Monday ... 7 = Sunday). Start/End: "HH:mm"; End &lt;= Start = past midnight.</summary>
-public record TariffRuleRequest(string Name, int[]? Days, string Start, string End, decimal PricePerHour);
+/// <summary>
+/// Days: ISO weekdays of the window start (1 = Monday ... 7 = Sunday). Start/End: "HH:mm"; End &lt;= Start = past midnight.
+/// HappyHour: show the rule as a happy hour (PC map, lock screen, analytics); the price is the rule price as for every rule.
+/// </summary>
+public record TariffRuleRequest(string Name, int[]? Days, string Start, string End, decimal PricePerHour, bool HappyHour = false);
 
 public record CreateTariffRequest(string Name, decimal PricePerHour, bool IsDefault, Guid? ZoneId,
     int? BillingStepMinutes = null, decimal? MinimumCharge = null, IReadOnlyList<TariffRuleRequest>? Rules = null);
@@ -214,8 +219,13 @@ public record TariffView(Guid Id, string Name, decimal PricePerHour, bool IsDefa
     /// <summary>Price that applies right now (club local time) and the rule that gives it.</summary>
     public decimal PriceNow { get; init; }
     public string? RuleNow { get; init; }
+    /// <summary>The happy hour of now, else the next one within 24 hours (null = the tariff has none).</summary>
+    public HappyHourInfo? HappyHour { get; init; }
 }
 
 public record QuoteRequest(int Minutes, Guid? TariffId = null, Guid? DeviceId = null, DateTimeOffset? StartUtc = null);
-public record QuoteSliceView(DateTimeOffset StartUtc, DateTimeOffset EndUtc, decimal PricePerHour, string? RuleName, int Minutes, decimal Amount);
+public record QuoteSliceView(DateTimeOffset StartUtc, DateTimeOffset EndUtc, decimal PricePerHour, string? RuleName, int Minutes, decimal Amount)
+{
+    public bool HappyHour { get; init; }
+}
 public record QuoteView(Guid TariffId, string TariffName, decimal Total, int Minutes, bool MinimumApplied, IReadOnlyList<QuoteSliceView> Slices);

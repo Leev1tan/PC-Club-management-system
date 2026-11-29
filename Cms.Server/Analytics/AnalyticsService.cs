@@ -83,7 +83,20 @@ public sealed record AnalyticsReport(
     public IReadOnlyList<Cms.Server.Devices.GameStat> TopGames { get; init; } = Array.Empty<Cms.Server.Devices.GameStat>();
     /// <summary>Reservation deposits of the period: held, released, kept for no-shows (kept = in the PC time revenue).</summary>
     public ZHolds Holds { get; init; } = ZHolds.Zero;
+    /// <summary>The PC time revenue that happy-hour rules priced, its share of the PC time, and the happy-hour rules of the club.</summary>
+    public AnalyticsHappyHour HappyHour { get; init; } = AnalyticsHappyHour.None;
+    /// <summary>Promo codes used in the period and the bonus they gave.</summary>
+    public AnalyticsPromo Promo { get; init; } = new(0, 0m);
 }
+
+/// <summary>A happy-hour rule of a tariff (the analytics list them next to the split).</summary>
+public sealed record HappyHourRule(string Tariff, string? Zone, string Name, int[] Days, string Start, string End, decimal PricePerHour);
+/// <summary>Time: PC time revenue priced by happy-hour rules; Share: % of the PC time revenue (null without PC time).</summary>
+public sealed record AnalyticsHappyHour(decimal Time, decimal? Share, IReadOnlyList<HappyHourRule> Rules)
+{
+    public static readonly AnalyticsHappyHour None = new(0m, null, Array.Empty<HappyHourRule>());
+}
+public sealed record AnalyticsPromo(int Uses, decimal Bonus);
 
 public static class AnalyticsService
 {
@@ -98,6 +111,21 @@ public static class AnalyticsService
         await foreach (var l in query.AsAsyncEnumerable().WithCancellation(ct))
             if (l.CreatedUtc >= fromUtc && l.CreatedUtc < toUtc) rows.Add(l);
         return rows;
+    }
+
+    /// <summary>The happy-hour rules of all tariffs, by zone and tariff.</summary>
+    public static async Task<IReadOnlyList<HappyHourRule>> HappyHourRulesAsync(CmsDbContext db, CancellationToken ct = default)
+    {
+        var rules = await db.TariffRules.AsNoTracking().Where(r => r.IsHappyHour).ToListAsync(ct);
+        if (rules.Count == 0) return Array.Empty<HappyHourRule>();
+        var tariffs = await db.Tariffs.AsNoTracking().ToDictionaryAsync(t => t.Id, ct);
+        var zones = await db.Zones.AsNoTracking().ToDictionaryAsync(z => z.Id, z => z.Name, ct);
+        return rules.Where(r => tariffs.ContainsKey(r.TariffId))
+            .Select(r => (Rule: r, Tariff: tariffs[r.TariffId]))
+            .Select(x => new HappyHourRule(x.Tariff.Name, x.Tariff.ZoneId is { } z ? zones.GetValueOrDefault(z) : null, x.Rule.Name,
+                TariffCalculator.MaskToDays(x.Rule.DaysMask), TariffCalculator.MinuteText(x.Rule.StartMinute), TariffCalculator.MinuteText(x.Rule.EndMinute),
+                x.Rule.PricePerHour))
+            .OrderBy(r => r.Zone).ThenBy(r => r.Tariff).ThenBy(r => r.Start).ToList();
     }
 
     public static async Task<AnalyticsReport> BuildAsync(CmsDbContext db, AnalyticsPeriod period, ClubClock clock, CancellationToken ct = default)
@@ -146,7 +174,10 @@ public static class AnalyticsService
             occupancy.Summary, occupancy.Heatmap, shifts, check)
         {
             TopGames = games,
-            Holds = ZHolds.Of(total)
+            Holds = ZHolds.Of(total),
+            HappyHour = new AnalyticsHappyHour(total.HappyHourTime,
+                total.TimeTotal > 0 ? Math.Round(total.HappyHourTime * 100m / total.TimeTotal, 1) : null, await HappyHourRulesAsync(db, ct)),
+            Promo = new AnalyticsPromo(total.PromoUses, total.PromoBonus)
         };
     }
 

@@ -2,8 +2,8 @@ using Cms.Server.Data;
 
 namespace Cms.Server.Billing;
 
-/// <summary>Time-of-day price of a tariff (club local time); see TariffRuleEntity.</summary>
-public sealed record PriceRule(string Name, int DaysMask, int StartMinute, int EndMinute, decimal PricePerHour);
+/// <summary>Time-of-day price of a tariff (club local time); see TariffRuleEntity. HappyHour: a "happy hour" rule (label, analytics).</summary>
+public sealed record PriceRule(string Name, int DaysMask, int StartMinute, int EndMinute, decimal PricePerHour, bool HappyHour = false);
 
 /// <summary>A tariff with its rules, ready for price calculations.</summary>
 public sealed record TariffPricing(
@@ -17,12 +17,12 @@ public sealed record TariffPricing(
         tariff.Id, tariff.Name, tariff.PricePerHour, tariff.BillingStepMinutes, tariff.MinimumCharge,
         rules.Where(r => r.TariffId == tariff.Id)
             .OrderBy(r => r.SortOrder)
-            .Select(r => new PriceRule(r.Name, r.DaysMask, r.StartMinute, r.EndMinute, r.PricePerHour))
+            .Select(r => new PriceRule(r.Name, r.DaysMask, r.StartMinute, r.EndMinute, r.PricePerHour, r.IsHappyHour))
             .ToList());
 }
 
-/// <summary>A stretch of time with one price.</summary>
-public sealed record PriceSlice(Guid TariffId, DateTimeOffset StartUtc, DateTimeOffset EndUtc, decimal PricePerHour, string? RuleName)
+/// <summary>A stretch of time with one price; HappyHour when a happy-hour rule gives the price.</summary>
+public sealed record PriceSlice(Guid TariffId, DateTimeOffset StartUtc, DateTimeOffset EndUtc, decimal PricePerHour, string? RuleName, bool HappyHour = false)
 {
     public decimal Amount => PricePerHour * (EndUtc - StartUtc).Ticks / TimeSpan.TicksPerHour;
 }
@@ -63,15 +63,12 @@ public static class TariffCalculator
         return (HasDay(daysMask, day) && minute >= startMinute) || (HasDay(daysMask, day - 1) && minute < endMinute);
     }
 
-    public static (decimal PricePerHour, string? RuleName) PriceAt(TariffPricing tariff, DateTimeOffset local)
-    {
-        foreach (var rule in tariff.Rules)
-        {
-            if (WindowCovers(rule.DaysMask, rule.StartMinute, rule.EndMinute, local))
-                return (rule.PricePerHour, rule.Name);
-        }
-        return (tariff.BasePricePerHour, null);
-    }
+    public static (decimal PricePerHour, string? RuleName) PriceAt(TariffPricing tariff, DateTimeOffset local) =>
+        RuleAt(tariff, local) is { } rule ? (rule.PricePerHour, rule.Name) : (tariff.BasePricePerHour, null);
+
+    /// <summary>The first rule that covers this club-local time; null = the base price.</summary>
+    public static PriceRule? RuleAt(TariffPricing tariff, DateTimeOffset local) =>
+        tariff.Rules.FirstOrDefault(rule => WindowCovers(rule.DaysMask, rule.StartMinute, rule.EndMinute, local));
 
     /// <summary>Cuts [startUtc, endUtc) into slices of constant price.</summary>
     public static List<PriceSlice> Slice(TariffPricing tariff, DateTimeOffset startUtc, DateTimeOffset endUtc, TimeZoneInfo zone)
@@ -89,13 +86,16 @@ public static class TariffCalculator
             var minuteStart = new DateTimeOffset(cursor.Ticks - cursor.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero);
             var next = minuteStart.AddMinutes(1);
             if (next > endUtc) next = endUtc;
-            var (price, rule) = PriceAt(tariff, TimeZoneInfo.ConvertTime(minuteStart, zone));
+            var match = RuleAt(tariff, TimeZoneInfo.ConvertTime(minuteStart, zone));
+            var price = match?.PricePerHour ?? tariff.BasePricePerHour;
+            var rule = match?.Name;
+            var happy = match?.HappyHour == true;
 
             var last = slices.Count > 0 ? slices[^1] : null;
-            if (last != null && last.PricePerHour == price && last.RuleName == rule)
+            if (last != null && last.PricePerHour == price && last.RuleName == rule && last.HappyHour == happy)
                 slices[^1] = last with { EndUtc = next };
             else
-                slices.Add(new PriceSlice(tariff.TariffId, cursor, next, price, rule));
+                slices.Add(new PriceSlice(tariff.TariffId, cursor, next, price, rule, happy));
             cursor = next;
         }
         return slices;

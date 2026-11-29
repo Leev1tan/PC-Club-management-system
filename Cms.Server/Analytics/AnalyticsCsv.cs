@@ -27,6 +27,7 @@ public static class AnalyticsCsv
         csv.Row(revenue, t.T("Разом (час + бар)", "Total (PC time + bar)"), a.Revenue.Total);
         csv.Row(revenue, t.T("Час на ПК", "PC time"), a.Revenue.Time, a.Time.Rows);
         csv.Row(revenue, t.T("Бар (нетто)", "Bar (net)"), a.Revenue.Bar, a.Bar.Receipts);
+        csv.Row(revenue, t.T("З них час у щасливі години", "Of it PC time in happy hours"), a.HappyHour.Time);
         var byMethod = t.T("Виручка за способом оплати", "Revenue by payment");
         csv.Row(byMethod, t.Method(PaymentMethods.Cash), a.Revenue.ByMethod.Cash);
         csv.Row(byMethod, t.Method(PaymentMethods.Card), a.Revenue.ByMethod.Card);
@@ -47,6 +48,7 @@ public static class AnalyticsCsv
         csv.Row(bonus, t.T("Витрачено на час", "Spent on PC time"), a.Bonus.Spent);
         csv.Row(bonus, t.T("Скасовано", "Reversed"), a.Bonus.Reversed);
         csv.Row(bonus, t.T("Коригування", "Corrections"), a.Bonus.Adjusted);
+        csv.Row(bonus, t.T("З промокодів (у нарахованому)", "From promo codes (in issued)"), a.Promo.Bonus, a.Promo.Uses);
         var debt = t.T("Борги", "Debt");
         csv.Row(debt, t.T("Записано в борг", "Recorded"), a.Debt.Recorded);
         csv.Row(debt, t.T("Сплачено", "Paid"), a.Debt.Paid.Total);

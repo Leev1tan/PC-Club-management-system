@@ -23,6 +23,8 @@ public sealed class LedgerTotals
     /// <summary>Value of the PC time sold (amount of the rows), whatever paid for it.</summary>
     public decimal TimeTotal { get; private set; }
     public int TimeRows { get; private set; }
+    /// <summary>The part of TimeTotal that happy-hour rules priced (HappyHourAmount of the PC time rows).</summary>
+    public decimal HappyHourTime { get; private set; }
     public MethodSums BarSales { get; private set; } = MethodSums.Zero;
     public MethodSums BarRefunds { get; private set; } = MethodSums.Zero;
     public int Receipts { get; private set; }
@@ -125,6 +127,7 @@ public sealed class LedgerTotals
             case LedgerTypes.SessionCharge or LedgerTypes.PackagePurchase:
                 TimeRows++;
                 TimeTotal += r.Amount;
+                HappyHourTime += r.HappyHourAmount ?? 0m;
                 Time = desk ? Time.Add(r.Method, r.DeskAmount)
                     : r.Method == PaymentMethods.Debt ? Time.Add(PaymentMethods.Debt, r.DebtDelta)
                     : Time with { Balance = Time.Balance - r.BalanceDelta, Bonus = Time.Bonus - r.BonusDelta };

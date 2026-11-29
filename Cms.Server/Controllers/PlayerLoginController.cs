@@ -70,7 +70,8 @@ public class PlayerLoginController : ControllerBase
         {
             var pricing = TariffPricing.From(tariff, await _db.TariffRules.AsNoTracking().Where(r => r.TariffId == tariff.Id).ToListAsync());
             var (priceNow, rule) = TariffCalculator.PriceAt(pricing, _clock.ToLocal(now));
-            tariffView = new TariffOfferView(tariff.Id, tariff.Name, priceNow, rule);
+            // The lock screen data: the happy hour of now (or the next one today) with its window and price
+            tariffView = new TariffOfferView(tariff.Id, tariff.Name, priceNow, rule) { HappyHour = HappyHours.Find(pricing, now, _clock.Zone) };
             minutes.AddRange(MinuteChoices.Select(m => new MinutesOfferView(m, TariffCalculator.QuoteFixed(pricing, now, m, _clock.Zone).Total)));
         }
         var packages = device.ZoneId == null ? new List<PackageOfferView>() :
@@ -221,7 +222,11 @@ public class PlayerLoginController : ControllerBase
 /// <summary>Offer: balance (default), minutes (60, 120, 180) or package (PackageId).</summary>
 public record PlayerLoginRequest(string? Username, string? Secret, string? Offer = null, int? Minutes = null, Guid? PackageId = null);
 public record PlayerLoginView(Guid SessionId, string Username, string DisplayName, decimal Balance, decimal Bonus, DateTimeOffset? EndUtc, bool FromBalance, string Offer);
-public record TariffOfferView(Guid Id, string Name, decimal PricePerHourNow, string? RuleNow);
+public record TariffOfferView(Guid Id, string Name, decimal PricePerHourNow, string? RuleNow)
+{
+    /// <summary>The happy hour of now, else the next one within 24 hours (null = none); newer lock screens show it.</summary>
+    public HappyHourInfo? HappyHour { get; init; }
+}
 public record MinutesOfferView(int Minutes, decimal Price);
 public record PackageOfferView(Guid Id, string Name, decimal Price, DateTimeOffset EndsAtUtc, int Minutes);
 public record LoginOffersView(string Currency, string CurrencySymbol, TariffOfferView? Tariff, IReadOnlyList<MinutesOfferView> Minutes, IReadOnlyList<PackageOfferView> Packages);
