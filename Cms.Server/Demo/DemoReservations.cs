@@ -85,6 +85,17 @@ public static class DemoReservations
             await service.RequestAsync(zoneId.Value, now + fromNow, minutes, name, phone, ReservationSettings.Default.MaxOpenPerPhone);
             db.ChangeTracker.Clear();
         }
+
+        // The demo player (the account of the lock screen and the player page) has one booking in two days, any PC of
+        // Standard (the VIP PCs hold the event then), so the player page shows a reservation; it lies after the next demo
+        // reset, so it never takes the account away
+        var demoPlayer = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == DemoOptions.PlayerLogin, ct);
+        var standard = zones.FirstOrDefault(z => z.Name == "Standard")?.Id;
+        if (demoPlayer != null && standard != null)
+        {
+            await service.CreateAsync(new CreateReservationRequest(null, standard, local.Date.AddDays(2).ToString("yyyy-MM-dd"), "12:00", 120, demoPlayer.Id, null, 0m, null));
+            db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>An approved, online-looking PC without a session that runs into the slot and without a reservation then.</summary>

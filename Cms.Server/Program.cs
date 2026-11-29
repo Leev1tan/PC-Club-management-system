@@ -206,11 +206,14 @@ app.Use(async (context, next) =>
     }
     await next(context);
 });
-// The public booking page: /book is the static book.html (Windows install: wwwroot; the admin-ui container does the same)
+// The public pages: /book and /player are the static book.html and player.html (Windows install: wwwroot; the admin-ui container does the same)
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.Equals("/book", StringComparison.OrdinalIgnoreCase) || context.Request.Path.Equals("/book/", StringComparison.OrdinalIgnoreCase))
         context.Request.Path = "/book.html";
+    // The player page: /player is the static player.html (the server answers 404 on its API while it is off)
+    else if (context.Request.Path.Equals("/player", StringComparison.OrdinalIgnoreCase) || context.Request.Path.Equals("/player/", StringComparison.OrdinalIgnoreCase))
+        context.Request.Path = "/player.html";
     await next(context);
 });
 app.UseDefaultFiles();

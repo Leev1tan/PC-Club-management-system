@@ -62,6 +62,25 @@ public sealed class PlayerLoginLimiter
         _devices.TryRemove(deviceId, out _);
     }
 
+    // The player page (/player) has no PC: it uses the same account counters as the lock screens (a name locked on
+    // the PCs is locked on the page and the other way round); the per-IP rate limit of the page replaces the PC limit.
+
+    /// <summary>How long the login of this account stays locked; null = not locked.</summary>
+    public TimeSpan? LockedForAccount(string username, DateTimeOffset now)
+    {
+        if (!_accounts.TryGetValue(AccountKey(username), out var c)) return null;
+        lock (c) return c.LockedUntilUtc is { } until && now < until ? until - now : null;
+    }
+
+    /// <summary>Counts a failed login of the player page. True when the account lockout starts with this failure.</summary>
+    public bool RecordAccountFailure(string username, DateTimeOffset now)
+    {
+        if (_accounts.Count > 10_000) Prune(_accounts, now);
+        return Count(_accounts.GetOrAdd(AccountKey(username), _ => new Counter { WindowStartUtc = now }), AccountMaxFailures, now);
+    }
+
+    public void RecordAccountSuccess(string username) => _accounts.TryRemove(AccountKey(username), out _);
+
     private static bool Count(Counter c, int max, DateTimeOffset now)
     {
         lock (c)

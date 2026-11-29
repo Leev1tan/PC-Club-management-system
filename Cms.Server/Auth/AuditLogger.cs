@@ -70,6 +70,8 @@ public static class AuditActions
     public const string PlayerLoginLockoutCleared = "player.login_lockout_cleared";
     /// <summary>The player ended the session on the lock screen.</summary>
     public const string PlayerLogout = "player.logout";
+    /// <summary>A player signed in on the self-service page /player (failures: player.login_failed, target player_portal).</summary>
+    public const string PlayerPortalLogin = "player.portal_login";
 
     public const string TariffCreated = "tariff.created";
     public const string TariffUpdated = "tariff.updated";

@@ -57,6 +57,8 @@ public static class AuthSetup
 
         var hours = Math.Clamp(config.GetValue("Auth:SessionHours", 12.0), 0.25, 24 * 7);
         var secureAlways = string.Equals(config["Auth:CookieSecure"], "always", StringComparison.OrdinalIgnoreCase);
+        var portal = PlayerPortalOptions.FromConfiguration(config, demoMode);
+        services.AddSingleton(portal);
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
@@ -73,6 +75,8 @@ public static class AuthSetup
                 options.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
                 options.Events.OnValidatePrincipal = ValidatePrincipalAsync;
             })
+            // The player page (/player): its own cookie, never the staff cookie (see PlayerAuth)
+            .AddCookie(PlayerAuth.Scheme, options => PlayerAuth.Configure(options, secureAlways, TimeSpan.FromMinutes(portal.SessionMinutes)))
             .AddScheme<AuthenticationSchemeOptions, DeviceKeyAuthenticationHandler>(DeviceKeyAuthenticationHandler.SchemeName, null);
         services.AddSingleton(DeviceEnrollmentOptions.FromConfiguration(config));
 
@@ -85,6 +89,10 @@ public static class AuthSetup
                     .RequireAuthenticatedUser()
                     .RequireRole(roles));
             }
+            options.AddPolicy(PlayerAuth.Policy, policy => policy
+                .AddAuthenticationSchemes(PlayerAuth.Scheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(PlayerAuth.PlayerIdClaim));
             options.AddPolicy(Policies.Device, policy => policy
                 .AddAuthenticationSchemes(DeviceKeyAuthenticationHandler.SchemeName)
                 .RequireClaim(DeviceKeyAuthenticationHandler.DeviceIdClaim));
@@ -111,6 +119,9 @@ public static class AuthSetup
             options.AddPolicy(AuthConstants.BookingReadPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = bookingReads, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            options.AddPolicy(PlayerAuth.LoginRateLimitPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = portal.LoginsPerIpPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.AddPolicy(AuthConstants.AuthRateLimitPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions
@@ -178,7 +189,8 @@ public static class AuthSetup
     /// <summary>
     /// CSRF protection for cookie-authenticated API calls: unsafe methods must carry the
     /// X-CCMS-CSRF header, and a browser Origin header must match this host or Cors:AllowedOrigins.
-    /// Also applies to /api/auth (login CSRF). Agent and kiosk calls carry no cookie and are not affected.
+    /// Also applies to /api/auth (login CSRF) and to the player page /api/player (its cookie and its sign-in).
+    /// Agent and kiosk calls carry no cookie and are not affected.
     /// </summary>
     public static IApplicationBuilder UseCsrfProtection(this IApplicationBuilder app, IReadOnlyCollection<string> allowedOrigins)
     {
@@ -189,7 +201,8 @@ public static class AuthSetup
             var unsafeMethod = !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) ||
                                  HttpMethods.IsOptions(request.Method) || HttpMethods.IsTrace(request.Method));
             if (unsafeMethod && request.Path.StartsWithSegments("/api") &&
-                (request.Cookies.ContainsKey(AuthConstants.CookieName) || request.Path.StartsWithSegments("/api/auth")))
+                (request.Cookies.ContainsKey(AuthConstants.CookieName) || request.Cookies.ContainsKey(PlayerAuth.CookieName) ||
+                 request.Path.StartsWithSegments("/api/auth") || request.Path.StartsWithSegments("/api/player")))
             {
                 var headerOk = string.Equals(request.Headers[AuthConstants.CsrfHeader].ToString(), "1", StringComparison.Ordinal);
                 if (!headerOk || !OriginAllowed(request, origins))
