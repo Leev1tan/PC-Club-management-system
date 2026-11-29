@@ -1275,6 +1275,7 @@ body::after {
 
 .tier-row {
   display: flex;
+  flex-wrap: wrap; /* phones: the delete button goes to the next line, not off the screen */
   gap: 12px;
   align-items: center;
   margin-bottom: 6px;
@@ -1678,9 +1679,12 @@ body::after {
   .sidebar-section { display: none; }
 }
 @media (max-width: 520px) {
-  .top-bar { padding: 10px 16px; gap: 8px; }
-  .top-bar-actions { gap: 6px; }
+  /* A long title or the English "Sign out" moves the actions to a second row instead of off the screen */
+  .top-bar { padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
+  .top-bar-actions { gap: 6px; margin-left: auto; }
   .top-bar-actions > span:first-child, .top-bar-actions .user-chip { display: none; }
+  /* A smaller number: an amount with its currency sign fits on one line in the half-width card */
+  .stats-grid .stat-card-value { font-size: 20px; }
 }
 @media (max-width: 520px) {
   .analytics .page-header { flex-wrap: wrap; gap: 10px; }
@@ -1688,6 +1692,9 @@ body::after {
   .analytics-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .analytics-tiles .stat-card { padding: 12px; }
   .analytics-tiles .stat-card-value { font-size: 18px; }
+  /* The icon is decoration: on a phone its room goes to a long label (ЗАВАНТАЖЕНІСТЬ) */
+  .analytics-tiles .stat-card-icon { display: none; }
+  .analytics-tiles .stat-card-label { overflow-wrap: anywhere; }
   .viz-zone-row { grid-template-columns: minmax(0, 1fr) minmax(50px, 1.4fr) 50px; }
 }
 
