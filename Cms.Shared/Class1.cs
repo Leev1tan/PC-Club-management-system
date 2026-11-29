@@ -14,6 +14,13 @@ public static class CommandTypes
     public const string Logoff = "logoff";
     public const string Message = "message";
     public const string SessionSet = "session_set";
+    /// <summary>
+    /// The process list of the PC (Cms.Shared.RemoteProcessList as JSON in the Result of the acknowledgement). Owner, Manager and
+    /// Tech, only through POST /api/devices/{id}/processes; the server never stores the list.
+    /// </summary>
+    public const string Processes = "processes";
+    /// <summary>End a process with its child processes (payload Cms.Shared.KillTarget; Result Cms.Shared.KillResult). Audited.</summary>
+    public const string Kill = "kill";
 }
 
 /// <summary>

@@ -14,7 +14,8 @@ namespace Cms.Agent.Service;
 /// The pipe of the lock screen (Cms.Client.AgentPipe): the launcher runs as the player and cannot read the
 /// device key, so it asks the agent, and the agent asks the server with the key of this PC. Only these requests
 /// exist: the offers of the zone, the player login, the end of the player's session, the bar menu, a bar order,
-/// the player's cancel of a new order, and a club account for a game.
+/// the player's cancel of a new order, and a club account for a game. Two more are answered by the agent itself: the status of
+/// the lock screen and the result of a process job (Worker.Processes.cs).
 /// The secret of a login goes to the server only; it is never logged or written to disk. The credentials of a club
 /// account go only to the installed lock screen (the program of the pipe client is checked), in memory, never logged.
 /// </summary>
@@ -76,8 +77,9 @@ public partial class Worker
     /// </summary>
     private bool AuthorizePipeClient(NamedPipeServerStream stream, PipeRequest req)
     {
-        // A club account, and the status of the lock screen (a fake status of a player's program must not hide a dead lock screen)
-        if (req.Op is not (PipeOps.Account or PipeOps.Status)) return true;
+        // A club account, the status of the lock screen (a fake status of a player's program must not hide a dead lock screen) and a
+        // process result (a player's program must not hide a process from the staff or fake the end of one)
+        if (req.Op is not (PipeOps.Account or PipeOps.Status or PipeOps.ProcessResult)) return true;
         var launcher = _config["AccountPool:LauncherPath"];
         if (string.IsNullOrWhiteSpace(launcher)) launcher = DefaultLauncherPath;
         var consoleOnly = _config.GetValue("AccountPool:ConsoleSessionOnly", true);
@@ -89,6 +91,9 @@ public partial class Worker
         var verdict = PipeClientCheck.Decide(path, launcher, session, console, consoleOnly);
         if (verdict != PipeClientVerdict.Trusted && req.Op == PipeOps.Status)
             _logger.LogDebug("Lock screen pipe: a status report from {Path} (session {Session}) ignored: {Verdict}", path ?? "?", session?.ToString() ?? "?", verdict);
+        else if (verdict != PipeClientVerdict.Trusted && req.Op == PipeOps.ProcessResult)
+            _logger.LogWarning("Lock screen pipe: a process result from {Path} (process {Pid}, session {Session}) refused: {Verdict} (only {Launcher} may send it)",
+                path ?? "?", pid?.ToString() ?? "?", session?.ToString() ?? "?", verdict, launcher);
         else if (verdict != PipeClientVerdict.Trusted)
             _logger.LogWarning("Lock screen pipe: a club account request from {Path} (process {Pid}, session {Session}, console {Console}) refused: {Verdict} " +
                                "(only {Launcher} in the console session may ask)", path ?? "?", pid?.ToString() ?? "?", session?.ToString() ?? "?", console, verdict, launcher);
@@ -170,6 +175,7 @@ public partial class Worker
             lock (_gate) _screen.Report(DateTimeOffset.UtcNow, req.Locked ?? true, req.StaffUnlock ?? false, req.LockGeneration);
             return new PipeResponse(200, null);
         }
+        if (req.Op == PipeOps.ProcessResult) return CompleteProcessJob(req); // answered here: the command waits for it
         string? serverUrl;
         lock (_gate) serverUrl = _serverUrl;
         if (_deviceId == Guid.Empty || string.IsNullOrWhiteSpace(_deviceKey) || _enrollmentStatus != "approved" || string.IsNullOrWhiteSpace(serverUrl))

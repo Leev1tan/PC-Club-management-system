@@ -455,6 +455,7 @@ public partial class MainWindow : Window
             _wasLocked = decision.Locked;
             CheckTeardown(decision, state);
             if (_logoff.ShouldLogOff(state?.Logoff, now)) LogOffWindowsSession();
+            HandleProcessJobs(state?.ProcessJobs, now);
             RefreshClientSettings();
             RefreshCatalog();
             TrackGames();
@@ -647,4 +648,6 @@ internal record LauncherState(
     public LogoffRequest? Logoff { get; init; }
     /// <summary>The reservation that holds the PC now.</summary>
     public ClientReservationInfo? Reservation { get; init; }
+    /// <summary>Process jobs of the agent (the process list or a kill of the admin UI), done in this session.</summary>
+    public IReadOnlyList<ProcessJob>? ProcessJobs { get; init; }
 }

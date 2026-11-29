@@ -12,7 +12,8 @@ namespace Cms.Agent.Service;
 
 /// <summary>
 /// Agent on a club PC (Windows service ClubAgent).
-///  - Server loop: registers, sends a heartbeat every 5 s, polls commands every second.
+///  - Server loop: registers, sends a heartbeat every 5 s, polls commands every second (the process list and the kill are
+///    done by the lock screen in the player's session: Worker.Processes.cs).
 ///  - Local loop: every second writes the lock state for Cms.Launcher (state.json) and its own
 ///    heartbeat file, also while the server is down, so the launcher can tell a silent agent.
 /// Files in %ProgramData%\ClubAgent:
@@ -37,6 +38,7 @@ public partial class Worker : BackgroundService
     // Lock state, shared by the server loop (commands) and the local loop (state.json).
     // A club PC is locked unless a session runs on it or staff unlocked it (Cms.Client.AgentLock).
     private readonly object _gate = new();
+    private readonly object _stateFileGate = new();
     private AgentLock _lock = AgentLock.Initial;
     private ClientSessionInfo? _session;
     /// <summary>"Log off" of the staff, for the lock screen (a service in session 0 cannot log off the player).</summary>
@@ -158,12 +160,17 @@ public partial class Worker : BackgroundService
                     AgentPid = Environment.ProcessId,
                     Session = _session,
                     Logoff = _logoff,
-                    Reservation = _reservation
+                    Reservation = _reservation,
+                    ProcessJobs = ProcessJobsForLockScreen()
                 };
             }
 
-            WriteAtomic(Path.Combine(AgentDir, AgentFiles.StateFile), JsonSerializer.Serialize(state, JsonOptions));
-            WriteAtomic(Path.Combine(AgentDir, AgentFiles.HeartbeatFile), DateTimeOffset.UtcNow.ToString("O"));
+            // The local loop, the command loop and the process jobs write the files: one writer at a time (one temporary file)
+            lock (_stateFileGate)
+            {
+                WriteAtomic(Path.Combine(AgentDir, AgentFiles.StateFile), JsonSerializer.Serialize(state, JsonOptions));
+                WriteAtomic(Path.Combine(AgentDir, AgentFiles.HeartbeatFile), DateTimeOffset.UtcNow.ToString("O"));
+            }
             LogLockScreenEvent(screenEvent);
         }
         catch (Exception ex)
@@ -1070,10 +1077,16 @@ public partial class Worker : BackgroundService
         {
             string status = "done";
             string? result = null;
+            var later = false; // a process job: acknowledged when the lock screen answers (Worker.Processes.cs)
             try
             {
                 switch (cmd.Type?.ToLowerInvariant())
                 {
+                    case CommandTypes.Processes:
+                    case CommandTypes.Kill:
+                        if (StartProcessJob(http, cmd, ct) is { } now) (status, result) = now;
+                        else later = true;
+                        break;
                     case CommandTypes.Restart:
                         ExecuteRestart();
                         break;
@@ -1107,21 +1120,25 @@ public partial class Worker : BackgroundService
                 result = ex.Message;
             }
             WriteLocalState();
+            if (!later) await AckAsync(http, cmd.Id, status, result, ct);
+        }
+    }
 
-            var ack = new AckCommandRequest { Status = status, Result = result };
-            using var req = new HttpRequestMessage(HttpMethod.Post, $"api/devices/{_deviceId}/commands/{cmd.Id}/ack");
-            req.Headers.Add("X-Device-Key", _deviceKey);
-            req.Content = JsonContent.Create(ack);
-            try
-            {
-                using var resp = await http.SendAsync(req, ct);
-                resp.EnsureSuccessStatusCode();
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                // Also a timeout: the next commands are still run and acknowledged
-                _logger.LogWarning("Failed to ACK command {CommandId}: {Error}", cmd.Id, ex.GetType().Name + ": " + ex.Message);
-            }
+    private async Task AckAsync(HttpClient http, Guid commandId, string status, string? result, CancellationToken ct)
+    {
+        var ack = new AckCommandRequest { Status = status, Result = result };
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"api/devices/{_deviceId}/commands/{commandId}/ack");
+        req.Headers.Add("X-Device-Key", _deviceKey);
+        req.Content = JsonContent.Create(ack);
+        try
+        {
+            using var resp = await http.SendAsync(req, ct);
+            resp.EnsureSuccessStatusCode();
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // Also a timeout: the next commands are still run and acknowledged
+            _logger.LogWarning("Failed to ACK command {CommandId}: {Error}", commandId, ex.GetType().Name + ": " + ex.Message);
         }
     }
 
@@ -1294,6 +1311,8 @@ public partial class Worker : BackgroundService
         public LogoffRequest? Logoff { get; init; }
         /// <summary>The reservation that holds the PC now ("Reserved for ... at HH:mm").</summary>
         public ClientReservationInfo? Reservation { get; init; }
+        /// <summary>Process jobs for the lock screen (the process list or a kill of the admin UI); null when there is none.</summary>
+        public IReadOnlyList<ProcessJob>? ProcessJobs { get; init; }
     }
 
     private sealed record LauncherConfig(string ServerUrl);

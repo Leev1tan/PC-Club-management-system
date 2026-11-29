@@ -29,8 +29,13 @@ public static class PipeOps
     /// logs a lock screen that stops to report while the PC must be locked (Cms.Client.LockScreenWatch).
     /// </summary>
     public const string Status = "status";
+    /// <summary>
+    /// The result of a process job of the agent (state.json, Cms.Shared.ProcessJob): JobId and Result (the JSON of the process list
+    /// or of the kill). The agent answers at once (no server call). Only the installed lock screen may send it.
+    /// </summary>
+    public const string ProcessResult = "process_result";
 
-    public static readonly IReadOnlyList<string> All = new[] { Offers, Login, Logout, Menu, Order, OrderCancel, Account, Status };
+    public static readonly IReadOnlyList<string> All = new[] { Offers, Login, Logout, Menu, Order, OrderCancel, Account, Status, ProcessResult };
 }
 
 /// <summary>
@@ -45,11 +50,12 @@ public sealed record PipeOrderItem(Guid ProductId, int Quantity);
 /// <summary>
 /// Items and Payment (balance or desk): a bar order. GameId: the game that needs a club account. Locked and StaffUnlock:
 /// the state of the lock screen in a "status" report; LockGeneration: the lock generation of state.json that this state
-/// comes from (null from an older lock screen), so the agent ignores a report from before its newest lock.
+/// comes from (null from an older lock screen), so the agent ignores a report from before its newest lock. JobId and Result: a
+/// "process_result" (the id of the process job and its JSON).
 /// </summary>
 public sealed record PipeRequest(string Op, string? Username = null, string? Secret = null, string? Offer = null, int? Minutes = null, Guid? PackageId = null,
     IReadOnlyList<PipeOrderItem>? Items = null, string? Payment = null, Guid? GameId = null, bool? Locked = null, bool? StaffUnlock = null,
-    long? LockGeneration = null);
+    long? LockGeneration = null, Guid? JobId = null, string? Result = null);
 
 /// <summary>Status: the HTTP status of the server, or 503 when the agent or the server cannot answer. Body: the JSON of the server.</summary>
 public sealed record PipeResponse(int Status, string? Body)
@@ -97,7 +103,8 @@ public sealed record PipeResponse(int Status, string? Body)
 /// <summary>
 /// Local pipe between the lock screen (runs as the player) and the agent (a service): the lock screen
 /// cannot read the device key, so the agent asks the server for it. One request per connection: a JSON
-/// line each way, at most 16 KB, read within 5 s. On Windows the agent gives the players read and write
+/// line each way, read within 5 s; a request is at most 512 KB (a process list with window titles), an answer
+/// at most 64 KB. On Windows the agent gives the players read and write
 /// access only (they cannot create a pipe instance with this name while the agent runs), and the lock
 /// screen checks that the pipe server is the agent process (the PID in state.json).
 /// </summary>
@@ -105,6 +112,8 @@ public static class AgentPipe
 {
     public const string Name = "ClubAgent.Launcher";
     public const int MaxMessageBytes = 16 * 1024;
+    /// <summary>The longest request line the agent reads: a process_result with 400 rows and their window titles fits.</summary>
+    public const int MaxRequestBytes = 512 * 1024;
     public const int MaxConnections = 4;
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
 
@@ -251,7 +260,7 @@ public sealed class AgentPipeServer
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(AgentPipe.ReadTimeout);
                 string? line;
-                try { line = await AgentPipe.ReadLineAsync(stream, AgentPipe.MaxMessageBytes, timeout.Token); }
+                try { line = await AgentPipe.ReadLineAsync(stream, AgentPipe.MaxRequestBytes, timeout.Token); }
                 catch (OperationCanceledException) { return; }
                 var req = AgentPipe.ParseRequest(line);
                 PipeResponse response;

@@ -45,6 +45,29 @@ public sealed class AgentPipeTests
     }
 
     [Fact]
+    public async Task A_process_list_of_the_lock_screen_reaches_the_agent_in_one_request()
+    {
+        var name = NewName();
+        PipeRequest? seen = null;
+        var (run, stop) = Serve(name, (req, _) =>
+        {
+            seen = req;
+            return Task.FromResult(new PipeResponse(200, null));
+        });
+        // 400 rows with long Cyrillic window titles: far over the 16 KB of the other requests
+        var rows = string.Join(",", Enumerable.Range(1, Cms.Shared.RemoteProcesses.MaxRows).Select(i =>
+            $"{{\"pid\":{i},\"name\":\"{new string('n', 64)}\",\"windowTitle\":\"{new string('ж', 120)}\"}}"));
+        var result = $"{{\"processes\":[{rows}]}}";
+        Assert.True(Encoding.UTF8.GetByteCount(result) > 100 * 1024);
+        var job = Guid.NewGuid();
+        var res = await AgentPipeClient.SendAsync(name, new PipeRequest(PipeOps.ProcessResult, JobId: job, Result: result), TimeSpan.FromSeconds(10));
+        Assert.True(res.Ok);
+        Assert.Equal((PipeOps.ProcessResult, job, result), (seen!.Op, seen.JobId, seen.Result));
+        stop.Cancel();
+        await run;
+    }
+
+    [Fact]
     public async Task Unknown_or_broken_requests_are_refused_and_handler_errors_are_hidden()
     {
         var name = NewName();
@@ -57,7 +80,7 @@ public sealed class AgentPipeTests
         Assert.DoesNotContain("secret", failing.Body);
 
         // Raw garbage and an oversized line get no answer and do not stop the server
-        foreach (var payload in new[] { "not json\n", new string('x', AgentPipe.MaxMessageBytes + 10) + "\n" })
+        foreach (var payload in new[] { "not json\n", new string('x', AgentPipe.MaxRequestBytes + 10) + "\n" })
         {
             await using var raw = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             await raw.ConnectAsync(5000);
