@@ -145,7 +145,7 @@ public sealed class RemoteProcessesTests
     {
         Assert.Equal(new KillTarget(12, "cs2", T0), RemoteProcesses.ParseTarget(JsonSerializer.SerializeToElement(new { pid = 12, name = "cs2.exe", startedUtc = T0 })));
         Assert.Equal(new KillTarget(12, "cs2", null), RemoteProcesses.ParseTarget("{\"pid\":12,\"name\":\" cs2 \"}"));
-        foreach (var bad in new object?[] { null, "", "nope", "{\"pid\":0,\"name\":\"cs2\"}", "{\"pid\":12,\"name\":\"\"}", "{\"pid\":12}",
+        foreach (var bad in new object?[] { null, "", "nope", "{\"pid\":0,\"name\":\"cs2\"}", "{\"pid\":\"12\",\"name\":\"cs2\"}", "{\"pid\":12,\"name\":\"\"}", "{\"pid\":12}",
                      "{\"pid\":12,\"name\":\"" + new string('x', 300) + "\"}", JsonSerializer.SerializeToElement(new[] { 1, 2 }) })
             Assert.Null(RemoteProcesses.ParseTarget(bad));
     }

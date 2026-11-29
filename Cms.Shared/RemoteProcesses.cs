@@ -228,17 +228,24 @@ public static class RemoteProcesses
                 _ => null
             };
             if (doc?.RootElement is not { ValueKind: JsonValueKind.Object } root) return null;
-            if (!root.TryGetProperty("pid", out var pidElement) || !pidElement.TryGetInt32(out var pid) || pid <= 0) return null;
-            var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? PlainName(n.GetString()) : string.Empty;
+            if (Property(root, "pid") is not { ValueKind: JsonValueKind.Number } pidElement || !pidElement.TryGetInt32(out var pid) || pid <= 0) return null;
+            var name = Property(root, "name") is { ValueKind: JsonValueKind.String } n ? PlainName(n.GetString()) : string.Empty;
             if (name.Length is 0 or > MaxTargetNameLength) return null;
-            DateTimeOffset? started = root.TryGetProperty("startedUtc", out var s) && s.ValueKind == JsonValueKind.String && s.TryGetDateTimeOffset(out var at)
-                ? at : null;
+            DateTimeOffset? started = Property(root, "startedUtc") is { ValueKind: JsonValueKind.String } s && s.TryGetDateTimeOffset(out var at) ? at : null;
             return new KillTarget(pid, name, started);
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    /// <summary>A property by name in any letter case (the payload may come with PascalCase or camelCase names).</summary>
+    private static JsonElement? Property(JsonElement obj, string name)
+    {
+        foreach (var p in obj.EnumerateObject())
+            if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) return p.Value;
+        return null;
     }
 
     public static string Serialize(RemoteProcessList list) => JsonSerializer.Serialize(list, Json);

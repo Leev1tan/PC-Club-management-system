@@ -89,6 +89,9 @@ builder.Services.AddSingleton(sp => Cms.Server.Billing.ClubClock.FromConfigurati
 
 // Repositories
 builder.Services.AddSingleton<DeviceRuntimeState>();
+// Requests of the admin UI that wait for the answer of a PC (the process list and the kill)
+builder.Services.AddSingleton<Cms.Server.Devices.CommandWaits>();
+builder.Services.AddSingleton(Cms.Server.Devices.RemoteProcessOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<Cms.Server.Devices.PlayerLoginLimiter>();
 builder.Services.AddSingleton<Cms.Server.Reservations.BookingPhoneLimiter>();
 // Wake-on-LAN: UDP to Power:WakeBroadcast / Power:WakePort; the demo simulates it (no network traffic)

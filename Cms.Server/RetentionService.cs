@@ -13,6 +13,8 @@ namespace Cms.Server;
 ///                                            marked "expired" and never runs (an old "unlock" must
 ///                                            not run when the PC comes back days later)
 ///   Retention:IntervalMinutes        (60)  - how often the clean-up runs
+/// A "processes" command (the process list of a PC) is deleted 10 minutes after it was made, whatever its status: the
+/// request of the admin UI deletes it at once, this covers a server stop while a request waits.
 /// </summary>
 public sealed class RetentionOptions
 {
@@ -38,6 +40,7 @@ public sealed record RetentionResult(int HeartbeatsDeleted, int CommandsExpired,
 public sealed class RetentionService : BackgroundService
 {
     private const int BatchSize = 5000;
+    private static readonly TimeSpan ProcessListKeep = TimeSpan.FromMinutes(10);
     private readonly IServiceScopeFactory _scopes;
     private readonly RetentionOptions _options;
     private readonly ILogger<RetentionService> _logger;
@@ -89,6 +92,10 @@ public sealed class RetentionService : BackgroundService
         var commandCutoff = now.AddDays(-options.CommandDays);
         var expireCutoff = now - options.CommandExpireAfter;
 
+        var processLists = await DeleteInBatchesAsync(db,
+            $"DELETE FROM \"Commands\" WHERE \"Id\" IN (SELECT \"Id\" FROM \"Commands\" WHERE \"Type\" = 'processes' AND \"CreatedUtc\" < {{0}} LIMIT {BatchSize})",
+            now - ProcessListKeep, ct);
+
         var heartbeats = await DeleteInBatchesAsync(db,
             $"DELETE FROM \"Heartbeats\" WHERE \"Id\" IN (SELECT \"Id\" FROM \"Heartbeats\" WHERE \"CreatedUtc\" < {{0}} LIMIT {BatchSize})",
             heartbeatCutoff, ct);
@@ -101,7 +108,7 @@ public sealed class RetentionService : BackgroundService
             $"DELETE FROM \"Commands\" WHERE \"Id\" IN (SELECT \"Id\" FROM \"Commands\" WHERE \"Status\" IN ('done', 'failed', 'ignored', 'expired') AND \"CreatedUtc\" < {{0}} LIMIT {BatchSize})",
             commandCutoff, ct);
 
-        return new RetentionResult(heartbeats, expired, commands);
+        return new RetentionResult(heartbeats, expired, commands + processLists);
     }
 
     private static async Task<int> DeleteInBatchesAsync(CmsDbContext db, string sql, DateTimeOffset cutoff, CancellationToken ct)

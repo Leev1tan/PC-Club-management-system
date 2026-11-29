@@ -36,6 +36,11 @@ public static class AuditActions
     public const string DeviceCommand = "device.command";
     /// <summary>Shutdown, reboot or Wake-on-LAN of a PC (Owner, Manager, Tech).</summary>
     public const string DevicePower = "device.power";
+    /// <summary>
+    /// End of a process on a PC from the admin UI (Owner, Manager, Tech): who, which PC, which process, the session, the result.
+    /// The views of the process list are not audited.
+    /// </summary>
+    public const string DeviceProcessKill = "device.process_kill";
     /// <summary>Unlock of a PC that has no active session: time without payment.</summary>
     public const string UnlockWithoutSession = "device.unlock_without_session";
     /// <summary>Staff PIN typed on the lock screen (Ctrl+Shift+U), reported by the agent afterwards.</summary>

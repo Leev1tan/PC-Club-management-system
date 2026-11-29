@@ -13,14 +13,16 @@ public class EfDeviceRepository : IDeviceRepository
     private readonly DeviceRuntimeState? _runtime;
     private readonly DeviceEnrollmentOptions _enrollment;
     private readonly RetentionOptions _retention;
+    private readonly Cms.Server.Devices.CommandWaits? _waits;
 
     /// <summary>Devices.LastSeenUtc is written at most this often (online = seen in the last 20 s).</summary>
     private static readonly TimeSpan LastSeenResolution = TimeSpan.FromSeconds(5);
 
     public EfDeviceRepository(CmsDbContext db, DeviceRuntimeState? runtime = null, DeviceEnrollmentOptions? enrollment = null,
-        RetentionOptions? retention = null)
+        RetentionOptions? retention = null, Cms.Server.Devices.CommandWaits? waits = null)
     {
         _db = db;
+        _waits = waits;
         _runtime = runtime;
         _enrollment = enrollment ?? new DeviceEnrollmentOptions();
         _retention = retention ?? new RetentionOptions();
@@ -230,9 +232,13 @@ public class EfDeviceRepository : IDeviceRepository
     {
         var cmd = _db.Commands.FirstOrDefault(c => c.Id == commandId && c.DeviceId == deviceId);
         if (cmd == null) return false;
+        // A process list (window titles of the player) is never stored: it goes in memory to the waiting request of the admin UI
+        var processList = string.Equals(cmd.Type, CommandTypes.Processes, StringComparison.OrdinalIgnoreCase);
         cmd.Status = request.Status;
-        cmd.Result = request.Result;
+        cmd.Result = processList ? null : request.Result;
         _db.SaveChanges();
+        if (processList || string.Equals(cmd.Type, CommandTypes.Kill, StringComparison.OrdinalIgnoreCase))
+            _waits?.Complete(cmd.Id, request);
 
         // Remember the lock state the agent confirmed, so the admin UI can show it
         if (_runtime != null && string.Equals(request.Status, "done", StringComparison.OrdinalIgnoreCase))
