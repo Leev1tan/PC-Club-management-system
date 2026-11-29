@@ -41,4 +41,6 @@ export function cashbackFor(tiers: BonusTier[], amount: number): number {
   return tier && amount > 0 ? Math.round(amount * tier.percent) / 100 : 0;
 }
 
-export { clock as clockTime } from './i18n';
+// Tariff rules, packages and happy hours are set in club time: show their times in the club time zone
+// (a browser in another zone showed "Happy hour 14-16 from 12:00")
+export { clubClock as clockTime } from './i18n';
