@@ -46,7 +46,8 @@ public sealed class ProcessJobTriggerTests
 
 /// <summary>
 /// The real process list and kill (System.Diagnostics.Process; the lock screen runs it in the player's session on Windows). Here on
-/// Linux with child processes of the test.
+/// Linux with child processes of the test. On Windows these tests return at once: they start Linux programs, read /proc, and the CI
+/// runner has no player session (Windows test 30 in docs/TestChecklist.md checks the same facts on a club PC).
 /// </summary>
 public sealed class ProcessProbeTests
 {
@@ -81,6 +82,7 @@ public sealed class ProcessProbeTests
     [Fact]
     public async Task The_list_shows_a_running_program_with_its_start_time_and_cpu()
     {
+        if (!OperatingSystem.IsLinux()) return; // Linux programs and /proc; on Windows: TestChecklist.md Test 30 (a real player session)
         using var sleep = StartSleep();
         try
         {
@@ -106,6 +108,7 @@ public sealed class ProcessProbeTests
     [Fact]
     public async Task A_kill_ends_the_process_with_its_children()
     {
+        if (!OperatingSystem.IsLinux()) return; // Linux programs and /proc; on Windows: TestChecklist.md Test 30 (a real player session)
         using var shell = StartSleep("sh", "-c \"sleep 61 & sleep 62; wait\"");
         int[] children = Array.Empty<int>();
         for (var i = 0; i < 50 && children.Length < 2; i++)
@@ -130,6 +133,7 @@ public sealed class ProcessProbeTests
     [Fact]
     public void A_kill_with_another_start_time_or_name_ends_nothing()
     {
+        if (!OperatingSystem.IsLinux()) return; // Linux programs and /proc; on Windows: TestChecklist.md Test 30 (a real player session)
         using var sleep = StartSleep();
         try
         {
@@ -149,6 +153,7 @@ public sealed class ProcessProbeTests
     [Fact]
     public void A_program_with_a_protected_name_is_never_ended()
     {
+        if (!OperatingSystem.IsLinux()) return; // Linux programs and /proc; on Windows: TestChecklist.md Test 30 (a real player session)
         // A copy of sleep named like the Windows shell
         var dir = Path.Combine(Path.GetTempPath(), "ccms-probe-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
