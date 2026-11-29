@@ -408,8 +408,9 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     : <>{cash(s.totalCost)}</>;
   const sessionActions = (s: Session) => (
     <div style={{ display: 'flex', gap: 4 }}>
-      <button className="btn btn-sm" title={s.pausedUtc ? t.session.resume : t.session.pause} onClick={() => pauseOrResume(s.id, !!s.pausedUtc)}>{s.pausedUtc ? '▶️' : '⏸️'}</button>
-      <button className="btn btn-sm" title={t.session.transfer} onClick={() => transferSession(s.id)}>🔀</button>
+      <button className="btn btn-sm" title={s.pausedUtc ? t.session.resume : t.session.pause} aria-label={s.pausedUtc ? t.session.resume : t.session.pause}
+        onClick={() => pauseOrResume(s.id, !!s.pausedUtc)}>{s.pausedUtc ? '▶️' : '⏸️'}</button>
+      <button className="btn btn-sm" title={t.session.transfer} aria-label={t.session.transfer} onClick={() => transferSession(s.id)}>🔀</button>
       <button className="btn btn-danger btn-sm" onClick={() => endSession(s.id)}>{t.session.end}</button>
     </div>
   );
@@ -732,9 +733,9 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                           {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'shutdown')} title={t.power.shutdown.menu} aria-label={t.power.shutdown.menu}>⏻</button>}
                           {can.deviceAdmin && d.macAddress && <button className="btn btn-sm" onClick={() => openPower(d, 'wake')} title={t.power.wake.menu} aria-label={t.power.wake.menu}>⚡</button>}
                           {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openProcesses(d)} title={t.processes.open} aria-label={t.processes.open}>📋</button>}
-                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'lock')} title={t.devices.lock}>🔒</button>
-                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'logoff')} title={t.devices.logoff}>🚪</button>
-                          {can.deviceAdmin && <button className="btn btn-danger btn-sm" onClick={() => deviceAction(d.id, 'revoke', d.hostname)} title={t.devices.revoke}>⛔</button>}
+                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'lock')} title={t.devices.lock} aria-label={t.devices.lock}>🔒</button>
+                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'logoff')} title={t.devices.logoff} aria-label={t.devices.logoff}>🚪</button>
+                          {can.deviceAdmin && <button className="btn btn-danger btn-sm" onClick={() => deviceAction(d.id, 'revoke', d.hostname)} title={t.devices.revoke} aria-label={t.devices.revoke}>⛔</button>}
                         </>}
                       </div>
                     </td>
@@ -843,7 +844,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                         <button className="btn btn-success btn-sm" onClick={() => setPlayerCard({ user: u, form: 'topup' })}>
                           {t.player.topUp}
                         </button>
-                        <button className="btn btn-sm" onClick={() => setPlayerPin(u.id, u.username)} title={t.players.pin}>🔑</button>
+                        <button className="btn btn-sm" onClick={() => setPlayerPin(u.id, u.username)} title={t.players.pin} aria-label={t.players.pin}>🔑</button>
                       </div>
                     </td>
                   </tr>

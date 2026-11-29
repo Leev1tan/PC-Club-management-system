@@ -175,6 +175,8 @@ export default function ZReportPage() {
 
       <section>
         <h2>{t.z.byStaff}</h2>
+        {/* Ten columns: on a phone the table scrolls sideways (the page hides an overflow) */}
+        <div className="table-wrapper">
         <table className="z-table">
           <thead><tr>
             <th>{t.z.staffCols.who}</th><th className="z-num">{t.z.staffCols.rows}</th><th className="z-num">{t.z.staffCols.cash}</th><th className="z-num">{t.z.staffCols.card}</th>
@@ -189,6 +191,7 @@ export default function ZReportPage() {
             </tr>
           ))}</tbody>
         </table>
+        </div>
       </section>
 
       <div className={`z-check ${z.ledger.reconciled ? 'ok' : 'bad'}`}>

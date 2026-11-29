@@ -648,6 +648,13 @@ body::after {
   font-size: 11px;
 }
 
+/* A disabled button looks disabled: it looked active and did nothing (an empty form, a request that runs) */
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn:disabled:hover { box-shadow: none; }
+
 /* ══════════════════════════
    BADGES
    ══════════════════════════ */
