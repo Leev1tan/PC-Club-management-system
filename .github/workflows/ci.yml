@@ -89,10 +89,29 @@ jobs:
         run: dotnet publish Cms.Server -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/server
 
       - name: Test server on Windows
-        run: dotnet test tests/Cms.Server.Tests/Cms.Server.Tests.csproj -c Release
+        run: dotnet test tests/Cms.Server.Tests/Cms.Server.Tests.csproj -c Release --logger "trx;LogFileName=win-server-tests.trx" --results-directory TestResults
 
       - name: Test the client library on Windows
-        run: dotnet test tests/Cms.Client.Tests/Cms.Client.Tests.csproj -c Release
+        if: ${{ !cancelled() }}
+        run: dotnet test tests/Cms.Client.Tests/Cms.Client.Tests.csproj -c Release --logger "trx;LogFileName=win-client-tests.trx" --results-directory TestResults
+
+      # The job log needs a GitHub login; annotations are public: each failed test becomes one (name, message, first stack line)
+      - name: Show the failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          $ns = @{ t = 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010' }
+          Get-ChildItem TestResults -Filter *.trx -ErrorAction SilentlyContinue | ForEach-Object {
+            [xml]$trx = [IO.File]::ReadAllText($_.FullName)
+            Select-Xml -Xml $trx -XPath '//t:UnitTestResult[@outcome="Failed"]' -Namespace $ns | ForEach-Object {
+              $r = $_.Node
+              $msg = "$($r.Output.ErrorInfo.Message)" -replace '\r?\n', ' '
+              $at = ("$($r.Output.ErrorInfo.StackTrace)" -split '\r?\n' | Where-Object { $_ -match ' in ' } | Select-Object -First 1)
+              $text = "$msg | $at".Trim()
+              if ($text.Length -gt 900) { $text = $text.Substring(0, 900) }
+              Write-Output "::error title=$($r.testName)::$text"
+            }
+          }
 
   admin-ui:
     name: Admin UI (build)
