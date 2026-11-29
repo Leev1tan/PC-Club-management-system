@@ -113,7 +113,7 @@ export function PromoCodesSection({ zones, toast }: { zones: { id: string; name:
                 <tr key={p.id}>
                   <td><span className="data">{p.code}</span>{p.note && <div className="form-hint">{p.note}</div>}</td>
                   <td>{promoText(p)}</td>
-                  <td>{p.validFrom ?? '…'} – {p.validTo ?? '…'}</td>
+                  <td>{!p.validFrom && !p.validTo ? t.promo.anyDate : `${p.validFrom ?? '…'} – ${p.validTo ?? '…'}`}</td>
                   <td>{p.usedCount}{p.maxUses ? ` / ${p.maxUses}` : ''}</td>
                   <td>{p.zoneName ?? t.promo.anyZone}</td>
                   <td><span className={`badge ${stateBadge[p.state] ?? ''}`}>{t.promo.states[p.state] ?? p.state}</span></td>
