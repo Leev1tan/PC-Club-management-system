@@ -636,8 +636,13 @@ Tech only: window titles can show private data of the player (a cashier gets 403
   `bad_kill_request`, `pc_error`. The server refuses protected names itself and marks them protected in the list.
 - **Storage and audit.** A process list is never stored: the repository does not write its Result, the request deletes the
   command row, and the clean-up deletes `processes` rows older than 10 minutes. A kill that got no answer and was never
-  delivered is expired, so it never runs later. Every kill request is audited as `device.process_kill` (who, the PC, the
-  process, the session of which player, the result); the list views are not audited.
+  delivered is expired, so it never runs later. A kill request is audited as `device.process_kill` (who, the PC, the process,
+  the session of which player, the result) when it names a known PC and a valid target: every request that goes to the PC (all
+  its outcomes, also no answer and an old agent), and two refusals of the server: a protected name (outcome `refused`) and a
+  signed-in staff member without the right, for example a cashier (403, outcome `forbidden`). Not audited, because nothing
+  goes to the PC and nobody tried to go past a rule: a target that is not valid (400 `bad_kill_request`), an unknown PC
+  (404), a PC that is not approved or offline (409; the map shows that state). The list views are not audited (they change
+  nothing).
 - **Demo.** `Demo/DemoProcesses` answers both commands for the simulated PCs through the same queue (about 1-3 s): a realistic
   list per PC, and a kill removes the process and its children from that list until the session changes (the end of the game
   stops its play on the map). The audit text ends with "(simulated: demo mode)".

@@ -67,6 +67,8 @@ public abstract class RemoteProcessTestBase : ApiTestBase
             .Where(a => a.GetProperty("targetId").GetString() == pc.Id.ToString()).ToList();
     }
 
+    protected static JsonElement Details(JsonElement entry) => JsonDocument.Parse(entry.GetProperty("detailsJson").GetString()!).RootElement;
+
     protected async Task<List<CommandEntity>> CommandsAsync(TestPc pc)
     {
         using var scope = _factory.Services.CreateScope();
@@ -94,6 +96,14 @@ public sealed class RemoteProcessTests : RemoteProcessTestBase, IClassFixture<Cm
             Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
             Assert.Equal("processes_forbidden", await CodeAsync(res));
         }
+        // Windows test 2026-11-30 (LOW 3): the refused kill of a signed-in staff member is audited (the list view is not)
+        var refused = (await AuditAsync(pc)).Single();
+        Assert.Equal(("device.process_kill", $"Process cs2 (pid 4321) on {pc.Hostname}: refused, only the owner, a manager or a technician may end a process",
+                "Cashier", "forbidden"),
+            (refused.GetProperty("action").GetString(), refused.GetProperty("summary").GetString(), refused.GetProperty("actorRole").GetString(),
+                Details(refused).GetProperty("outcome").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync($"/api/devices/{Guid.NewGuid()}/processes/kill", new { pid = 1, name = "cs2" })).StatusCode);
+
         // Only through the own endpoints, never the generic command queue
         var owner = await _factory.LoginOwnerAsync();
         foreach (var type in new[] { "processes", "kill" })
@@ -176,6 +186,7 @@ public sealed class RemoteProcessTests : RemoteProcessTestBase, IClassFixture<Cm
                  })
             Assert.Equal((HttpStatusCode.Conflict, "pc_offline"), (res.StatusCode, await CodeAsync(res)));
         Assert.Empty(await CommandsAsync(offline));
+        Assert.Empty(await AuditAsync(offline)); // nothing went to the PC: not audited (docs/Architecture.md, storage and audit)
 
         var pending = await TestPc.AddAsync(_factory, status: DeviceStatuses.Pending);
         await pending.HeartbeatAsync();

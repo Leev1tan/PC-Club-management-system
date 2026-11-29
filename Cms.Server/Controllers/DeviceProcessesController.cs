@@ -15,8 +15,10 @@ namespace Cms.Server.Controllers;
 /// Each request queues a command ("processes" or "kill") and waits up to RemoteProcesses:WaitSeconds (12 s) for the acknowledgement of
 /// the agent; the lock screen in the player's session does the job (Cms.Client.ProcessProbe). Clear codes for the admin UI: pc_offline,
 /// pc_timeout, agent_outdated (an agent without these commands answers "ignored"), lock_screen_unavailable, processes_busy, pc_error.
-/// The list is never stored (its command row is deleted at once) and never audited; every kill request is audited with its result.
-/// The server refuses protected names itself (defence in depth: the agent and the lock screen check again).
+/// The list is never stored (its command row is deleted at once) and never audited. A kill request is audited with its result when it
+/// names a known PC and a valid target, also when it is refused (a staff member without the right, a protected name); a request that
+/// sends nothing to the PC for another reason (not valid, an unknown, pending or offline PC) is not. The server refuses protected names
+/// itself (defence in depth: the agent and the lock screen check again).
 /// </summary>
 [ApiController]
 [Route("api/devices/{deviceId:guid}/processes")]
@@ -84,9 +86,17 @@ public sealed class DeviceProcessesController : ControllerBase
     [HttpPost("kill")]
     public async Task<IActionResult> Kill(Guid deviceId, [FromBody] KillProcessRequest request)
     {
-        if (!MayUse()) return Forbidden();
         var name = RemoteProcesses.PlainName(request.Name);
-        if (request.Pid <= 0 || name.Length is 0 or > RemoteProcesses.MaxTargetNameLength)
+        var valid = request.Pid > 0 && name.Length is > 0 and <= RemoteProcesses.MaxTargetNameLength;
+        if (!MayUse())
+        {
+            // Windows test 2026-11-30 (LOW 3): the attempt of a signed-in staff member without the right is audited (who, the PC, the process)
+            if (valid && await _db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId) is { } known)
+                await AuditAsync(await KillAuditAsync(known, new KillTarget(request.Pid, name, request.StartedUtc)), "forbidden", null, false,
+                    "refused, only the owner, a manager or a technician may end a process", null);
+            return Forbidden();
+        }
+        if (!valid)
             return BadRequest(new { error = "Give the process id and the name from the process list.", code = "bad_kill_request" });
         var device = await _db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId);
         if (device == null) return NotFound();
@@ -94,9 +104,7 @@ public sealed class DeviceProcessesController : ControllerBase
             return Conflict(new { error = "The PC is not approved.", code = "device_not_approved" });
 
         var target = new KillTarget(request.Pid, name, request.StartedUtc);
-        var session = await _db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.DeviceId == deviceId && s.Status == "active");
-        var player = session?.UserId is { } uid ? await _db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.Username).FirstOrDefaultAsync() : null;
-        var kill = new KillAudit(device, target, session?.Id, player);
+        var kill = await KillAuditAsync(device, target);
 
         if (RemoteProcesses.IsProtectedName(name))
         {
@@ -207,6 +215,14 @@ public sealed class DeviceProcessesController : ControllerBase
     }
 
     private static string? Cut(string? text) => RemoteProcesses.Cut(text, 200);
+
+    /// <summary>The PC, the process and the session that runs on the PC now (and its player), for the audit entry.</summary>
+    private async Task<KillAudit> KillAuditAsync(DeviceEntity device, KillTarget target)
+    {
+        var session = await _db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.DeviceId == device.Id && s.Status == "active");
+        var player = session?.UserId is { } uid ? await _db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.Username).FirstOrDefaultAsync() : null;
+        return new KillAudit(device, target, session?.Id, player);
+    }
 
     private sealed record KillAudit(DeviceEntity Device, KillTarget Target, Guid? SessionId, string? Player)
     {
