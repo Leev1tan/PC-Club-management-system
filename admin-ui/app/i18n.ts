@@ -951,6 +951,19 @@ export const uk = {
     noData: 'Немає даних за період',
   },
 
+  portal: {
+    title: 'Мій рахунок', off: 'Сторінка гравця в цьому клубі вимкнена. Запитайте баланс на рецепції.',
+    signInTitle: 'Вхід для гравця', signInHint: 'Введіть ім’я користувача й PIN, як на екрані блокування ПК.',
+    username: 'Ім’я користувача', pin: 'PIN або пароль', signIn: 'Увійти', signOut: 'Вийти',
+    wrong: 'Неправильне ім’я або PIN.', locked: 'Забагато невдалих спроб. Спробуйте через {min} хв.', tooMany: 'Забагато спроб з цієї мережі. Зачекайте хвилину.',
+    demoBanner: 'Демо: увійдіть як {user} з PIN {pin}. Дані демо-клубу скидаються кожні кілька годин.',
+    hello: 'Вітаємо, {name}', readOnly: 'Лише перегляд. Для змін зверніться до касира. Вхід діє {min} хв.',
+    balance: 'Баланс', bonus: 'Бонуси', bonusHint: 'Бонуси оплачують лише час на ПК.', debt: 'Борг', tier: 'Рівень',
+    sessions: 'Активні сесії й пакети', noSessions: 'Зараз немає активної сесії.', until: 'до {time}', open: 'відкритий час', paused: 'на паузі',
+    reservations: 'Мої бронювання', noReservations: 'Бронювань немає.', deposit: 'депозит {amount}', anyPc: 'будь-який ПК зони {zone}',
+    history: 'Історія рахунку (останні {n})', noHistory: 'Рухів грошей ще немає.', after: 'залишок {amount}',
+  },
+
   happy: {
     badge: 'Щаслива година',
     hint: 'Позначте правило як щасливу годину: карта ПК і екран блокування показують його, аналітика рахує його виручку окремо. Ціна — це ціна правила.',
@@ -2094,6 +2107,19 @@ export const en: typeof uk = {
     eventFees: 'Event entry fees: held {held}, back on balances {released}, kept {kept} (in the PC time revenue).',
     checkBad: 'The sums do NOT match the ledger or the Z-reports — check the ledger',
     noData: 'No data for the period',
+  },
+
+  portal: {
+    title: 'My account', off: 'The player page of this club is off. Ask the front desk for your balance.',
+    signInTitle: 'Player sign-in', signInHint: 'Type the user name and the PIN that you use on the lock screen of the PCs.',
+    username: 'User name', pin: 'PIN or password', signIn: 'Sign in', signOut: 'Sign out',
+    wrong: 'Wrong user name or PIN.', locked: 'Too many failed attempts. Try again in {min} min.', tooMany: 'Too many attempts from this network. Wait one minute.',
+    demoBanner: 'Demo: sign in as {user} with the PIN {pin}. The demo club data are reset every few hours.',
+    hello: 'Hello, {name}', readOnly: 'Read only. Ask the cashier for changes. The sign-in lasts {min} min.',
+    balance: 'Balance', bonus: 'Bonus', bonusHint: 'Bonus pays only for PC time.', debt: 'Debt', tier: 'Tier',
+    sessions: 'Active sessions and packages', noSessions: 'No active session now.', until: 'until {time}', open: 'open time', paused: 'paused',
+    reservations: 'My reservations', noReservations: 'No reservations.', deposit: 'deposit {amount}', anyPc: 'any PC of the zone {zone}',
+    history: 'Account history (last {n})', noHistory: 'No money movements yet.', after: 'balance {amount}',
   },
 
   happy: {

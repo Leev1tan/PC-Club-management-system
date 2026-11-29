@@ -1854,6 +1854,23 @@ body::after {
 .book-slot:disabled { opacity: 0.45; cursor: not-allowed; }
 .book-slot:disabled span { color: var(--text-muted); }
 .book-slot.active { border-color: var(--accent); background: var(--accent-soft); }
+
+/* The player page (/player): the account of the signed-in player on a phone */
+.portal { display: flex; flex-direction: column; gap: 12px; }
+.portal-signin { gap: 8px; }
+.portal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.portal-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.portal-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-abyss); }
+.portal-tile span, .portal-tile small { font-size: 12px; color: var(--text-secondary); }
+.portal-tile strong { font-size: 20px; color: var(--text-primary); }
+.portal-tile.portal-debt strong, .portal-debt { color: var(--danger); }
+.portal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.portal-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.portal-list li:last-child { border-bottom: none; }
+.portal-row { display: flex; justify-content: space-between; gap: 8px; }
+.portal-amounts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; text-align: right; }
+.portal-bonus { color: var(--event); }
+.portal-sub { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
 .book-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .book-privacy { font-size: 13px; color: var(--text-secondary); line-height: 1.45; margin: 0; border-left: 3px solid var(--event); padding-left: 10px; }
 .book-submit { min-height: 48px; font-size: 16px; }
