@@ -232,7 +232,7 @@ Demo mode shows the system without any Windows PCs. With `DEMO_MODE=true` the se
 - seeds two events: a finished tournament three days ago (4 teams of 2, entry fees kept, a bracket with results) and an upcoming tournament on the VIP PCs in two days (two teams registered through the real service, their entry fees held);
 - seeds six promo codes of every kind and state (`WELCOME50`, `HAPPY20`, `VIP60`, `LAUNCH100` used up, `NIGHT25` expired, `TEST50` off) with uses of the bonus codes, and a happy hour Mon–Fri 14:00–16:00 in every zone tariff (the history holds its revenue); the player page `/player` is on (demo player `demo` / `demo`, with one booking in two days);
 - seeds four public demo staff accounts and shows them on the login page (see below);
-- shows a "LIVE DEMO" banner in the admin UI, blocks `DELETE` requests, agent registration and changes of staff accounts, passwords and settings (the club currency is allowed: it changes only the display), and never connects to the internet.
+- shows a "LIVE DEMO" banner in the admin UI, blocks `DELETE` requests, agent registration and changes of staff accounts, passwords and settings (the club currency, the lock screen language and the club theme are allowed; the logo upload is not), and never connects to the internet.
 
 Run it locally:
 
