@@ -34,9 +34,14 @@ Before you turn the page on for the internet, put the server behind HTTPS and se
   staff endpoint (two schemes with their own keys; the tests send each cookie under the name of the other).
 - **Own data only.** The server takes the player id from the cookie only. No request takes an account id, so a
   player can read only the own account (tested with two players).
-- **Lockout.** The page uses the same account lockout as the lock screens: 5 failed sign-ins in 15 minutes lock the
-  user name for 15 minutes on the page and on every PC. A manager or the owner clears it in the admin UI.
+- **Lockout.** The page has its own lockout per user name: 5 failed sign-ins in 15 minutes lock the name for 15
+  minutes on the page only. Failures on the page never lock the name on the club PCs, so nobody on the internet can
+  lock a player out of the club. A lockout of the lock screens also locks the page. A manager or the owner clears
+  both in the admin UI.
 - **Rate limit.** At most `PlayerPortal__LoginsPerIpPerMinute` sign-in attempts per client IP and minute.
+- **Cap for the whole page.** If the page gets 30 failed sign-ins in one minute (all names and IPs together), the
+  page refuses all sign-ins for 1 minute with 429 `login_busy`. This stops one PIN tried on many names from many
+  IPs. The lock screens go on.
 - **CSRF.** The sign-in and the sign-out need the header `X-CCMS-CSRF: 1` from the same origin, like every
   state-changing call.
 - **New PIN.** When staff set a new PIN or password, every sign-in of the page for this account ends at once.
@@ -49,7 +54,7 @@ Before you turn the page on for the internet, put the server behind HTTPS and se
 | Request | Who | Result |
 | --- | --- | --- |
 | `GET /api/player/status` | public | on or off, the sign-in lifetime, the currency; in the demo the demo player name and PIN |
-| `POST /api/player/login` `{username, pin}` | public, rate limited | 200 and the cookie; 401 `login_failed`; 429 `login_locked`; 404 while off |
+| `POST /api/player/login` `{username, pin}` | public, rate limited | 200 and the cookie; 401 `login_failed`; 429 `login_locked` or `login_busy`; 404 while off |
 | `POST /api/player/logout` | public | removes the cookie |
 | `GET /api/player/me` | the signed-in player | the account data above |
 

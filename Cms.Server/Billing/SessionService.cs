@@ -201,8 +201,10 @@ public sealed class SessionService
             if (promo.Kind == PromoKinds.BonusMoney) promoBonus = promo.Value;
             else if (promo.Kind == PromoKinds.BonusMinutes)
             {
-                if (tariff == null) return PromoErrors.NoTariff;
-                promoBonus = TariffCalculator.QuoteFixed(await PricingAsync(tariff), now, (int)promo.Value, _clock.Zone, applyMinimum: false).Total;
+                // Always the zone tariff of the PC: a tariff without a zone named in the start must not raise the value
+                var zoneTariff = await ZoneTariffAsync(_db, device.ZoneId);
+                if (zoneTariff == null) return PromoErrors.NoTariff;
+                promoBonus = TariffCalculator.QuoteFixed(await PricingAsync(zoneTariff), now, (int)promo.Value, _clock.Zone, applyMinimum: false).Total;
                 if (promoBonus <= 0) return PromoErrors.NoTariff;
             }
         }

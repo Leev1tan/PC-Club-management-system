@@ -16,9 +16,10 @@ namespace Cms.Server.Controllers;
 /// lock screen and reads his own account: the real balance, the bonus, the debt, the running sessions and packages,
 /// the last 50 ledger rows and his reservations. Read only. Off by default (PlayerPortal:Enabled; on in the demo):
 /// while off, every endpoint but the status answers 404.
-/// Security: the account lockout of the lock screens (PlayerLoginLimiter, the same counters), a per-IP rate limit of
-/// the sign-in, the own cookie of PlayerAuth (never valid for staff endpoints), the CSRF header for POST. The audit log
-/// gets nothing derived from a name that is no account (players type PINs into the name field).
+/// Security: an own lockout per name (PlayerLoginLimiter: page failures never lock the club PCs; a lock-screen lockout
+/// also locks the page), a per-IP rate limit and a cap of all failures per minute of the sign-in, the own cookie of
+/// PlayerAuth (never valid for staff endpoints), the CSRF header for POST. The audit log gets nothing derived from a
+/// name that is no account (players type PINs into the name field).
 /// </summary>
 [ApiController]
 [Route("api/player")]
@@ -31,6 +32,7 @@ public class PlayerPortalController : ControllerBase
 
     private static readonly BillingError LoginFailed = new("login_failed", "Wrong user name or PIN / password.", StatusCodes.Status401Unauthorized);
     private static readonly BillingError LoginLocked = new("login_locked", "Too many failed logins. Try again in {0} min.", StatusCodes.Status429TooManyRequests);
+    private static readonly BillingError LoginBusy = new("login_busy", "Too many failed sign-ins on this page. Try again in a minute.", StatusCodes.Status429TooManyRequests);
 
     private readonly CmsDbContext _db;
     private readonly PlayerLoginLimiter _limiter;
@@ -69,6 +71,7 @@ public class PlayerPortalController : ControllerBase
         var username = PlayerLoginLimiter.AccountKey(req.Username);
         var now = _clock.UtcNow;
         if (username.Length is 0 or > 100) return LoginFailed.ToActionResult();
+        if (_limiter.WebBusyFor(now) != null) return LoginBusy.ToActionResult();
         if (_limiter.LockedForAccount(username, now) is { } wait)
             return LoginLocked.With((int)Math.Ceiling(wait.TotalMinutes)).ToActionResult();
 

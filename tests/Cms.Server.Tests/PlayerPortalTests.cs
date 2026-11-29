@@ -150,7 +150,7 @@ public sealed class PlayerPortalTests : ApiTestBase, IClassFixture<PlayerPortalF
     }
 
     [Fact]
-    public async Task Failed_pins_lock_the_account_on_the_page_and_on_the_pcs_and_unknown_names_leave_no_trace()
+    public async Task Failed_pins_lock_the_account_on_the_page_only_and_unknown_names_leave_no_trace()
     {
         var owner = await _factory.LoginOwnerAsync();
         var p = await NewPlayerAsync(owner);
@@ -160,10 +160,11 @@ public sealed class PlayerPortalTests : ApiTestBase, IClassFixture<PlayerPortalF
         var locked = await SignInAsync(client, p.Username, Pin);
         Assert.Equal(((HttpStatusCode)429, "login_locked"), (locked.StatusCode, await CodeAsync(locked)));
 
-        // The same counters as the lock screens: the PC login of the account is locked too
+        // Own counters of the page: failures from the internet never lock the account on the club PCs
         var pc = await TestPc.AddAsync(_factory, null);
         var onPc = await pc.PostAsync($"/api/devices/{pc.Id}/player-login", new { username = p.Username, secret = Pin });
-        Assert.Equal(((HttpStatusCode)429, "login_locked"), (onPc.StatusCode, await CodeAsync(onPc)));
+        Assert.NotEqual("login_locked", await CodeAsync(onPc));
+        Assert.NotEqual((HttpStatusCode)429, onPc.StatusCode);
         _factory.Services.GetRequiredService<PlayerLoginLimiter>().ClearAccount(p.Username, null, DateTimeOffset.UtcNow);
         Assert.Equal(HttpStatusCode.OK, (await SignInAsync(client, p.Username, Pin)).StatusCode);
 

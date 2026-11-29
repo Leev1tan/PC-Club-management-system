@@ -180,6 +180,27 @@ public sealed class PromoCodeTests : IDisposable
     }
 
     [Fact]
+    public async Task Bonus_minutes_have_the_price_of_the_zone_tariff_whatever_tariff_the_start_names()
+    {
+        // A tariff without a zone can be picked on any PC: it must not raise the value of the bonus minutes
+        var dear = new TariffEntity { Id = Guid.NewGuid(), Name = "Dear", PricePerHour = 300m };
+        await using (var setup = _testDb.NewContext())
+        {
+            setup.Tariffs.Add(dear);
+            await setup.SaveChangesAsync();
+        }
+        await NewCodeAsync(new PromoCodeInput("MIN60", PromoKinds.BonusMinutes, 60m));
+        var player = await PlayerAsync(500m);
+
+        await using var db = _testDb.NewContext();
+        var start = await Sessions(db).StartAsync(new StartSessionRequest(_std1, dear.Id, player.Id, 60, PromoCode: "MIN60"));
+
+        Assert.True(start.Ok, start.Error?.Message);
+        Assert.Equal(45m, (await db.PromoRedemptions.AsNoTracking().SingleAsync()).Bonus); // 60 Standard minutes at 45/h
+        await AssertReconciledAsync();
+    }
+
+    [Fact]
     public async Task An_account_uses_a_code_once_and_a_used_up_code_is_refused()
     {
         await NewCodeAsync(new PromoCodeInput("TWICE", PromoKinds.BonusMoney, 10m, MaxUses: 2));

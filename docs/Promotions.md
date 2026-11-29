@@ -13,7 +13,7 @@ A promo code is a short text that a cashier types when a player session starts. 
 | --- | --- |
 | Discount, % (`percent`) | A percent discount on the PC time of this session: the start price, the extensions and the open-ended time at the end. |
 | Bonus, money (`bonus_money`) | Money on the bonus balance. The bonus pays only for PC time, first by default. |
-| Bonus, minutes (`bonus_minutes`) | Minutes as bonus money: the list price of the minutes in the tariff of the PC zone, from the start time. |
+| Bonus, minutes (`bonus_minutes`) | Minutes as bonus money: the list price of the minutes in the tariff of the PC zone, from the start time. A tariff that the cashier picks at the start does not change this value. |
 
 Every code has these limits:
 

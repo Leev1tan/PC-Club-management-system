@@ -21,6 +21,9 @@ public sealed class PlayerLoginLimiter
     public const int DeviceMaxFailures = 10;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan Lockout = TimeSpan.FromMinutes(15);
+    /// <summary>Failed sign-ins of the player page per minute, all names and IPs together, before the page pauses.</summary>
+    public const int WebMaxFailuresPerMinute = 30;
+    public static readonly TimeSpan WebBusyPause = TimeSpan.FromMinutes(1);
 
     private sealed class Counter
     {
@@ -31,6 +34,8 @@ public sealed class PlayerLoginLimiter
 
     private readonly ConcurrentDictionary<string, Counter> _accounts = new();
     private readonly ConcurrentDictionary<Guid, Counter> _devices = new();
+    private readonly ConcurrentDictionary<string, Counter> _web = new();
+    private readonly Counter _webAll = new() { WindowStartUtc = DateTimeOffset.MinValue };
 
     public static string AccountKey(string? username) => (username ?? string.Empty).Trim().ToLowerInvariant();
 
@@ -62,37 +67,61 @@ public sealed class PlayerLoginLimiter
         _devices.TryRemove(deviceId, out _);
     }
 
-    // The player page (/player) has no PC: it uses the same account counters as the lock screens (a name locked on
-    // the PCs is locked on the page and the other way round); the per-IP rate limit of the page replaces the PC limit.
+    // The player page (/player) is on the internet and has no PC. Its failures go to own counters per name, so
+    // nobody on the internet can lock a player out of the club PCs (security review 2026-11-29). A lockout of the
+    // lock screens also locks the page (that needs a person at a club PC). All failures of the page together are
+    // capped per minute (WebMaxFailuresPerMinute), so many IPs cannot try one PIN on many names; the page then
+    // pauses for WebBusyPause and the lock screens go on. The per-IP rate limit of the page is the first limit.
 
-    /// <summary>How long the login of this account stays locked; null = not locked.</summary>
+    /// <summary>How long the page sign-in of this account stays locked (page or lock-screen lockout); null = not locked.</summary>
     public TimeSpan? LockedForAccount(string username, DateTimeOffset now)
     {
-        if (!_accounts.TryGetValue(AccountKey(username), out var c)) return null;
-        lock (c) return c.LockedUntilUtc is { } until && now < until ? until - now : null;
+        var key = AccountKey(username);
+        TimeSpan? Left(ConcurrentDictionary<string, Counter> map)
+        {
+            if (!map.TryGetValue(key, out var c)) return null;
+            lock (c) return c.LockedUntilUtc is { } until && now < until ? until - now : null;
+        }
+        var pc = Left(_accounts);
+        var web = Left(_web);
+        return pc > web || web == null ? pc : web;
     }
 
-    /// <summary>Counts a failed login of the player page. True when the account lockout starts with this failure.</summary>
+    /// <summary>How long the whole page pauses after too many failures from anywhere; null = not paused.</summary>
+    public TimeSpan? WebBusyFor(DateTimeOffset now)
+    {
+        lock (_webAll) return _webAll.LockedUntilUtc is { } until && now < until ? until - now : null;
+    }
+
+    /// <summary>Counts a failed sign-in of the player page. True when the page lockout of the account starts with it.</summary>
     public bool RecordAccountFailure(string username, DateTimeOffset now)
     {
-        if (_accounts.Count > 10_000) Prune(_accounts, now);
-        return Count(_accounts.GetOrAdd(AccountKey(username), _ => new Counter { WindowStartUtc = now }), AccountMaxFailures, now);
+        if (_web.Count > 10_000) Prune(_web, now);
+        Count(_webAll, WebMaxFailuresPerMinute, now, TimeSpan.FromMinutes(1), WebBusyPause);
+        return Count(_web.GetOrAdd(AccountKey(username), _ => new Counter { WindowStartUtc = now }), AccountMaxFailures, now);
     }
 
-    public void RecordAccountSuccess(string username) => _accounts.TryRemove(AccountKey(username), out _);
+    /// <summary>A correct PIN on the page proves the owner: it clears the page and the lock-screen counters of the name.</summary>
+    public void RecordAccountSuccess(string username)
+    {
+        _web.TryRemove(AccountKey(username), out _);
+        _accounts.TryRemove(AccountKey(username), out _);
+    }
 
-    private static bool Count(Counter c, int max, DateTimeOffset now)
+    private static bool Count(Counter c, int max, DateTimeOffset now) => Count(c, max, now, Window, Lockout);
+
+    private static bool Count(Counter c, int max, DateTimeOffset now, TimeSpan window, TimeSpan lockout)
     {
         lock (c)
         {
-            if (now - c.WindowStartUtc > Window)
+            if (now - c.WindowStartUtc > window)
             {
                 c.Failures = 0;
                 c.WindowStartUtc = now;
             }
             c.Failures++;
             if (c.Failures < max) return false;
-            c.LockedUntilUtc = now + Lockout;
+            c.LockedUntilUtc = now + lockout;
             c.Failures = 0;
             c.WindowStartUtc = now;
             return true;
@@ -112,10 +141,11 @@ public sealed class PlayerLoginLimiter
     public sealed record LockedAccount(string Id, string Name, DateTimeOffset LockedUntilUtc);
     public sealed record LockedDevice(Guid DeviceId, DateTimeOffset LockedUntilUtc);
 
-    /// <summary>Names locked now (the name as typed; show it only when it is an account).</summary>
+    /// <summary>Names locked now on the lock screens or on the page (the name as typed; show it only when it is an account).</summary>
     public IReadOnlyList<LockedAccount> LockedAccounts(DateTimeOffset now) =>
-        _accounts.Select(kv => (kv.Key, Until: Until(kv.Value, now))).Where(x => x.Until.HasValue)
-            .Select(x => new LockedAccount(AccountId(x.Key), x.Key, x.Until!.Value)).OrderBy(x => x.LockedUntilUtc).ToList();
+        _accounts.Concat(_web).Select(kv => (kv.Key, Until: Until(kv.Value, now))).Where(x => x.Until.HasValue)
+            .GroupBy(x => x.Key).Select(g => new LockedAccount(AccountId(g.Key), g.Key, g.Max(x => x.Until!.Value)))
+            .OrderBy(x => x.LockedUntilUtc).ToList();
 
     /// <summary>PCs whose player login is locked now.</summary>
     public IReadOnlyList<LockedDevice> LockedDevices(DateTimeOffset now) =>
@@ -126,9 +156,14 @@ public sealed class PlayerLoginLimiter
     public string? ClearAccount(string? username, string? id, DateTimeOffset now)
     {
         var key = username != null ? AccountKey(username)
-            : _accounts.Keys.FirstOrDefault(k => string.Equals(AccountId(k), id?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (key == null || !_accounts.TryGetValue(key, out var c) || Until(c, now) == null) return null;
-        return _accounts.TryRemove(key, out _) ? key : null;
+            : _accounts.Keys.Concat(_web.Keys).FirstOrDefault(k => string.Equals(AccountId(k), id?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (key == null) return null;
+        var lockedPc = _accounts.TryGetValue(key, out var c) && Until(c, now) != null;
+        var lockedWeb = _web.TryGetValue(key, out var w) && Until(w, now) != null;
+        if (!lockedPc && !lockedWeb) return null;
+        _accounts.TryRemove(key, out _);
+        _web.TryRemove(key, out _);
+        return key;
     }
 
     /// <summary>Clears the lockout and the failures of a PC. False when it was not locked.</summary>
