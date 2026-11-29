@@ -623,8 +623,10 @@ Tech only: window titles can show private data of the player (a cashier gets 403
   (`process_result`, only from the installed lock screen). The agent acknowledges the command with it. If the lock screen does
   not answer in 8 s, the agent answers `{"error":"lock_screen_unavailable"}`. A job never holds up a lock or an unlock.
 - **Rules** (`Cms.Shared.RemoteProcesses`, tested on Linux). Protected: session 0, another Windows session, the Windows and shell
-  names (System, csrss, winlogon, lsass, svchost, dwm, explorer and similar) and the club programs (`Cms.Agent.Service`,
-  `Cms.Launcher`). A kill needs the same pid, name and start time as in the list (PID reuse); a start time that Windows did not
+  names (System, csrss, winlogon, lsass, svchost, dwm, explorer and similar; also the shell of Windows 11 that runs in the
+  player's session, such as sihost, ShellHost, CrossDeviceResume, StartMenuExperienceHost, SearchHost, TextInputHost) and the club
+  programs (`Cms.Agent.Service`, `Cms.Launcher`). The check is by name: a new Windows shell process needs an entry in
+  `RemoteProcesses.WindowsNames`. A kill needs the same pid, name and start time as in the list (PID reuse); a start time that Windows did not
   give (a process of another user) must be unknown in both. The list has at most 400 rows (the player's programs stay), names
   64 and titles 120 characters. Start time and CPU are empty for processes of other users (access denied).
 - **Server** (`DeviceProcessesController`). Each request queues `processes` or `kill` and waits up to

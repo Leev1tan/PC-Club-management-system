@@ -107,15 +107,22 @@ public static class RemoteProcesses
         DefaultIgnoreCondition = JsonIgnoreCondition.Never
     };
 
-    /// <summary>Windows itself, its shell and the security programs: never ended, hidden as "system".</summary>
+    /// <summary>
+    /// Windows itself, its shell and the security programs: never ended, hidden as "system". The shell of Windows 10 and 11 runs
+    /// in the player's session too (Windows test 2026-11-30, LOW 2: ShellHost and CrossDeviceResume of Windows 11 had an End
+    /// button), so the session alone does not protect it.
+    /// </summary>
     public static readonly IReadOnlySet<string> WindowsNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "System", "Idle", "Secure System", "Registry", "Memory Compression", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "LsaIso",
-        "svchost", "dwm", "fontdrvhost", "spoolsv", "MsMpEng", "MsMpEngCP", "NisSrv", "MpDefenderCoreService", "SecurityHealthService",
-        "SecurityHealthSystray", "SgrmBroker", "smartscreen", "audiodg", "WmiPrvSE", "WUDFHost", "dasHost", "conhost", "dllhost", "LogonUI",
-        "userinit", "explorer", "sihost", "ctfmon", "taskhostw", "RuntimeBroker", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost",
-        "SearchApp", "SearchIndexer", "TextInputHost", "LockApp", "ApplicationFrameHost", "UserOOBEBroker", "Widgets", "WidgetService",
-        "TrustedInstaller", "TiWorker", "MoUsoCoreWorker", "wlanext", "unsecapp", "AggregatorHost",
+        "svchost", "dwm", "fontdrvhost", "spoolsv", "MsMpEng", "MsMpEngCP", "NisSrv", "MpDefenderCoreService", "MpCmdRun", "SecurityHealthService",
+        "SecurityHealthSystray", "SecHealthUI", "SgrmBroker", "smartscreen", "audiodg", "WmiPrvSE", "WUDFHost", "dasHost", "conhost", "dllhost",
+        "LogonUI", "consent", "userinit", "explorer", "sihost", "ctfmon", "taskhostw", "RuntimeBroker", "ShellExperienceHost", "ShellHost",
+        "StartMenuExperienceHost", "SearchHost", "SearchApp", "SearchUI", "SearchIndexer", "SearchProtocolHost", "SearchFilterHost", "TextInputHost",
+        "TabTip", "WindowsInternal.ComposableShell.Experiences.TextInput.InputApp", "LockApp", "ApplicationFrameHost", "SystemSettings",
+        "SystemSettingsBroker", "UserOOBEBroker", "backgroundTaskHost", "DataExchangeHost", "CompPkgSrv", "PickerHost", "CrossDeviceResume",
+        "LocationNotificationWindows", "Widgets", "WidgetService", "TrustedInstaller", "TiWorker", "MoUsoCoreWorker", "MusNotification",
+        "MusNotifyIcon", "wlanext", "unsecapp", "AggregatorHost",
     };
 
     /// <summary>The programs of the club system (agent, lock screen and its watchdog, server): never ended, shown as "club".</summary>

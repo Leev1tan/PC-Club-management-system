@@ -35,6 +35,58 @@ public sealed class RemoteProcessesTests
         Assert.Equal((isProtected, kind), RemoteProcesses.Classify(name, session, Player));
     }
 
+    /// <summary>
+    /// Windows test 2026-11-30 (LOW 2): ShellHost and CrossDeviceResume of Windows 11 had an End button in the player's session.
+    /// The shell, input, broker and security processes of the player's session are Windows, never a program of the player.
+    /// </summary>
+    [Theory]
+    [InlineData("ShellHost")]
+    [InlineData("CrossDeviceResume.exe")]
+    [InlineData("sihost")]
+    [InlineData("ctfmon")]
+    [InlineData("TextInputHost")]
+    [InlineData("StartMenuExperienceHost")]
+    [InlineData("SearchHost")]
+    [InlineData("RuntimeBroker")]
+    [InlineData("ShellExperienceHost")]
+    [InlineData("SecurityHealthSystray")]
+    [InlineData("conhost")]
+    [InlineData("taskhostw")]
+    [InlineData("dllhost")]
+    [InlineData("WmiPrvSE")]
+    [InlineData("audiodg")]
+    [InlineData("smartscreen")]
+    [InlineData("LockApp")]
+    [InlineData("ApplicationFrameHost")]
+    [InlineData("SystemSettings")]
+    [InlineData("SystemSettingsBroker")]
+    [InlineData("UserOOBEBroker")]
+    [InlineData("MoUsoCoreWorker")]
+    [InlineData("backgroundTaskHost")]
+    [InlineData("WidgetService")]
+    [InlineData("Widgets")]
+    [InlineData("DataExchangeHost")]
+    [InlineData("CompPkgSrv")]
+    [InlineData("PickerHost")]
+    [InlineData("consent")]
+    [InlineData("SearchUI")]
+    [InlineData("SearchProtocolHost")]
+    [InlineData("SearchFilterHost")]
+    [InlineData("TabTip")]
+    [InlineData("WindowsInternal.ComposableShell.Experiences.TextInput.InputApp")]
+    [InlineData("MusNotification")]
+    [InlineData("MusNotifyIcon")]
+    [InlineData("SecHealthUI")]
+    [InlineData("MpCmdRun")]
+    [InlineData("LocationNotificationWindows")]
+    public void Windows_11_shell_processes_of_the_player_session_are_protected(string name)
+    {
+        Assert.Equal((true, ProcessKinds.System), RemoteProcesses.Classify(name, Player, Player));
+        Assert.Equal(ProcessKinds.System, RemoteProcesses.ProtectedKind(name)); // the server and the agent refuse the kill too
+        var verdict = RemoteProcesses.Decide(new[] { Sample(4242, name) }, new KillTarget(4242, name, T0.AddMinutes(-4242)), Player);
+        Assert.Equal(KillOutcomes.Protected, verdict?.Outcome);
+    }
+
     [Fact]
     public void Protected_names_need_no_session_for_the_server_check()
     {
