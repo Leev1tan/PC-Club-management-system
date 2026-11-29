@@ -452,6 +452,7 @@ public partial class MainWindow : Window
                 _lockedSinceUtc = now; // the guard closes the programs of the player 10 s after a lock without a session
             }
             if (decision.Locked != _wasLocked) CloseOwnDialogs(_wasLocked, decision.Locked);
+            if (LockScreenDialogs.ClosePopupsOnChange(_wasLocked, decision.Locked)) ClosePopups();
             _wasLocked = decision.Locked;
             CheckTeardown(decision, state);
             if (_logoff.ShouldLogOff(state?.Logoff, now)) LogOffWindowsSession();
@@ -598,6 +599,42 @@ public partial class MainWindow : Window
             try { window.Close(); }
             catch (InvalidOperationException) { /* it closes already */ }
         }
+    }
+
+    /// <summary>
+    /// Closes the open tooltips, context menus and popups of the lock screen (LockScreenDialogs.ClosePopupsOnChange). WPF shows
+    /// each of them in a window of its own (a popup root, not a Window), so they are found through PresentationSource.CurrentSources.
+    /// Best effort: an error leaves the popup open, never the lock.
+    /// </summary>
+    private static void ClosePopups()
+    {
+        try
+        {
+            foreach (var source in PresentationSource.CurrentSources.OfType<PresentationSource>().ToList())
+                if (source.RootVisual is { } root and not Window) ClosePopupIn(root, 0);
+        }
+        catch (Exception)
+        {
+            // the next change of the lock state tries again
+        }
+    }
+
+    private static void ClosePopupIn(DependencyObject node, int depth)
+    {
+        switch (node)
+        {
+            case ToolTip tip:
+                tip.IsOpen = false;
+                return;
+            case ContextMenu menu:
+                menu.IsOpen = false;
+                return;
+            case FrameworkElement { Parent: System.Windows.Controls.Primitives.Popup popup }:
+                popup.IsOpen = false;
+                return;
+        }
+        if (depth >= 16) return;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) ClosePopupIn(VisualTreeHelper.GetChild(node, i), depth + 1);
     }
 
     private void SetLocked()

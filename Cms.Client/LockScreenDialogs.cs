@@ -23,4 +23,11 @@ public static class LockScreenDialogs
 {
     public static bool CloseOnChange(OwnDialogKind kind, bool wasLocked, bool locked) =>
         (!wasLocked && locked) || (wasLocked && !locked && kind == OwnDialogKind.StaffPin);
+
+    /// <summary>
+    /// Tooltips, context menus and other popups of WPF close at every change of the lock state: they belong to the screen that
+    /// showed them. Windows test 2026-11-30 (LOW 6): the tooltip of a game tile stayed on the lock screen after the session
+    /// ended, because the mouse did not move.
+    /// </summary>
+    public static bool ClosePopupsOnChange(bool wasLocked, bool locked) => wasLocked != locked;
 }

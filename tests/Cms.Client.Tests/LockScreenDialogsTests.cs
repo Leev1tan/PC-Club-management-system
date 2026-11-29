@@ -21,6 +21,19 @@ public sealed class LockScreenDialogsTests
         Assert.False(LockScreenDialogs.CloseOnChange(OwnDialogKind.Question, wasLocked: true, locked: false));
     }
 
+    /// <summary>
+    /// Windows test 2026-11-30 (LOW 6): the tooltip of a game tile stayed on the lock screen after the session ended (the mouse
+    /// did not move). Tooltips, context menus and popups belong to the screen that showed them: any change closes them.
+    /// </summary>
+    [Fact]
+    public void Tooltips_and_popups_close_when_the_lock_state_changes()
+    {
+        Assert.True(LockScreenDialogs.ClosePopupsOnChange(wasLocked: false, locked: true));   // the session ends: the tile tooltip goes
+        Assert.True(LockScreenDialogs.ClosePopupsOnChange(wasLocked: true, locked: false));   // a session starts: a tooltip of the lock screen goes
+        Assert.False(LockScreenDialogs.ClosePopupsOnChange(wasLocked: true, locked: true));
+        Assert.False(LockScreenDialogs.ClosePopupsOnChange(wasLocked: false, locked: false)); // a tooltip in the session stays
+    }
+
     [Theory]
     [InlineData(OwnDialogKind.Message)]
     [InlineData(OwnDialogKind.Question)]
