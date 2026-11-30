@@ -9,7 +9,8 @@ namespace Cms.Setup;
 
 /// <summary>
 /// "/quiet": the install without a window, for RMM tools and tests. The exit code is the exit code of the script (0 OK).
-///   PC:     /server=&lt;address&gt; (a fixed address) or none (search mode), /code=&lt;enrollment code&gt;, /kiosk
+///   PC:     /server=&lt;address&gt; (a fixed address) or none (search mode), /code=&lt;enrollment code&gt;, /kiosk (an
+///           installed kiosk PC keeps kiosk mode without it)
 ///   Server: /port=&lt;port&gt;, /timezone=&lt;zone&gt;
 ///   Both:   /log=&lt;file&gt; (the output of the script; the setup code and a new enrollment token are left out)
 /// No ClubAdmin password: in a run without a console install-client.ps1 creates no ClubAdmin and says so.
@@ -46,7 +47,14 @@ internal static class QuietRun
             Line("PC Club setup " + SetupInfo.Version + " (" + SetupInfo.Kind + "), quiet run " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             if (SetupInfo.Kind == SetupKind.Pc)
             {
-                var options = new PcInstallOptions { EnrollmentCode = Value(args, "code"), KioskMode = args.Any(a => Name(a) == "kiosk") };
+                // An installed kiosk PC keeps kiosk mode, like in the window (Windows test 2026-11-30: without /kiosk the
+                // script skipped its kiosk step, so the ClubUser password was not renewed and the kiosk was not checked)
+                var before = ExistingInstall.ReadPc(SetupInfo.AgentPath, SetupInfo.LauncherPath);
+                var options = new PcInstallOptions
+                {
+                    EnrollmentCode = Value(args, "code"),
+                    KioskMode = args.Any(a => Name(a) == "kiosk") || before.Kiosk,
+                };
                 var server = Value(args, "server");
                 if (server != null)
                 {
