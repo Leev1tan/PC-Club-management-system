@@ -292,14 +292,22 @@ try {
 
 $appsettings = Join-Path $InstallPath "appsettings.json"
 
-# Keep the enrollment token (the club PCs were installed with it) and the time zone of an earlier install.
+# Keep the enrollment token (the club PCs were installed with it), the time zone, the port and the database of an earlier
+# install. Before 2026-11-30 an update without -PostgresConnectionString switched a PostgreSQL server to a new, empty
+# SQLite database, and an update without -HttpPort moved a server on another port back to 5081 (found for the setup
+# program: its update keeps the settings).
 # $tokenIsNew: this run made the token, so the end of the run shows it once (the staff do not know it yet).
 $tokenIsNew = $false
 if (Test-Path $appsettings) {
     try {
-        $previous = Get-Content $appsettings -Raw | ConvertFrom-Json
+        $previous = [IO.File]::ReadAllText($appsettings) | ConvertFrom-Json
         if (-not $EnrollmentToken -and $previous.Devices.EnrollmentToken) { $EnrollmentToken = $previous.Devices.EnrollmentToken }
         if (-not $TimeZone -and $previous.Club.TimeZone) { $TimeZone = $previous.Club.TimeZone }
+        if (-not $PSBoundParameters.ContainsKey('HttpPort') -and "$($previous.Urls)" -match ':(\d{1,5})$') { $HttpPort = [int]$Matches[1] }
+        if (-not $PostgresConnectionString -and "$($previous.Database.Provider)" -eq 'postgres' -and $previous.ConnectionStrings.DefaultConnection) {
+            $PostgresConnectionString = $previous.ConnectionStrings.DefaultConnection
+            Write-Host "   Database: PostgreSQL of the earlier install (kept)" -ForegroundColor Gray
+        }
     } catch {}
 }
 if (-not $TimeZone) { $TimeZone = "Europe/Kyiv" }
@@ -410,29 +418,41 @@ Write-Host "API Docs:   http://localhost:$HttpPort/swagger" -ForegroundColor Cya
 Write-Host "Data:       $DataPath" -ForegroundColor Cyan
 Write-Host ""
 
+# The setup window (Cms.Setup sets CMS_SETUP_UI=1) shows the setup code and a new enrollment token on its result page with
+# Copy buttons. It reads them from "##cms-setup key=value" lines and keeps those lines out of its visible log, so in that
+# mode the codes are not printed as text (the log can be saved to a file).
+$setupUi = $env:CMS_SETUP_UI -eq '1'
+function Write-SetupValue([string]$Key, [string]$Value) { if ($setupUi) { Write-Host "##cms-setup $Key=$Value" } }
+Write-SetupValue 'port' $HttpPort
+
 # First start: no staff account yet -> the server writes a one-time setup code
 $setupFile = Join-Path $DataPath "setup-code.txt"
 for ($i = 0; $i -lt 30 -and !(Test-Path $setupFile); $i++) { Start-Sleep -Seconds 1 }
 if (Test-Path $setupFile) {
     $setupCode = (Get-Content $setupFile -Raw).Trim()
+    Write-SetupValue 'setupCode' $setupCode
     Write-Host "FIRST START: open http://localhost:$HttpPort and create the Owner account." -ForegroundColor Magenta
-    Write-Host "  One-time setup code: $setupCode" -ForegroundColor Magenta
+    if (-not $setupUi) { Write-Host "  One-time setup code: $setupCode" -ForegroundColor Magenta }
     Write-Host "  (also in $setupFile; it stops working when the Owner exists)" -ForegroundColor Gray
 } else {
     Write-Host "Sign in at http://localhost:$HttpPort with a staff account." -ForegroundColor White
 }
 Write-Host ""
-Write-Host "Install the club PCs with:" -ForegroundColor White
+Write-Host "Install the club PCs: run ccms-pc-setup-<version>-win-x64.exe on each gaming PC (it finds this server)," -ForegroundColor White
+Write-Host "or from the agent zip: Install.cmd -ServerUrl `"http://<this-server-or-router>:$HttpPort`" -EnrollmentToken `"<enrollment token>`"" -ForegroundColor White
 if ($tokenIsNew) {
-    Write-Host "  ClubClientSetup.exe -ServerUrl `"http://<this-server-or-router>:$HttpPort`" -EnrollmentToken `"$EnrollmentToken`"" -ForegroundColor Cyan
+    Write-SetupValue 'enrollmentToken' $EnrollmentToken
+    if (-not $setupUi) { Write-Host "  Enrollment token: $EnrollmentToken" -ForegroundColor Cyan }
     Write-Host "  This run made the enrollment token. Keep it secret. Without it a PC waits for approval in the admin UI (Devices)." -ForegroundColor Gray
 } else {
     # Windows re-test 2026-11-27 late, LOW 7: an update printed -EnrollmentToken "" and staff could think that the token
     # was empty. A token that staff know already (kept, or given with -EnrollmentToken) is never shown again.
-    Write-Host "  ClubClientSetup.exe -ServerUrl `"http://<this-server-or-router>:$HttpPort`" -EnrollmentToken `"<enrollment token>`"" -ForegroundColor Cyan
+    Write-SetupValue 'tokenKept' '1'
     Write-Host "  The enrollment token did not change. It is Devices:EnrollmentToken in $appsettings (Administrators only)." -ForegroundColor Gray
     Write-Host "  Keep it secret. Without it a PC waits for approval in the admin UI (Devices)." -ForegroundColor Gray
 }
 Write-Host "Then set the staff PIN for the lock screens in the admin UI (Settings)." -ForegroundColor White
 Write-Host "Firewall rules have been created for ports $HttpPort and $DiscoveryPort." -ForegroundColor White
 Write-Host ""
+# An explicit exit code: the setup program (Cms.Setup) and RMM tools read it
+exit 0

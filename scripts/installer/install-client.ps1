@@ -839,6 +839,7 @@ $notChanged = "The old version (if any) runs as before. Only new, empty program 
 # Step 1: Check the package and prepare everything while the old version still runs: the new files are staged in a
 # private folder of this run (New-PrivateWorkFolder; with the merged agent settings), and the old files are copied there.
 # A failure here changes nothing on the PC (only new, empty program folders and their stricter permissions may stay).
+$agentFirewallRule = "ClubAgent discovery answer"
 Write-Host "[1/8] Checking the package and preparing the files..." -ForegroundColor Yellow
 if ($AutoDiscovery -and -not [string]::IsNullOrWhiteSpace($ServerUrl)) {
     Stop-Install "Give -ServerUrl or -AutoDiscovery, not both. Nothing was changed."
@@ -1070,6 +1071,18 @@ if (-not (Wait-ServiceRunning $serviceName 30)) {
 }
 $agentVersion = (Get-Item $exePath).VersionInfo.FileVersion
 Write-Host "   Agent service running (version $agentVersion)" -ForegroundColor Gray
+# Firewall: the answer of the server to the LAN search reaches the agent (UDP from port 5082 of the local subnet, to the
+# agent program only). Windows lets a unicast answer to a broadcast in for 3 s by default, but a group policy or a strict
+# profile can turn that off. The agent only connects out to the server, so it needs no other rule (operator 2026-11-30:
+# the installer makes the firewall rules itself).
+try {
+    Remove-NetFirewallRule -DisplayName $agentFirewallRule -ErrorAction SilentlyContinue
+    New-NetFirewallRule -DisplayName $agentFirewallRule -Direction Inbound -Protocol UDP -RemotePort 5082 `
+        -RemoteAddress LocalSubnet -Program $exePath -Action Allow | Out-Null
+    Write-Host "   Firewall: the answer of the server search (UDP 5082, local subnet) may reach the agent" -ForegroundColor Gray
+} catch {
+    Write-Warning "Could not add the firewall rule '$agentFirewallRule': $($_.Exception.Message). A fixed -ServerUrl still works."
+}
 
 # Step 6: Configure Launcher autostart. In kiosk mode the shell of ClubUser starts the lock screen (and the scheduled
 # task ClubLauncherWatchdog of ClubUser). A shortcut in the common Startup folder starts it for EVERY account: it locked
@@ -1251,6 +1264,10 @@ foreach ($old in @("$AgentPath.new", "$AgentPath.old", "$LauncherPath.new", "$La
 }
 $launcherVersion = $null
 if (Test-Path $launcherExe) { $launcherVersion = (Get-Item $launcherExe).VersionInfo.FileVersion }
+# The setup window (Cms.Setup sets CMS_SETUP_UI=1) reads "##cms-setup key=value" lines for its result page and keeps them
+# out of its visible log.
+function Write-SetupValue([string]$Key, [string]$Value) { if ($env:CMS_SETUP_UI -eq '1') { Write-Host "##cms-setup $Key=$Value" } }
+if ($KioskMode -and -not $adminReady) { Write-SetupValue 'adminMissing' '1' }
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Green
@@ -1303,10 +1320,15 @@ if ([string]::IsNullOrWhiteSpace($ServerUrl)) {
 }
 Write-Host ""
 if ($isUpdate -and $signedOut -gt 0 -and -not $script:kioskBack) {
+    Write-SetupValue 'restart' 'agent'
     Write-Host "You do not need to restart the PC: the agent restarts it about 2 minutes after the last user signs out." -ForegroundColor Yellow
 } elseif ($isUpdate) {
+    Write-SetupValue 'restart' 'no'
     Write-Host "No restart is needed for this update." -ForegroundColor Yellow
 } else {
+    Write-SetupValue 'restart' 'needed'
     Write-Host "Restart the PC for all changes to take effect." -ForegroundColor Yellow
 }
 Write-Host ""
+# An explicit exit code: the setup program (Cms.Setup) and RMM tools read it
+exit 0
