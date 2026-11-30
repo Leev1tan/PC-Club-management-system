@@ -914,6 +914,8 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       Enter in the field checks the address (it does not start the install); "Search again" searches again
 - [ ] A web page that is not a club server (for example `http://<router>`): red "Something answers ... but it is not a
       club server"
+- [ ] A found address with an enrollment code: Install asks "The enrollment code goes to ... (the PC <ip> answered the
+      search) ... Is this your club server?" with No as the default; No returns to the form, nothing is installed
 - [ ] An enrollment code changes the hint to "always uses this address"; the install writes the fixed address
       (`C:\ClubAgent\appsettings.json` Server:BaseUrl) and the PC is approved at once. Without a code and with the found
       address: Server:BaseUrl is empty (search mode) and the PC waits in Devices for approval

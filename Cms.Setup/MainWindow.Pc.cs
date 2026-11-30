@@ -19,6 +19,7 @@ public partial class MainWindow
     private PcInstall _pcBefore = new();
     private bool _adminExists;
     private string? _found;           // the normalised URL that the search found
+    private string _foundFrom = "";   // the address of the PC that answered the search
     private string? _checkedUrl;      // the last address that was checked, and the outcome
     private CheckOutcome? _checkedOutcome;
     private int _pcRun;               // a newer search or check makes an older answer stale
@@ -85,6 +86,7 @@ public partial class MainWindow
             return;
         }
         _found = urls[0];
+        _foundFrom = found.FirstOrDefault(f => ServerAddress.Same(f.Url, urls[0]))?.From.ToString() ?? "";
         SetServerText(urls[0]);
         await CheckServerAsync(CheckSource.Search, urls.Count > 1 ? " Other servers that answered: " + string.Join(", ", urls.Skip(1)) + "." : "");
     }
@@ -155,7 +157,7 @@ public partial class MainWindow
         if (ServerChoice.UsesSearch(url, _found, CodeBox.Text))
             ModeHint.Text = "This PC finds the server by itself, also when the server gets a new address.";
         else if (_found != null && ServerAddress.Same(url, _found))
-            ModeHint.Text = "With an enrollment code, this PC always uses this address (the code goes only to a fixed address).";
+            ModeHint.Text = "With an enrollment code, this PC always uses this address. Check that it is the address of your club server: the code goes there.";
         else
             ModeHint.Text = "This PC always uses this address.";
     }
@@ -218,6 +220,17 @@ public partial class MainWindow
                 return;
             }
             password = AdminPass1.Password;
+        }
+        if (ServerChoice.CodeNeedsConfirmation(url, _found, CodeBox.Text))
+        {
+            // Anybody on the network can answer the search, a player PC too; the code lets a device in without approval
+            // (security review 2026-11-30). The agent never sends the code to a found server; here staff decide.
+            var confirm = MessageBox.Show(this,
+                "The enrollment code goes to " + url + (_foundFrom.Length > 0 ? " (the PC " + _foundFrom + " answered the search)" : "") + ".\n\n" +
+                "Any PC on the network can answer the search. Send the code only if this is the address of your club server.\n\n" +
+                "Is this your club server?",
+                "PC Club setup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes) return;
         }
         if (!(ServerAddress.Same(_checkedUrl, url) && _checkedOutcome == CheckOutcome.Answers))
         {

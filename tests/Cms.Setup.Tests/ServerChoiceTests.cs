@@ -31,4 +31,20 @@ public class ServerChoiceTests
         Assert.Equal("http://10.0.0.5:5081", ServerChoice.ScriptServerUrl("http://10.0.0.5:5081", found: null, enrollmentCode: null));
         Assert.False(ServerChoice.UsesSearch("http://10.0.0.5:5081", null, null));
     }
+
+    [Fact]
+    public void A_code_for_a_found_address_needs_a_confirmation()
+    {
+        // Anybody on the network can answer the search (a player PC too): the code must not go to a found address silently
+        Assert.True(ServerChoice.CodeNeedsConfirmation("http://192.168.1.10:5081", found: "http://192.168.1.10:5081/", enrollmentCode: "code"));
+    }
+
+    [Fact]
+    public void No_confirmation_without_a_code_or_for_a_typed_address()
+    {
+        Assert.False(ServerChoice.CodeNeedsConfirmation("http://192.168.1.10:5081", "http://192.168.1.10:5081", null));
+        Assert.False(ServerChoice.CodeNeedsConfirmation("http://192.168.1.10:5081", "http://192.168.1.10:5081", "  "));
+        Assert.False(ServerChoice.CodeNeedsConfirmation("http://10.0.0.5:5081", "http://192.168.1.10:5081", "code"));
+        Assert.False(ServerChoice.CodeNeedsConfirmation("http://10.0.0.5:5081", null, "code"));
+    }
 }

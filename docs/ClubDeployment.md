@@ -207,7 +207,9 @@ Run `PCClub-PC-Setup-<tag>.exe` on each gaming PC (Windows asks for an administr
   network card) and checks the answer with `GET /health`; next to the address field it shows "Found on this network",
   "No club server answered: type the address" with a Check button, or why an address does not answer;
 - keeps the PC in search mode when the server was found and nothing was changed (the PC follows the server when the
-  server gets a new address); a typed address or an enrollment code gives a fixed address;
+  server gets a new address); a typed address or an enrollment code gives a fixed address. An enrollment code for a
+  found address needs a confirmation (any PC on the network can answer the search, and the code lets a device in
+  without approval); for the most care, type the server address;
 - asks for the optional enrollment code, kiosk mode (on by default) and, when kiosk mode needs it, the password of
   ClubAdmin (typed twice; it goes to the script through standard input, never on a command line);
 - runs `install-client.ps1` with a progress bar, adds the firewall rule "ClubAgent discovery answer" (UDP from port
