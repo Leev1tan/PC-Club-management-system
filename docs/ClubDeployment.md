@@ -8,13 +8,13 @@ The gaming PCs are Windows 10/11 machines: games, the agent (`ClubAgent` service
 
 | | Option A: Windows PC in the club (installer) | Option B: Docker compose (Linux, or Windows with Docker) |
 |---|---|---|
-| Install | `ClubServerSetup.exe` | `docker compose up -d` in the repository folder |
+| Install | `ccms-server-setup-<tag>-win-x64.exe` (or `Install.cmd` of the server zip) | `docker compose up -d` in the repository folder |
 | Runs as | Windows service `ClubServer` | containers `ccms-postgres-1`, `ccms-server-1`, `ccms-admin-ui-1` |
 | Database | SQLite in `C:\ProgramData\PCClub\cms.db` (default) or PostgreSQL | PostgreSQL 16 container, volume `ccms-pgdata` |
 | First Owner | setup code printed by the installer | setup code: `docker compose exec server cat /app/data/setup-code.txt`, or `CMS_INITIAL_OWNER_*` in `.env` |
 | Enrollment token for the PCs | printed by the installer (kept on reinstall) | `CMS_ENROLLMENT_TOKEN` in `.env` |
 | Port | TCP 5081 (+ UDP 5082 for discovery) | TCP 5081 (no UDP discovery) |
-| Clients | `ClubClientSetup.exe -ServerUrl ... -EnrollmentToken ...` | `ClubClientSetup.exe -ServerUrl ... -EnrollmentToken ...` |
+| Clients | `ccms-pc-setup-<tag>-win-x64.exe` (finds the server), or `Install.cmd -ServerUrl ... -EnrollmentToken ...` | `ccms-pc-setup-<tag>-win-x64.exe` with the server address (no UDP discovery), or `Install.cmd -ServerUrl ...` |
 
 ## Network Model
 
@@ -59,9 +59,9 @@ self-contained (no .NET needed on the PCs) and not code-signed.
 
 1. Check every zip before you use it: `Get-FileHash <zip>` (PowerShell) must give the SHA-256 that
    `SHA256SUMS` lists for that file.
-2. Server PC (option A): extract the server zip and run `Install.cmd` as Administrator. It takes
-   the same options as `ClubServerSetup.exe` below (`-HttpPort`, `-DataPath`, `-EnrollmentToken`,
-   `-TimeZone`, `-PostgresConnectionString`).
+2. Server PC (option A): run `ccms-server-setup-<tag>-win-x64.exe`, or extract the server zip and run `Install.cmd`
+   as Administrator. The script takes the options below (`-HttpPort`, `-DataPath`, `-EnrollmentToken`,
+   `-TimeZone`, `-PostgresConnectionString`); the setup program has port, time zone and PostgreSQL in its window.
 3. Gaming PCs: extract the agent zip and the launcher zip into the same folder (it then has
    `agent\`, `launcher\` and `Install.cmd`) and run as Administrator:
 
@@ -69,7 +69,7 @@ self-contained (no .NET needed on the PCs) and not code-signed.
    Install.cmd -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskMode
    ```
 
-   This is the same installer as `ClubClientSetup.exe`, see [Client Install](#client-install).
+   The setup program `ccms-pc-setup-<tag>-win-x64.exe` runs the same script with a window, see [Client Install](#client-install).
 4. Update: extract the zips of the new version into a new folder and run `Install.cmd` again with
    the same options. The server keeps its data, enrollment token and time zone. On a gaming PC, update
    when no session runs. The client installer prepares first (the new files and a backup of the old ones in a
@@ -92,11 +92,13 @@ Option B (Docker) does not use these files; CI publishes the images to `ghcr.io`
 
 ### Option A: Windows PC (installer)
 
-Run on the ClubServer PC as Administrator (`ClubServerSetup.exe` from `scripts\installer\build-packages.ps1`,
-or `Install.cmd` of the release server zip):
+Run `ccms-server-setup-<tag>-win-x64.exe` on the ClubServer PC (Windows asks for an administrator). It warns when
+another club server already answers on the network, runs `install-server.ps1`, checks `GET /health`, and shows the
+admin page address, the one-time setup code and a new enrollment code with Copy buttons. The same with the script (the
+release server zip extracted, as Administrator):
 
 ```powershell
-ClubServerSetup.exe
+Install.cmd
 ```
 
 The installer:
@@ -199,11 +201,26 @@ Do not continue client rollout until this passes.
 
 ## Client Install
 
-Run on each gaming PC as Administrator (`ClubClientSetup.exe`, or `Install.cmd` of the release agent and
-launcher zips extracted into one folder):
+Run `ccms-pc-setup-<tag>-win-x64.exe` on each gaming PC (Windows asks for an administrator). The window:
+
+- searches the club server on the network at once (UDP 5082 to 255.255.255.255 and to the broadcast address of each
+  network card) and checks the answer with `GET /health`; next to the address field it shows "Found on this network",
+  "No club server answered: type the address" with a Check button, or why an address does not answer;
+- keeps the PC in search mode when the server was found and nothing was changed (the PC follows the server when the
+  server gets a new address); a typed address or an enrollment code gives a fixed address;
+- asks for the optional enrollment code, kiosk mode (on by default) and, when kiosk mode needs it, the password of
+  ClubAdmin (typed twice; it goes to the script through standard input, never on a command line);
+- runs `install-client.ps1` with a progress bar, adds the firewall rule "ClubAgent discovery answer" (UDP from port
+  5082 of the local subnet to the agent only) and shows the result: restart needed or not, approve the PC in Devices or
+  approved at once. The log is shown on request and can be saved.
+
+An update fills the fields from the earlier install (`C:\ClubAgent\appsettings.json`, `C:\ClubLauncher\kiosk.json`).
+For RMM tools: `ccms-pc-setup-<tag>-win-x64.exe /quiet [/server=<address>] [/code=<code>] [/kiosk] [/log=<file>]` (exit
+code 0 = OK; no ClubAdmin is made without a console). The same with the script (the agent zip and the launcher zip
+extracted into one folder, as Administrator):
 
 ```powershell
-ClubClientSetup.exe -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskMode
+Install.cmd -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskMode
 ```
 
 - With the enrollment token the PC is approved at once. The agent deletes the token file after its first

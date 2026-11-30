@@ -887,6 +887,48 @@ the database of the server (`Commands`: Status, Result).
 - [ ] Tooltip (LOW 5): in a session hold the mouse still over a game tile until its tooltip shows, then end the session in the
       admin UI: the lock screen shows without the tooltip
 
+### Test 32: Server Setup Program (ccms-server-setup)
+Bench: the server PC (VM 143 CLUB-SRV) and one gaming PC on the same network. Run the setup by a double click as an
+administrator (Windows asks for consent).
+- [ ] Start: the window "Set up the club server" in the Pro Dark colours; the version chip in the header. With a club server
+      on another PC of the network the warning banner names its address; without one: "No other club server answers"
+- [ ] An installed server: the blue banner "The club server is on this PC ... The data and the settings stay"; the button
+      is Update; the port field shows the port of the earlier install
+- [ ] Advanced settings: port 5082 or "abc" is refused under the buttons; PostgreSQL without a connection is refused
+- [ ] Install (or Update): the progress bar moves with the steps "[1/5]" to "[5/5]"; "Show details" shows the log; the
+      window cannot be closed while the script runs
+- [ ] Result: "The server runs (version ...)"; the admin page address of the LAN card with Open (the browser opens the
+      admin page) and Copy; a first install shows the one-time setup code and the enrollment code with Copy; an update says
+      the enrollment code did not change. "Save the log..." writes a file that has NO setup code and NO enrollment code
+- [ ] Firewall: `Get-NetFirewallRule -DisplayName 'ClubServer*'` shows TCP 5081 and UDP 5082; a gaming PC reaches
+      `http://<server>:5081/health`
+- [ ] A server on port 6000 updated without a port change stays on 6000; a PostgreSQL server stays on PostgreSQL
+- [ ] `/quiet /log=C:\club\srv.log` as SYSTEM: exit code 0; the log has the steps, not the codes
+
+### Test 33: PC Setup Program (ccms-pc-setup)
+Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
+- [ ] Start on a PC with a server on the network: within about 4 s the status is green "Found on this network (server
+      ...)" and the address field shows the address; the hint says the PC finds the server by itself
+- [ ] Server not reachable (stop the ClubServer service, or another network): amber "No club server answered on this
+      network. Type the server address, then press Check." A typed address that does not answer: red "No answer at ...";
+      Enter in the field checks the address (it does not start the install); "Search again" searches again
+- [ ] A web page that is not a club server (for example `http://<router>`): red "Something answers ... but it is not a
+      club server"
+- [ ] An enrollment code changes the hint to "always uses this address"; the install writes the fixed address
+      (`C:\ClubAgent\appsettings.json` Server:BaseUrl) and the PC is approved at once. Without a code and with the found
+      address: Server:BaseUrl is empty (search mode) and the PC waits in Devices for approval
+- [ ] Kiosk mode on a PC without ClubAdmin: the two password fields show; shorter than 8 characters or two different
+      passwords are refused; after the install ClubAdmin exists and signs in with that password. The password is in no log
+      and on no command line (`Get-CimInstance Win32_Process | Select CommandLine` during the run)
+- [ ] An installed kiosk PC: the update banner with the installed version; kiosk mode is on and cannot be cleared; the
+      address of the earlier install is checked (green "The address of the earlier install answers")
+- [ ] Result: new install with kiosk mode: "Restart the PC to start the lock screen and kiosk mode" and "Restart now"
+      (restarts after 5 s); update: "No restart is needed" or "the agent restarts this PC about 2 minutes ..."
+- [ ] Firewall: `Get-NetFirewallRule -DisplayName 'ClubAgent discovery answer'` exists (inbound UDP, remote port 5082,
+      local subnet, program C:\ClubAgent\Cms.Agent.Service.exe)
+- [ ] `/quiet /server=<address> /log=C:\club\pc.log` as SYSTEM: exit code 0; `/quiet /server=bad address` exits with 2
+- [ ] Two setups at once: the second says "Another PC Club setup runs on this PC"
+
 ## Known Issues / Debug
 - If device doesn't appear: check `C:\ProgramData\ClubAgent\agent_heartbeat.txt` timestamp updates and
   `C:\ProgramData\ClubAgent\logs\agent.log`
