@@ -1,0 +1,220 @@
+<Window x:Class="Cms.Setup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PC Club setup" Width="780" Height="740" MinWidth="640" MinHeight="560"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Brush.BgDark}"
+        Foreground="{StaticResource Brush.Text}" FontFamily="{StaticResource Font.Body}" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{StaticResource Brush.BgAbyss}" Padding="32,22,32,20"
+                BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="True">
+                <Border DockPanel.Dock="Right" VerticalAlignment="Top" CornerRadius="11" Padding="10,3"
+                        Background="{StaticResource Brush.BgElevated}">
+                    <TextBlock x:Name="VersionText" Text="v0.0.0" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                               FontFamily="{StaticResource Font.Mono}"/>
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="PC CLUB" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Brush.Accent}"/>
+                    <TextBlock x:Name="HeaderTitle" Text="Set up this gaming PC" FontFamily="{StaticResource Font.Display}"
+                               FontSize="24" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="HeaderSubtitle" Text="" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,4,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Pages -->
+        <ScrollViewer Grid.Row="1" x:Name="BodyScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="32,22,32,10">
+
+                <!-- PC: the form -->
+                <StackPanel x:Name="PcForm" Visibility="Collapsed">
+                    <Border x:Name="PcUpdateBanner" Style="{StaticResource Banner}" Visibility="Collapsed"
+                            Background="{StaticResource Brush.AccentSoft}" BorderBrush="{StaticResource Brush.Accent}">
+                        <TextBlock x:Name="PcUpdateText" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text}"/>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Club server"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ServerBox" Grid.Column="0" TextChanged="ServerBox_TextChanged" PreviewKeyDown="ServerBox_KeyDown"
+                                         AutomationProperties.Name="Club server address"/>
+                                <Button x:Name="CheckButton" Grid.Column="1" Style="{StaticResource Small}" Content="_Check" Margin="8,0,0,0"
+                                        Click="CheckButton_Click" ToolTip="Test the address: does a club server answer there?"/>
+                                <Button x:Name="SearchButton" Grid.Column="2" Style="{StaticResource Small}" Content="_Search again" Margin="8,0,0,0"
+                                        Click="SearchButton_Click" ToolTip="Search the club server on this network again"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="{StaticResource Brush.TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusText" Margin="9,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="620"
+                                           Text="Searching the club server on this network..."/>
+                            </StackPanel>
+                            <TextBlock x:Name="ModeHint" Style="{StaticResource Hint}" Text=""/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Enrollment code (optional)"/>
+                            <TextBox x:Name="CodeBox" FontFamily="{StaticResource Font.Mono}" TextChanged="CodeBox_TextChanged"
+                                     AutomationProperties.Name="Enrollment code"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="The server setup shows this code. With the code, the server approves this PC at once. Without it, approve the PC in the admin page under Devices."/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox x:Name="KioskCheck" Content="_Kiosk mode (recommended for player PCs)" Checked="KioskCheck_Changed" Unchecked="KioskCheck_Changed"/>
+                            <TextBlock x:Name="KioskHint" Style="{StaticResource Hint}" Margin="30,6,0,0"
+                                       Text="The player account ClubUser signs in by itself, and the lock screen is its only program. Staff leave the kiosk with Ctrl+Alt+Del, Switch user, ClubAdmin."/>
+                            <StackPanel x:Name="AdminPanel" Margin="30,14,0,0" Visibility="Collapsed">
+                                <TextBlock Style="{StaticResource Label}" Text="Password for the staff account ClubAdmin"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <PasswordBox x:Name="AdminPass1" Grid.Column="0" PasswordChanged="AdminPass_Changed" AutomationProperties.Name="ClubAdmin password"/>
+                                    <PasswordBox x:Name="AdminPass2" Grid.Column="2" PasswordChanged="AdminPass_Changed" AutomationProperties.Name="ClubAdmin password again"/>
+                                </Grid>
+                                <TextBlock x:Name="AdminHint" Style="{StaticResource Hint}"
+                                           Text="At least 8 characters, typed twice. Keep it safe: staff need it to leave the kiosk."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Server: the form -->
+                <StackPanel x:Name="ServerForm" Visibility="Collapsed">
+                    <Border x:Name="SrvUpdateBanner" Style="{StaticResource Banner}" Visibility="Collapsed"
+                            Background="{StaticResource Brush.AccentSoft}" BorderBrush="{StaticResource Brush.Accent}">
+                        <TextBlock x:Name="SrvUpdateText" TextWrapping="Wrap"/>
+                    </Border>
+                    <Border x:Name="OtherServerBanner" Style="{StaticResource Banner}" Visibility="Collapsed"
+                            Background="{StaticResource Brush.WarnSoft}" BorderBrush="{StaticResource Brush.Warn}">
+                        <TextBlock x:Name="OtherServerText" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="What the setup does"/>
+                            <TextBlock x:Name="SrvPlanText" TextWrapping="Wrap" LineHeight="21"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Ellipse x:Name="SrvScanDot" Width="10" Height="10" Fill="{StaticResource Brush.TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SrvScanText" Margin="9,0,0,0" TextWrapping="Wrap" Foreground="{StaticResource Brush.TextSecondary}"
+                                           Text="Looking for another club server on this network..."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="AdvancedButton" Style="{StaticResource Link}" HorizontalAlignment="Left" Content="Show advanced settings"
+                            Click="AdvancedButton_Click" Margin="2,0,0,10"/>
+                    <Border x:Name="AdvancedPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160"/>
+                                    <ColumnDefinition Width="18"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Style="{StaticResource Label}" Text="Port"/>
+                                    <TextBox x:Name="PortBox" Text="5081" AutomationProperties.Name="Port"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource Label}" Text="Time zone of the club"/>
+                                    <TextBox x:Name="TimeZoneBox" AutomationProperties.Name="Time zone"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Time zone: for example Europe/Kyiv. Empty: the zone of the earlier install, else Europe/Kyiv."/>
+                            <TextBlock Style="{StaticResource Label}" Text="Database" Margin="0,16,0,8"/>
+                            <RadioButton x:Name="DbSqlite" Content="Built-in database on this PC (recommended)" IsChecked="True" GroupName="Db"
+                                         Checked="Db_Changed"/>
+                            <RadioButton x:Name="DbPostgres" Content="PostgreSQL server" GroupName="Db" Margin="0,8,0,0" Checked="Db_Changed"/>
+                            <PasswordBox x:Name="PgBox" Margin="30,8,0,0" Visibility="Collapsed" AutomationProperties.Name="PostgreSQL connection"/>
+                            <TextBlock x:Name="PgHint" Style="{StaticResource Hint}" Margin="30,6,0,0" Visibility="Collapsed"
+                                       Text="Host=...;Database=cms;Username=...;Password=... (hidden while you type)"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Progress -->
+                <StackPanel x:Name="ProgressPage" Visibility="Collapsed" Margin="0,8,0,0">
+                    <TextBlock x:Name="ProgressTitle" Text="Installing..." FontFamily="{StaticResource Font.Display}" FontSize="20" FontWeight="SemiBold"/>
+                    <ProgressBar x:Name="Bar" Minimum="0" Maximum="100" Value="2" Margin="0,18,0,0"/>
+                    <DockPanel Margin="0,10,0,0">
+                        <TextBlock x:Name="ProgressCount" DockPanel.Dock="Right" Foreground="{StaticResource Brush.TextMuted}" Text=""/>
+                        <TextBlock x:Name="ProgressText" Text="Preparing the files..." Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
+                               Text="This takes about one minute. Do not turn off the PC."/>
+                </StackPanel>
+
+                <!-- Result -->
+                <StackPanel x:Name="ResultPage" Visibility="Collapsed" Margin="0,6,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="44" Height="44">
+                            <Ellipse x:Name="ResultCircle" Fill="{StaticResource Brush.OkSoft}" Stroke="{StaticResource Brush.Ok}" StrokeThickness="1.5"/>
+                            <Path x:Name="ResultMark" Data="M 13,22.5 L 19.5,29 L 31.5,16" Stroke="{StaticResource Brush.Ok}" StrokeThickness="3"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Grid>
+                        <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="ResultTitle" Text="Done" FontFamily="{StaticResource Font.Display}" FontSize="21" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ResultSubtitle" Text="" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0" MaxWidth="600"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="ResultRows" Margin="0,20,0,0"/>
+                </StackPanel>
+
+                <!-- The log: on the progress and the result page, on request -->
+                <TextBox x:Name="LogBox" Visibility="Collapsed" IsReadOnly="True" Height="230" Margin="0,16,0,0" TextWrapping="NoWrap"
+                         FontFamily="{StaticResource Font.Mono}" FontSize="12" VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Padding="10,8"
+                         Background="{StaticResource Brush.BgAbyss}" AutomationProperties.Name="Setup log">
+                    <TextBox.Template>
+                        <ControlTemplate TargetType="TextBox">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6">
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                            </Border>
+                        </ControlTemplate>
+                    </TextBox.Template>
+                </TextBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer -->
+        <Border Grid.Row="2" Background="{StaticResource Brush.BgPanel}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0"
+                Padding="32,14">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="CloseButton" DockPanel.Dock="Left" Style="{StaticResource Secondary}" Content="Cancel" Click="CloseButton_Click"/>
+                <Button x:Name="DetailsButton" DockPanel.Dock="Left" Style="{StaticResource Link}" Content="Show details" Margin="18,0,0,0"
+                        Visibility="Collapsed" Click="DetailsButton_Click"/>
+                <Button x:Name="SaveLogButton" DockPanel.Dock="Left" Style="{StaticResource Link}" Content="Save the log..." Margin="18,0,0,0"
+                        Visibility="Collapsed" Click="SaveLogButton_Click"/>
+                <Button x:Name="PrimaryButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="_Install" MinWidth="130"
+                        IsDefault="True" Click="PrimaryButton_Click"/>
+                <Button x:Name="BackButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="_Back" Margin="0,0,10,0"
+                        Visibility="Collapsed" Click="BackButton_Click"/>
+                <TextBlock x:Name="FormError" DockPanel.Dock="Right" Foreground="{StaticResource Brush.Danger}" VerticalAlignment="Center"
+                           Margin="0,0,16,0" TextWrapping="Wrap" MaxWidth="380" TextAlignment="Right"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

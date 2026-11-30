@@ -4,7 +4,11 @@
 #   ccms-server-<version>-win-x64.zip    server\ (Cms.Server.exe, admin UI in wwwroot), install-server.ps1, Install.cmd
 #   ccms-agent-<version>-win-x64.zip     agent\ (Cms.Agent.Service.exe), install-client.ps1, uninstall-kiosk.ps1, Install.cmd
 #   ccms-launcher-<version>-win-x64.zip  launcher\ (Cms.Launcher.exe)
+#   ccms-pc-setup-<version>-win-x64.exe      setup program for a gaming PC: agent + lock screen + install-client.ps1 inside
+#   ccms-server-setup-<version>-win-x64.exe  setup program for the club server: server + install-server.ps1 inside
 #   SHA256SUMS                           "<sha256>  <file>" lines (sha256sum -c SHA256SUMS)
+# The setup programs (Cms.Setup, .NET Framework 4.8: part of Windows 10/11) carry a payload.zip and run the same install
+# scripts; design: docs/superpowers/specs/2026-11-30-setup-exe-design.md.
 # Every zip has LICENSE, NOTICE.md and INSTALL.txt. The publish commands are the same as in
 # scripts/installer/build-packages.ps1 (self-contained win-x64, single file).
 #
@@ -106,10 +110,39 @@ New-Package -Name 'agent' -InstallText 'INSTALL-agent.txt' -Folders @{ agent = $
     -Scripts @('scripts/installer/install-client.ps1', 'scripts/installer/uninstall-kiosk.ps1') -InstallCmdScript 'install-client.ps1'
 New-Package -Name 'launcher' -InstallText 'INSTALL-launcher.txt' -Folders @{ launcher = $launcherOut } -Scripts @() -InstallCmdScript ''
 
+# The setup programs: one payload.zip each (the layout that install-client.ps1 and install-server.ps1 expect next to them)
+function New-Setup([string]$Kind, [string]$FileName, [hashtable]$Folders, [string[]]$Scripts) {
+    $stage = Join-Path $work "setup-$Kind"
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    foreach ($folder in $Folders.Keys) { Copy-Item -Path $Folders[$folder] -Destination (Join-Path $stage $folder) -Recurse -Force }
+    foreach ($script in $Scripts) { Copy-Item -Path $script -Destination $stage -Force }
+    Copy-Item -Path (Join-Path $repoRoot 'LICENSE') -Destination $stage -Force
+    Copy-Item -Path (Join-Path $repoRoot 'NOTICE.md') -Destination $stage -Force
+    $payload = Join-Path $work "payload-$Kind.zip"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage, $payload, [IO.Compression.CompressionLevel]::Optimal, $false)
+    $bin = Join-Path $work "setup-bin-$Kind"
+    # InformationalVersion: the name in the window and in the file names ("1.0.0-rc.2"; a dry run: "dryrun-1a2b3c4")
+    $display = $Version -replace '^v(\d)', '$1'
+    Invoke-Native "Build the $Kind setup ($FileName)" {
+        dotnet build Cms.Setup/Cms.Setup.csproj -c Release -nologo "-p:SetupKind=$Kind" "-p:SetupPayload=$payload" `
+            "-p:Version=$numeric" "-p:InformationalVersion=$display" -o $bin
+    }
+    $exe = Join-Path $bin ($(if ($Kind -eq 'Pc') { 'ccms-pc-setup.exe' } else { 'ccms-server-setup.exe' }))
+    Copy-Item -Path $exe -Destination (Join-Path $out $FileName) -Force
+    Write-Host "   $(Join-Path $out $FileName) ($([math]::Round((Get-Item (Join-Path $out $FileName)).Length / 1MB, 1)) MB)" -ForegroundColor Gray
+}
+
+Write-Host '== Setup programs' -ForegroundColor Cyan
+New-Setup -Kind 'Pc' -FileName "ccms-pc-setup-$Version-win-x64.exe" -Folders @{ agent = $agentOut; launcher = $launcherOut } `
+    -Scripts @('scripts/installer/install-client.ps1', 'scripts/installer/uninstall-kiosk.ps1')
+New-Setup -Kind 'Server' -FileName "ccms-server-setup-$Version-win-x64.exe" -Folders @{ server = $serverOut } `
+    -Scripts @('scripts/installer/install-server.ps1')
+
 Remove-Item $work -Recurse -Force
 
 # SHA256SUMS in the format of sha256sum (lower-case hex, two spaces, LF line ends)
-$lines = Get-ChildItem -Path $out -Filter '*.zip' | Sort-Object Name | ForEach-Object {
+$lines = Get-ChildItem -Path $out -File | Where-Object { $_.Extension -in '.zip', '.exe' } | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
 }
 [IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS'), (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))

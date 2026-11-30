@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The setup programs ccms-pc-setup-<version>-win-x64.exe and ccms-server-setup-<version>-win-x64.exe (design:
+    docs/superpowers/specs/2026-11-30-setup-exe-design.md). .NET Framework 4.8 is part of Windows 10 (1903+) and 11, so the
+    file carries no runtime and starts at once. It runs the tested install scripts and only collects the input.
+      SetupKind=Pc|Server     which window, which script, which file name (default Pc)
+      SetupPayload=<zip>      embedded as payload.zip: agent\, launcher\, install-client.ps1 (Pc) or server\, install-server.ps1 (Server)
+    scripts/release/build-release.ps1 builds both. Without SetupPayload the build is only a compile check: the program says so.
+    Cms.Setup/Core and Cms.Shared/Discovery/LanDiscovery.cs have no WPF: tests/Cms.Setup.Tests compiles them for .NET 8.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <SetupKind Condition="'$(SetupKind)' == ''">Pc</SetupKind>
+    <AssemblyName Condition="'$(SetupKind)' == 'Pc'">ccms-pc-setup</AssemblyName>
+    <AssemblyName Condition="'$(SetupKind)' == 'Server'">ccms-server-setup</AssemblyName>
+    <RootNamespace>Cms.Setup</RootNamespace>
+    <!-- Each kind builds in its own folders: the two builds never share compiled files -->
+    <IntermediateOutputPath>obj\$(Configuration)\$(SetupKind)\</IntermediateOutputPath>
+    <OutputPath>bin\$(Configuration)\$(SetupKind)\</OutputPath>
+    <DefineConstants Condition="'$(SetupKind)' == 'Server'">$(DefineConstants);SETUP_SERVER</DefineConstants>
+    <Product>PC Club Management System</Product>
+    <Company>PC Club Management System</Company>
+    <Description Condition="'$(SetupKind)' == 'Pc'">PC Club setup: gaming PC</Description>
+    <Description Condition="'$(SetupKind)' == 'Server'">PC Club setup: club server</Description>
+  </PropertyGroup>
+
+  <Target Name="CheckSetupKind" BeforeTargets="Build">
+    <Error Condition="'$(SetupKind)' != 'Pc' And '$(SetupKind)' != 'Server'" Text="SetupKind must be Pc or Server, not '$(SetupKind)'" />
+    <Error Condition="'$(SetupPayload)' != '' And !Exists('$(SetupPayload)')" Text="SetupPayload not found: $(SetupPayload)" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Cms.Shared\Discovery\LanDiscovery.cs" Link="Discovery\LanDiscovery.cs" />
+    <EmbeddedResource Include="$(SetupPayload)" LogicalName="payload.zip" Condition="'$(SetupPayload)' != ''" />
+  </ItemGroup>
+
+</Project>

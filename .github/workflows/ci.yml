@@ -61,6 +61,11 @@ jobs:
       - name: Test the client library
         run: dotnet test tests/Cms.Client.Tests/Cms.Client.Tests.csproj -c Release --logger "trx;LogFileName=client-tests.trx" --results-directory TestResults
 
+      # Logic of the setup programs (Cms.Setup/Core) and the LAN search (Cms.Shared/Discovery), compiled for net8.0
+      - name: Test the setup logic
+        if: ${{ !cancelled() }}
+        run: dotnet test tests/Cms.Setup.Tests/Cms.Setup.Tests.csproj -c Release --logger "trx;LogFileName=setup-tests.trx" --results-directory TestResults
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -84,6 +89,13 @@ jobs:
       - name: Build Cms.Launcher
         run: dotnet build Cms.Launcher/Cms.Launcher.csproj -c Release
 
+      # The setup programs (.NET Framework 4.8): a compile check of both kinds; the release workflow builds them with the payload
+      - name: Build the setup programs
+        run: |
+          dotnet build Cms.Setup/Cms.Setup.csproj -c Release -p:SetupKind=Pc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build Cms.Setup/Cms.Setup.csproj -c Release -p:SetupKind=Server
+
       # Same publish command as scripts/installer/build-packages.ps1 (Windows server install path)
       - name: Publish Cms.Server for Windows (installer layout)
         run: dotnet publish Cms.Server -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/server
@@ -94,6 +106,10 @@ jobs:
       - name: Test the client library on Windows
         if: ${{ !cancelled() }}
         run: dotnet test tests/Cms.Client.Tests/Cms.Client.Tests.csproj -c Release --logger "trx;LogFileName=win-client-tests.trx" --results-directory TestResults
+
+      - name: Test the setup logic on Windows
+        if: ${{ !cancelled() }}
+        run: dotnet test tests/Cms.Setup.Tests/Cms.Setup.Tests.csproj -c Release --logger "trx;LogFileName=win-setup-tests.trx" --results-directory TestResults
 
       # The job log needs a GitHub login; annotations are public: each failed test becomes one (name, message, first stack line)
       - name: Show the failed tests
