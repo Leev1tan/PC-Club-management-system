@@ -19,7 +19,7 @@ public partial class MainWindow
     private PcInstall _pcBefore = new();
     private bool _adminExists;
     private string? _found;           // the normalised URL that the search found
-    private readonly AddressOrigin _origin = new(); // the field text came from the search (until staff edit it)
+    private readonly AddressOrigin _origin = new(); // every address that answered a search in this run
     private string? _checkedUrl;      // the last address that was checked, and the outcome
     private CheckOutcome? _checkedOutcome;
     private int _pcRun;               // a newer search or check makes an older answer stale
@@ -56,7 +56,6 @@ public partial class MainWindow
         if (_pcBefore.ServerUrl != null)
         {
             SetServerText(_pcBefore.ServerUrl);
-            _origin.FromEarlierInstall();
             if (await CheckServerAsync(CheckSource.Kept)) return;
             await SearchAsync("The address of the earlier install does not answer. ");
             return;
@@ -77,6 +76,7 @@ public partial class MainWindow
 
         var urls = found.Select(f => ServerAddress.TryNormalize(f.Url, out var u, out _) ? u : null).Where(u => u != null).Select(u => u!)
                         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var f in found) _origin.Remember(f.Url, f.From.ToString()); // all answers, also the ones not shown
         if (urls.Count == 0)
         {
             _found = null;
@@ -88,7 +88,6 @@ public partial class MainWindow
         }
         _found = urls[0];
         SetServerText(urls[0]);
-        _origin.FromSearch(urls[0], found.FirstOrDefault(f => ServerAddress.Same(f.Url, urls[0]))?.From.ToString() ?? "");
         await CheckServerAsync(CheckSource.Search, urls.Count > 1 ? " Other servers that answered: " + string.Join(", ", urls.Skip(1)) + "." : "");
     }
 
@@ -166,7 +165,6 @@ public partial class MainWindow
     private void ServerBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_settingText || !IsLoaded) return;
-        _origin.EditedByStaff(); // typed by staff: not from the search any more
         ++_pcRun; // an answer for the old text is stale now
         if (ServerBox.Text.Trim().Length == 0) SetPcStatus(Tone.Neutral, "Type the server address, or press Search again.");
         else SetPcStatus(Tone.Neutral, "Press Check to test this address.");
@@ -223,13 +221,13 @@ public partial class MainWindow
             }
             password = AdminPass1.Password;
         }
-        // _origin, not _found: a later search that found nothing clears _found, but the field keeps the searched text
+        // By content: any address that answered a search in this run, whatever happened to the field (Core/AddressOrigin)
         if (_origin.CodeNeedsConfirmation(url, CodeBox.Text))
         {
             // Anybody on the network can answer the search, a player PC too; the code lets a device in without approval
             // (security review 2026-11-30). The agent never sends the code to a found server; here staff decide.
             var confirm = MessageBox.Show(this,
-                "The enrollment code goes to " + url + (_origin.SearchFrom.Length > 0 ? " (the PC " + _origin.SearchFrom + " answered the search)" : "") + ".\n\n" +
+                "The enrollment code goes to " + url + (_origin.AnsweredFrom(url).Length > 0 ? " (the PC " + _origin.AnsweredFrom(url) + " answered the search)" : "") + ".\n\n" +
                 "Any PC on the network can answer the search. Send the code only if this is the address of your club server.\n\n" +
                 "Is this your club server?",
                 "PC Club setup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);

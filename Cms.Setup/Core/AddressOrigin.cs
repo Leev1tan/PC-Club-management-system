@@ -1,36 +1,27 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Cms.Setup.Core;
 
 /// <summary>
-/// Where the text of the address field of the PC setup came from. The text counts as "from the search" from the moment
-/// the search puts it there until staff edit the field; an earlier install's address is not from the search. A later
-/// search that finds nothing does not change it (security review 2026-11-30: the window cleared its found address then,
-/// the field kept the text, and an enrollment code went to it without the confirmation).
+/// The addresses that answered a search in this run of the PC setup, with the PC that answered. Any PC on the network can
+/// answer the search (a player PC too), and the enrollment code lets a device in without approval: a code for an address
+/// that equals one of them, in any spelling, needs the confirmation of staff. The rule compares the content, not the
+/// history of the field (security reviews 2026-11-30: an empty later search, then any edit of the field, removed the
+/// confirmation in earlier versions).
 /// </summary>
 public sealed class AddressOrigin
 {
-    /// <summary>The URL that the search put into the field, or null.</summary>
-    public string? SearchUrl { get; private set; }
+    private readonly List<KeyValuePair<string, string>> _answered = new(); // url, the address of the PC that answered
 
-    /// <summary>The address of the PC that answered the search for SearchUrl ("" when none).</summary>
-    public string SearchFrom { get; private set; } = "";
-
-    public void FromSearch(string url, string from)
+    public void Remember(string url, string from)
     {
-        SearchUrl = url;
-        SearchFrom = from ?? "";
+        if (!_answered.Any(a => ServerAddress.Same(a.Key, url))) _answered.Add(new KeyValuePair<string, string>(url, from ?? ""));
     }
 
-    public void FromEarlierInstall() => Clear();
+    /// <summary>The PC that answered the search with this address, or "".</summary>
+    public string AnsweredFrom(string url) => _answered.FirstOrDefault(a => ServerAddress.Same(a.Key, url)).Value ?? "";
 
-    public void EditedByStaff() => Clear();
-
-    /// <summary>An enrollment code for the address in the field needs the confirmation of staff (ServerChoice).</summary>
     public bool CodeNeedsConfirmation(string url, string? enrollmentCode) =>
-        ServerChoice.CodeNeedsConfirmation(url, SearchUrl, enrollmentCode);
-
-    private void Clear()
-    {
-        SearchUrl = null;
-        SearchFrom = "";
-    }
+        !string.IsNullOrWhiteSpace(enrollmentCode) && _answered.Any(a => ServerAddress.Same(a.Key, url));
 }
