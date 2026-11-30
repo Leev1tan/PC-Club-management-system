@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Cms.Server.Billing;
 using Cms.Server.Data;
 using Cms.Server.Repositories;
@@ -31,8 +32,20 @@ public sealed class DemoResetter
         _clock = clock;
     }
 
-    /// <summary>Startup reset. Throws if the database holds data that demo mode did not create.</summary>
-    public async Task ResetOnStartupAsync(CancellationToken ct = default)
+    /// <summary>A failed reset is tried again after this time: the server keeps running (not a new try every second).</summary>
+    public static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Each database command of a reset may take this long. On a slow k3s node the whole reset took 35 s and the startup reset
+    /// threw (2026-11-30); the default is 30 s per command.
+    /// </summary>
+    public static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Startup reset. Throws if the database holds data that demo mode did not create. False when the reset failed: the error is
+    /// logged and the reset is tried again after RetryAfterFailure (an unhandled exception here ended the server process).
+    /// </summary>
+    public async Task<bool> ResetOnStartupAsync(CancellationToken ct = default)
     {
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
@@ -43,12 +56,30 @@ public sealed class DemoResetter
                 "(real devices, zones, tariffs, players or sessions). Demo mode wipes the database on start " +
                 "and periodically, so it refuses to run on this database. Use a separate, empty database for the demo.");
         }
-        await ResetAsync(db, ct);
+        return await TryResetAsync(db, ct);
+    }
+
+    /// <summary>The reset; on a failure it logs the error, plans the next try after RetryAfterFailure and answers false.</summary>
+    public async Task<bool> TryResetAsync(CmsDbContext db, CancellationToken ct = default)
+    {
+        try
+        {
+            await ResetAsync(db, ct);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var retry = _clock.UtcNow + RetryAfterFailure;
+            _state.ScheduleRetry(retry);
+            _logger.LogError(ex, "Demo reset failed; the server goes on and tries again at {Retry}", retry.ToString("u"));
+            return false;
+        }
     }
 
     public async Task ResetAsync(CmsDbContext db, CancellationToken ct = default)
     {
         var now = _clock.UtcNow;
+        db.Database.SetCommandTimeout(CommandTimeout);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var seed = await DemoSeeder.ResetAsync(db, now, Random.Shared, _clock.Zone, ct, _vault);
         _runtime.Clear();
@@ -92,7 +123,7 @@ public sealed class DemoBackgroundService : BackgroundService
                     var now = DateTimeOffset.UtcNow;
                     if (_state.NextResetUtc is { } next && now >= next)
                     {
-                        await _resetter.ResetAsync(db, stoppingToken);
+                        await _resetter.TryResetAsync(db, stoppingToken);
                         continue;
                     }
                     var repo = scope.ServiceProvider.GetRequiredService<IDeviceRepository>();

@@ -69,6 +69,12 @@ public sealed class DemoState
             _nextResetUtc = interval > TimeSpan.Zero ? now + interval : null;
         }
     }
+
+    /// <summary>A reset failed: the next try at this time (the time of the last good reset stays).</summary>
+    public void ScheduleRetry(DateTimeOffset at)
+    {
+        lock (_gate) _nextResetUtc = at;
+    }
 }
 
 public static class DemoServiceCollectionExtensions
