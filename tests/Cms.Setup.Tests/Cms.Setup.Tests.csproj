@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The setup program targets .NET Framework 4.8 (WPF, Windows only). Its logic in Cms.Setup/Core and the LAN search in
+       Cms.Shared/Discovery have no WPF and no Windows API: this project compiles the same files for .NET 8, so they are
+       tested on Linux and in CI. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Cms.Setup\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Cms.Shared\Discovery\LanDiscovery.cs" Link="Discovery\LanDiscovery.cs" />
+  </ItemGroup>
+
+</Project>
