@@ -100,7 +100,9 @@ public partial class MainWindow
         var run = ++_pcRun;
         SetPcStatus(Tone.Busy, "Checking " + url + " ...");
         CheckButton.IsEnabled = false;
-        var (outcome, info, detail) = await ServerCheck.CheckAsync(url, TimeSpan.FromSeconds(4));
+        // 6 s: a host name can resolve to IPv6 first, and the server listens on IPv4 only; Windows needs about 2 s to give up on
+        // an address that refuses (Windows test 2026-11-30)
+        var (outcome, info, detail) = await ServerCheck.CheckAsync(url, TimeSpan.FromSeconds(6));
         CheckButton.IsEnabled = true;
         if (run != _pcRun) return false;
         _checkedUrl = url;

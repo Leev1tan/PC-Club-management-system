@@ -4,8 +4,9 @@
 #   ccms-server-<version>-win-x64.zip    server\ (Cms.Server.exe, admin UI in wwwroot), install-server.ps1, Install.cmd
 #   ccms-agent-<version>-win-x64.zip     agent\ (Cms.Agent.Service.exe), install-client.ps1, uninstall-kiosk.ps1, Install.cmd
 #   ccms-launcher-<version>-win-x64.zip  launcher\ (Cms.Launcher.exe)
-#   ccms-pc-setup-<version>-win-x64.exe      setup program for a gaming PC: agent + lock screen + install-client.ps1 inside
-#   ccms-server-setup-<version>-win-x64.exe  setup program for the club server: server + install-server.ps1 inside
+#   PCClub-PC-Setup-<version>.exe        setup program for a gaming PC: agent + lock screen + install-client.ps1 inside
+#   PCClub-Server-Setup-<version>.exe    setup program for the club server: server + install-server.ps1 inside
+# (The people who install read these names: the product name, not the short name "ccms" of the repo.)
 #   SHA256SUMS                           "<sha256>  <file>" lines (sha256sum -c SHA256SUMS)
 # The setup programs (Cms.Setup, .NET Framework 4.8: part of Windows 10/11) carry a payload.zip and run the same install
 # scripts; design: docs/superpowers/specs/2026-11-30-setup-exe-design.md.
@@ -128,15 +129,15 @@ function New-Setup([string]$Kind, [string]$FileName, [hashtable]$Folders, [strin
         dotnet build Cms.Setup/Cms.Setup.csproj -c Release -nologo "-p:SetupKind=$Kind" "-p:SetupPayload=$payload" `
             "-p:Version=$numeric" "-p:InformationalVersion=$display" -o $bin
     }
-    $exe = Join-Path $bin ($(if ($Kind -eq 'Pc') { 'ccms-pc-setup.exe' } else { 'ccms-server-setup.exe' }))
+    $exe = Join-Path $bin ($(if ($Kind -eq 'Pc') { 'PCClub-PC-Setup.exe' } else { 'PCClub-Server-Setup.exe' }))
     Copy-Item -Path $exe -Destination (Join-Path $out $FileName) -Force
     Write-Host "   $(Join-Path $out $FileName) ($([math]::Round((Get-Item (Join-Path $out $FileName)).Length / 1MB, 1)) MB)" -ForegroundColor Gray
 }
 
 Write-Host '== Setup programs' -ForegroundColor Cyan
-New-Setup -Kind 'Pc' -FileName "ccms-pc-setup-$Version-win-x64.exe" -Folders @{ agent = $agentOut; launcher = $launcherOut } `
+New-Setup -Kind 'Pc' -FileName "PCClub-PC-Setup-$Version.exe" -Folders @{ agent = $agentOut; launcher = $launcherOut } `
     -Scripts @('scripts/installer/install-client.ps1', 'scripts/installer/uninstall-kiosk.ps1')
-New-Setup -Kind 'Server' -FileName "ccms-server-setup-$Version-win-x64.exe" -Folders @{ server = $serverOut } `
+New-Setup -Kind 'Server' -FileName "PCClub-Server-Setup-$Version.exe" -Folders @{ server = $serverOut } `
     -Scripts @('scripts/installer/install-server.ps1')
 
 Remove-Item $work -Recurse -Force

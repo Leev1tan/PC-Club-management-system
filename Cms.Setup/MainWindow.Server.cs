@@ -148,10 +148,13 @@ public partial class MainWindow
         ResultTitle.Text = _srvBefore.Installed ? "The club server is updated" : "The club server is installed";
         ResultSubtitle.Text = "Checking that the server answers...";
 
+        // 127.0.0.1, not localhost: the .NET Framework client tries ::1 first, the server listens on IPv4 only, and Windows
+        // took more than 2 s to give up on ::1 (Windows test 2026-11-30: every check timed out, the server ran)
         HealthInfo? info = null;
-        for (var i = 0; i < 15 && info == null; i++) // the first start makes the database: up to about 30 s
+        for (var i = 1; i <= 15 && info == null; i++) // the first start makes the database: up to about 30 s
         {
-            var (outcome, health, _) = await ServerCheck.CheckAsync("http://localhost:" + _installedPort, TimeSpan.FromSeconds(2));
+            ProgressText.Text = "Waiting for the server to answer" + (i > 1 ? " (" + i + ")" : "") + "...";
+            var (outcome, health, _) = await ServerCheck.CheckAsync("http://127.0.0.1:" + _installedPort, TimeSpan.FromSeconds(3));
             if (outcome == CheckOutcome.Answers) info = health;
             else await Task.Delay(1000);
         }
@@ -178,6 +181,6 @@ public partial class MainWindow
             AddNote("The enrollment code did not change. It is Devices:EnrollmentToken in C:\\ClubServer\\appsettings.json (administrators only).", "Brush.TextSecondary");
 
         AddWarnings();
-        AddNote("Next: run ccms-pc-setup-" + SetupInfo.ReleaseName + "-win-x64.exe on each gaming PC. It finds this server by itself.");
+        AddNote("Next: run " + SetupInfo.PcSetupFileName + " on each gaming PC. It finds this server by itself.");
     }
 }

@@ -13,8 +13,8 @@ scripts. One window with clear fields and a clear result removes the most common
 
 ## Goals
 
-- `ccms-pc-setup-<version>-win-x64.exe`: agent + lock screen for a gaming PC, in one file.
-- `ccms-server-setup-<version>-win-x64.exe`: the club server, in one file.
+- `PCClub-PC-Setup-<version>.exe`: agent + lock screen for a gaming PC, in one file.
+- `PCClub-Server-Setup-<version>.exe`: the club server, in one file.
 - PC setup: searches the club server on the network at once and shows the result next to the address field
   (found / not found / the server answers / no answer). A typed address gets a Check button.
 - Optional enrollment code field. Kiosk mode check box. The password of the staff account ClubAdmin when kiosk mode needs it.

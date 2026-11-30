@@ -427,6 +427,7 @@ Write-SetupValue 'port' $HttpPort
 
 # First start: no staff account yet -> the server writes a one-time setup code
 $setupFile = Join-Path $DataPath "setup-code.txt"
+Write-Host "   Waiting for the first start of the server (up to 30 s)..." -ForegroundColor Gray
 for ($i = 0; $i -lt 30 -and !(Test-Path $setupFile); $i++) { Start-Sleep -Seconds 1 }
 if (Test-Path $setupFile) {
     $setupCode = (Get-Content $setupFile -Raw).Trim()
@@ -438,7 +439,7 @@ if (Test-Path $setupFile) {
     Write-Host "Sign in at http://localhost:$HttpPort with a staff account." -ForegroundColor White
 }
 Write-Host ""
-Write-Host "Install the club PCs: run ccms-pc-setup-<version>-win-x64.exe on each gaming PC (it finds this server)," -ForegroundColor White
+Write-Host "Install the club PCs: run PCClub-PC-Setup-<version>.exe on each gaming PC (it finds this server)," -ForegroundColor White
 Write-Host "or from the agent zip: Install.cmd -ServerUrl `"http://<this-server-or-router>:$HttpPort`" -EnrollmentToken `"<enrollment token>`"" -ForegroundColor White
 if ($tokenIsNew) {
     Write-SetupValue 'enrollmentToken' $EnrollmentToken

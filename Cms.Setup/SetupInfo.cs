@@ -36,6 +36,13 @@ internal static class SetupInfo
     /// <summary>The name in the release file names: "v1.0.0-rc.2", or "dryrun-1a2b3c4" for a dry run.</summary>
     public static string ReleaseName => Version.Length > 0 && char.IsDigit(Version[0]) ? "v" + Version : Version;
 
+    /// <summary>
+    /// The release file names that people download (operator 2026-11-30: "What ccms stands for" - so the files carry the
+    /// product name, not the short name of the repo): PCClub-PC-Setup-v1.0.0.exe, PCClub-Server-Setup-v1.0.0.exe.
+    /// scripts/release/build-release.ps1 uses the same names.
+    /// </summary>
+    public static string PcSetupFileName => "PCClub-PC-Setup-" + ReleaseName + ".exe";
+
     /// <summary>The embedded payload.zip, or null in a compile-only build.</summary>
     public static Stream? OpenPayload() => typeof(SetupInfo).Assembly.GetManifestResourceStream("payload.zip");
 

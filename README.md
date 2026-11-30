@@ -133,23 +133,23 @@ Every version tag (`v1.2.3`) creates a [GitHub release](https://github.com/Leev1
 
 | File | Install on | Contents |
 | --- | --- | --- |
-| `ccms-server-setup-<tag>-win-x64.exe` | the club server PC (option A below), once | setup program: the server with the admin UI, firewall rules, Windows service |
-| `ccms-pc-setup-<tag>-win-x64.exe` | every gaming PC | setup program: the agent and the lock screen; it finds the server on the network |
+| `PCClub-Server-Setup-<tag>.exe` | the club server PC (option A below), once | setup program: the server with the admin UI, firewall rules, Windows service |
+| `PCClub-PC-Setup-<tag>.exe` | every gaming PC | setup program: the agent and the lock screen; it finds the server on the network |
 | `ccms-server-<tag>-win-x64.zip` | the same, for scripts and RMM tools | `server\` (Cms.Server.exe with the admin UI), `install-server.ps1`, `Install.cmd` |
 | `ccms-agent-<tag>-win-x64.zip` | the same, for scripts and RMM tools | `agent\` (ClubAgent service), `install-client.ps1`, `uninstall-kiosk.ps1`, `Install.cmd` |
 | `ccms-launcher-<tag>-win-x64.zip` | the same, for scripts and RMM tools | `launcher\` (lock screen) |
 | `SHA256SUMS` | | SHA-256 of the two setup programs and the three zips |
 
 1. Download the files you need and `SHA256SUMS`. Compare the SHA-256 of each file with its line in `SHA256SUMS`:
-   PowerShell `Get-FileHash .\ccms-pc-setup-v1.2.3-win-x64.exe`, Linux `sha256sum -c SHA256SUMS`.
+   PowerShell `Get-FileHash .\PCClub-PC-Setup-v1.2.3.exe`, Linux `sha256sum -c SHA256SUMS`.
    The files are not code-signed, so Windows SmartScreen says "unknown publisher": choose **More info**, then **Run anyway**.
-2. Server PC: run `ccms-server-setup-<tag>-win-x64.exe` (Windows asks for an administrator). It installs the server, opens
+2. Server PC: run `PCClub-Server-Setup-<tag>.exe` (Windows asks for an administrator). It installs the server, opens
    the firewall (TCP 5081, UDP 5082) and shows the admin page address, the one-time setup code and the enrollment code
    with Copy buttons. It warns when another club server already answers on the network.
-3. Every gaming PC: run `ccms-pc-setup-<tag>-win-x64.exe`. It searches the club server on the network at once and shows
+3. Every gaming PC: run `PCClub-PC-Setup-<tag>.exe`. It searches the club server on the network at once and shows
    the result next to the address field (found, or "type the address" with a Check button). Type the enrollment code if
    you have it (the PC is then approved at once), keep kiosk mode on for player PCs, and press Install.
-   Without a window, for RMM tools: `ccms-pc-setup-<tag>-win-x64.exe /quiet [/server=<address>] [/code=<code>] [/kiosk] [/log=<file>]`.
+   Without a window, for RMM tools: `PCClub-PC-Setup-<tag>.exe /quiet [/server=<address>] [/code=<code>] [/kiosk] [/log=<file>]`.
 4. For the Docker option the release has no files: CI publishes the images to `ghcr.io` for the same tags.
 
 Maintainers: `git tag v1.2.3 && git push origin v1.2.3` starts the workflow [Release](.github/workflows/release.yml) (windows-latest: server tests, admin UI build, the three publishes, zips, the two setup programs, `SHA256SUMS`, then `gh release create`). *Actions → Release → Run workflow* is a dry run: the same files as a workflow artifact, no release. The same files on a Windows build PC: build the admin UI (`cd admin-ui; npm ci; npm run build`), then `pwsh scripts/release/build-release.ps1 -Version v1.2.3`.
@@ -160,7 +160,7 @@ The club PCs are always Windows. For the **server** you can choose:
 
 | | **A. Windows PC in the club (installer)** | **B. Docker compose (Linux, or Windows with Docker)** |
 | --- | --- | --- |
-| Install | `ccms-server-setup-<tag>-win-x64.exe` of a release | `docker compose up -d` |
+| Install | `PCClub-Server-Setup-<tag>.exe` of a release | `docker compose up -d` |
 | Runs as | Windows service `ClubServer` | 3 containers: PostgreSQL, API, admin UI |
 | Database | SQLite (default) or PostgreSQL | PostgreSQL 16 in a container (volume `ccms-pgdata`) |
 | Club URL (UI + API) | `http://<server-ip>:5081` | `http://<server-ip>:5081` (same) |
@@ -171,7 +171,7 @@ Both options serve the same API on the same URL, so the client install and the M
 
 ### A. Windows PC in the club (installer)
 
-1. Take `ccms-server-setup-<tag>-win-x64.exe` of a [release](#install-from-a-release) and run it on the club server PC.
+1. Take `PCClub-Server-Setup-<tag>.exe` of a [release](#install-from-a-release) and run it on the club server PC.
    It shows the admin page address, the **one-time setup code** and the **enrollment code** for the club PCs, with Copy
    buttons. Advanced settings in the window: port, time zone, PostgreSQL instead of the built-in SQLite database.
 2. The same with the script (the server zip extracted, as Administrator):
@@ -209,7 +209,7 @@ The database schema is created and upgraded automatically at start (EF Core migr
 
 ## Install the club PCs (Windows)
 
-Games run on the club PCs, and these are Windows 10/11 machines. Each PC gets the agent (a Windows service) and the lock-screen launcher (WPF). Run `ccms-pc-setup-<tag>-win-x64.exe` on each gaming PC (see [Install from a release](#install-from-a-release)). With scripts instead (as Administrator, the agent zip and the launcher zip extracted into one folder):
+Games run on the club PCs, and these are Windows 10/11 machines. Each PC gets the agent (a Windows service) and the lock-screen launcher (WPF). Run `PCClub-PC-Setup-<tag>.exe` on each gaming PC (see [Install from a release](#install-from-a-release)). With scripts instead (as Administrator, the agent zip and the launcher zip extracted into one folder):
 
 ```powershell
 Install.cmd -ServerUrl "http://<server-ip-or-router>:5081" -EnrollmentToken "<token>" -KioskMode
@@ -270,7 +270,7 @@ What protects a club installation (phase 2). Report security problems to the aut
 **First start (no staff account yet).** The server never creates a default account. Either set `CMS_INITIAL_OWNER_USERNAME` and `CMS_INITIAL_OWNER_PASSWORD` (at least 8 characters) for the first start, or use the setup screen of the admin UI with the one-time code in `<data directory>/setup-code.txt`:
 
 - Docker: `docker compose exec server cat /app/data/setup-code.txt`
-- Windows installer: shown at the end of `ccms-server-setup-<tag>-win-x64.exe` (and of `install-server.ps1`), also in `C:\ProgramData\PCClub\setup-code.txt` (readable only by Administrators)
+- Windows installer: shown at the end of `PCClub-Server-Setup-<tag>.exe` (and of `install-server.ps1`), also in `C:\ProgramData\PCClub\setup-code.txt` (readable only by Administrators)
 
 Both work only while no staff account exists; the code is deleted when the Owner is created.
 

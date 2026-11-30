@@ -4,7 +4,7 @@ name: Release
 # "Run workflow" (workflow_dispatch) is a dry run: it builds and uploads the same files as a
 # workflow artifact, but creates no release and no tag.
 #   ccms-server-<tag>-win-x64.zip, ccms-agent-<tag>-win-x64.zip, ccms-launcher-<tag>-win-x64.zip,
-#   ccms-pc-setup-<tag>-win-x64.exe, ccms-server-setup-<tag>-win-x64.exe, SHA256SUMS
+#   PCClub-PC-Setup-<tag>.exe, PCClub-Server-Setup-<tag>.exe, SHA256SUMS
 # The packages come from scripts/release/build-release.ps1 (also usable on a Windows build PC).
 
 on:
@@ -114,7 +114,7 @@ jobs:
         run: |
           ls -l
           test "$(ls *.zip | wc -l)" = 3
-          test "$(ls *-setup-*.exe | wc -l)" = 2
+          test "$(ls PCClub-*-Setup-*.exe | wc -l)" = 2
           test "$(wc -l < SHA256SUMS)" = 5
           sha256sum -c SHA256SUMS
 
@@ -125,8 +125,8 @@ jobs:
         run: |
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$TAG" dist/*-setup-*.exe dist/*.zip dist/SHA256SUMS \
+          gh release create "$TAG" dist/PCClub-*-Setup-*.exe dist/*.zip dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
             --title "PC Club Management System $TAG" \
             --generate-notes \
-            --notes "Install: run ccms-server-setup (the club server, once) and ccms-pc-setup (each gaming PC). The PC setup finds the server on the network. Windows 10/11, no .NET needed. The files are not code-signed: Windows SmartScreen shows 'Unknown publisher'; choose More info, Run anyway. Check the files with SHA256SUMS. For scripts and RMM tools: the zips (ccms-server; ccms-agent + ccms-launcher, extract both into one folder) with INSTALL.txt. Docker images: ghcr.io (CI workflow)."
+            --notes "Install: run PCClub-Server-Setup (the club server, once) and PCClub-PC-Setup (each gaming PC). The PC setup finds the server on the network. Windows 10/11, no .NET needed. The files are not code-signed: Windows SmartScreen shows 'Unknown publisher'; choose More info, Run anyway. Check the files with SHA256SUMS. For scripts and RMM tools: the zips (ccms-server; ccms-agent + ccms-launcher, extract both into one folder) with INSTALL.txt. Docker images: ghcr.io (CI workflow)."

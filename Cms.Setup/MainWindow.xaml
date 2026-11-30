@@ -1,7 +1,7 @@
 <Window x:Class="Cms.Setup.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PC Club setup" Width="780" Height="740" MinWidth="640" MinHeight="560"
+        Title="PC Club setup" Width="780" Height="680" MinWidth="640" MinHeight="520"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Brush.BgDark}"
         Foreground="{StaticResource Brush.Text}" FontFamily="{StaticResource Font.Body}" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
@@ -191,7 +191,7 @@
                     <TextBox.Template>
                         <ControlTemplate TargetType="TextBox">
                             <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6">
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                                <ScrollViewer x:Name="PART_ContentHost"/>
                             </Border>
                         </ControlTemplate>
                     </TextBox.Template>

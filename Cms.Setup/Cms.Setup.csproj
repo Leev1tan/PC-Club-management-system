@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The setup programs ccms-pc-setup-<version>-win-x64.exe and ccms-server-setup-<version>-win-x64.exe (design:
+    The setup programs PCClub-PC-Setup-<version>.exe and PCClub-Server-Setup-<version>.exe (design:
     docs/superpowers/specs/2026-11-30-setup-exe-design.md). .NET Framework 4.8 is part of Windows 10 (1903+) and 11, so the
     file carries no runtime and starts at once. It runs the tested install scripts and only collects the input.
       SetupKind=Pc|Server     which window, which script, which file name (default Pc)
@@ -23,8 +23,8 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <SetupKind Condition="'$(SetupKind)' == ''">Pc</SetupKind>
-    <AssemblyName Condition="'$(SetupKind)' == 'Pc'">ccms-pc-setup</AssemblyName>
-    <AssemblyName Condition="'$(SetupKind)' == 'Server'">ccms-server-setup</AssemblyName>
+    <AssemblyName Condition="'$(SetupKind)' == 'Pc'">PCClub-PC-Setup</AssemblyName>
+    <AssemblyName Condition="'$(SetupKind)' == 'Server'">PCClub-Server-Setup</AssemblyName>
     <RootNamespace>Cms.Setup</RootNamespace>
     <!-- Each kind builds in its own folders: the two builds never share compiled files -->
     <IntermediateOutputPath>obj\$(Configuration)\$(SetupKind)\</IntermediateOutputPath>

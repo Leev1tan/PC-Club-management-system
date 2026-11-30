@@ -93,13 +93,15 @@ public partial class MainWindow : Window
         var exit = await ScriptRunner.RunAsync(command, secret, line => Dispatcher.BeginInvoke(new Action(() => OnScriptLine(line))));
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background); // the queued lines first
 
-        _running = false;
         _succeeded = exit == 0;
         AppendLog("Exit code: " + exit);
         Bar.Value = 100;
+        ProgressText.Text = "Checking the result...";
+        ProgressCount.Text = "";
         ResultRows.Children.Clear();
         SetResultHeader(_succeeded);
         if (SetupInfo.Kind == SetupKind.Pc) await PcShowResultAsync(exit); else await ServerShowResultAsync(exit);
+        _running = false;
         if (!_succeeded) LogBox.Visibility = Visibility.Visible;
         ShowPage(Page.Result);
     }
@@ -245,7 +247,8 @@ public partial class MainWindow : Window
     {
         LogBox.Visibility = LogBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         DetailsButton.Content = LogBox.Visibility == Visibility.Visible ? "Hide details" : "Show details";
-        if (LogBox.Visibility == Visibility.Visible) LogBox.ScrollToEnd();
+        // After the layout: a log that was collapsed has no size yet (Windows test 2026-11-30: it opened at the top)
+        if (LogBox.Visibility == Visibility.Visible) Dispatcher.BeginInvoke(new Action(LogBox.ScrollToEnd), DispatcherPriority.Loaded);
     }
 
     private void SaveLogButton_Click(object sender, RoutedEventArgs e)

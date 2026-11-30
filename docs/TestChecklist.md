@@ -887,7 +887,7 @@ the database of the server (`Commands`: Status, Result).
 - [ ] Tooltip (LOW 5): in a session hold the mouse still over a game tile until its tooltip shows, then end the session in the
       admin UI: the lock screen shows without the tooltip
 
-### Test 32: Server Setup Program (ccms-server-setup)
+### Test 32: Server Setup Program (PCClub-Server-Setup)
 Bench: the server PC (VM 143 CLUB-SRV) and one gaming PC on the same network. Run the setup by a double click as an
 administrator (Windows asks for consent).
 - [ ] Start: the window "Set up the club server" in the Pro Dark colours; the version chip in the header. With a club server
@@ -905,7 +905,7 @@ administrator (Windows asks for consent).
 - [ ] A server on port 6000 updated without a port change stays on 6000; a PostgreSQL server stays on PostgreSQL
 - [ ] `/quiet /log=C:\club\srv.log` as SYSTEM: exit code 0; the log has the steps, not the codes
 
-### Test 33: PC Setup Program (ccms-pc-setup)
+### Test 33: PC Setup Program (PCClub-PC-Setup)
 Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
 - [ ] Start on a PC with a server on the network: within about 4 s the status is green "Found on this network (server
       ...)" and the address field shows the address; the hint says the PC finds the server by itself
