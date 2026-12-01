@@ -20,6 +20,25 @@ public sealed record HoldOverride(ReservationHold? Reservation, Cms.Server.Event
 /// <summary>AmountDue: paid at the desk now; Debt: recorded on the player account instead (deskMethod debt).</summary>
 public sealed record EndResult(SessionEntity Session, decimal AmountDue, Charge FromBalances, decimal Debt = 0);
 
+/// <summary>
+/// The price of a start before the start (SessionService.QuoteStartAsync): Kind minutes, package, open, balance or event;
+/// ListPrice - Discount = Price (to pay now); the split FromBonus + FromBalance (player balances) or AtDesk; Insufficient
+/// when the balances are too low; Deposit = a held deposit that a check-in puts back onto the balance first; the balances
+/// before and after (players). PricePerHourNow: the tariff price of now (open-ended time is billed at the end).
+/// </summary>
+public sealed record StartQuote(
+    Guid DeviceId, string Hostname, string Kind, Guid? TariffId, string? TariffName, Guid? PackageId, string? PackageName,
+    int? Minutes, DateTimeOffset? EndUtc, decimal? PricePerHourNow,
+    decimal ListPrice, decimal Discount, decimal DiscountPercent, string? DiscountKind, string? DiscountName, string? PromoCode, decimal PromoBonus,
+    decimal? HappyHourAmount, decimal Price, string? PaymentMethod, bool Free,
+    decimal FromBonus, decimal FromBalance, decimal AtDesk, bool Insufficient, decimal Deposit,
+    decimal? BalanceBefore, decimal? BonusBefore, decimal? BalanceAfter, decimal? BonusAfter,
+    IReadOnlyList<QuoteSliceView> Slices)
+{
+    /// <summary>A manager override of a later reservation is part of this start (its id).</summary>
+    public long? OverrunReservationId { get; init; }
+}
+
 /// <summary>Price difference of a move to another PC (see SessionService.QuoteTransferAsync).</summary>
 public sealed record TransferQuote(
     Guid SessionId, Guid TargetDeviceId, string TargetHostname, Guid? TargetZoneId,
@@ -65,6 +84,9 @@ public sealed class SessionService
     /// <summary>Set by the check-in of this reservation: its own hold does not block the start.</summary>
     public long? CheckInReservationId { get; init; }
 
+    /// <summary>The end of the reservation of a check-in: the session may always run until it (a later reservation's hold aside).</summary>
+    public DateTimeOffset? CheckInEndUtc { get; init; }
+
     /// <summary>Set by an event for the session of one of its players: price, end, and the event's own hold does not block it.</summary>
     public EventTerms? Event { get; init; }
 
@@ -105,8 +127,8 @@ public sealed class SessionService
             new { reservation = r.Id, device = hostname, sessionId, player, reservedAt = r.StartUtc });
     }
 
-    private Task AuditAsync(string action, Guid sessionId, string summary, object details) =>
-        _audit?.WriteAsync(action, "session", sessionId, summary, details) ?? Task.CompletedTask;
+    private Task AuditAsync(string action, Guid sessionId, string summary, object details, TextMessage? message = null) =>
+        _audit?.WriteAsync(action, "session", sessionId, summary, details, message: message) ?? Task.CompletedTask;
 
     private static bool IsFree(string? method) => string.Equals(method?.Trim(), PaymentMethods.Free, StringComparison.OrdinalIgnoreCase);
 
@@ -121,10 +143,88 @@ public sealed class SessionService
 
     // ===== Start =====
 
-    public async Task<BillingResult<SessionEntity>> StartAsync(StartSessionRequest req)
+    /// <summary>
+    /// Everything a start decides before it changes anything: the device, the player, the tariff or package, the price
+    /// with its discount and promo code, the end, the payment method and the holds. The start executes the plan; the
+    /// price quote (QuoteStartAsync) shows it. So the quote and the start always use the same pricing code.
+    /// </summary>
+    private sealed class StartPlan
     {
-        var cur = await _db.CurrencySymbolAsync();
-        var device = await _db.Devices.FindAsync(req.DeviceId);
+        public required DeviceEntity Device { get; init; }
+        public UserEntity? User { get; init; }
+        public TariffEntity? Tariff { get; init; }
+        public PackageEntity? Package { get; init; }
+        public PackageTerms? Terms { get; init; }
+        public int? Minutes { get; init; }
+        /// <summary>To pay now (after the discount; 0 for free time and open-ended time).</summary>
+        public decimal Price { get; init; }
+        public decimal ListPrice { get; init; }
+        public decimal Discount { get; init; }
+        public decimal DiscountPercent { get; init; }
+        public LoyaltyTier? Tier { get; init; }
+        public PromoCodeEntity? Promo { get; init; }
+        public decimal PromoBonus { get; init; }
+        /// <summary>Prepaid tariff minutes: the slices give the happy-hour part of the charge.</summary>
+        public PriceQuote? StartQuote { get; init; }
+        public DateTimeOffset? BalanceEnd { get; init; }
+        public string? Method { get; init; }
+        public string? FreeReason { get; init; }
+        /// <summary>The list value of free time (audit).</summary>
+        public decimal Value { get; init; }
+        public bool Prepaid { get; init; }
+        public HoldOverride? Held { get; init; }
+        public Overrun? Overrun { get; init; }
+        public DateTimeOffset Now { get; init; }
+        public DateTimeOffset? EndUtc { get; init; }
+        public TariffPricing? Pricing { get; init; }
+    }
+
+    /// <summary>A session or an extension that runs into the hold of a later reservation, allowed by a manager with a reason.</summary>
+    private sealed record Overrun(NextHold Hold, DateTimeOffset Limit, string Reason);
+
+    private string Local(DateTimeOffset utc) => _clock.ToLocal(utc).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A session (from <paramref name="from"/> until <paramref name="end"/>; null = open-ended, looked at 12 hours ahead) may
+    /// not run into the hold of a later confirmed reservation of the PC. The check-in of a reservation may always use its
+    /// own booked time. Refused with the latest end and the most minutes from <paramref name="from"/>; the owner or a
+    /// manager overrides it with a reason (audited by the caller). A quote does not need the reason yet.
+    /// </summary>
+    private async Task<BillingResult<Overrun?>> CheckOverrunAsync(Guid deviceId, DateTimeOffset from, DateTimeOffset? end, bool overrideRequested,
+        string? reason, bool quote, long? skip = null)
+    {
+        if (Event != null) return BillingResult<Overrun?>.Success(null); // the event owns its PCs until its end
+        var until = end ?? _clock.UtcNow + ReservationMap.LookAhead;
+        var except = new List<long>();
+        if (CheckInReservationId is { } own) except.Add(own);
+        if (skip is { } overridden) except.Add(overridden);
+        var next = await ReservationHolds.NextAsync(_db, deviceId, _clock, until, except);
+        if (next == null) return BillingResult<Overrun?>.Success(null);
+        var limit = next.HoldUtc;
+        if (CheckInEndUtc is { } ownEnd && ownEnd > limit) limit = ownEnd;
+        if (end.HasValue && end.Value <= limit) return BillingResult<Overrun?>.Success(null);
+        if (!overrideRequested)
+            return ReservationErrors.SessionIntoReservation.With(next.Name, next.StartLocal, Local(limit),
+                Math.Max(0, (int)Math.Floor((limit - from).TotalMinutes)), next.Id);
+        if (!CanOverrideReservation) return ReservationErrors.OverrideNeedsManager;
+        var why = reason?.Trim() ?? string.Empty;
+        if (why.Length < 3 && !quote) return BillingErrors.ReasonRequired;
+        return BillingResult<Overrun?>.Success(new Overrun(next, limit, why.Length > 300 ? why[..300] : why));
+    }
+
+    private Task AuditOverrunAsync(Overrun o, string hostname, Guid sessionId, DateTimeOffset? end, string? player, string what)
+    {
+        if (_audit == null) return Task.CompletedTask;
+        var endText = end.HasValue ? Local(end.Value) : "open-ended";
+        return _audit.WriteAsync(AuditActions.ReservationOverrunOverridden, "reservation", o.Hold.Id,
+            $"{what} on {hostname} runs into reservation #{o.Hold.Id} ({o.Hold.StartLocal}): until {endText}, the hold begins {Local(o.Limit)}; overridden: {o.Reason}",
+            new { reservation = o.Hold.Id, device = hostname, sessionId, player, endUtc = end, limitUtc = o.Limit, reservedAt = o.Hold.StartUtc, reason = o.Reason },
+            message: AuditMessages.OverrunOverridden(what == "An extension", hostname, o.Hold.Id, o.Hold.StartLocal, endText, Local(o.Limit), o.Reason));
+    }
+
+    private async Task<BillingResult<StartPlan>> PlanStartAsync(StartSessionRequest req, bool quote, decimal extraBalance = 0m)
+    {
+        var device = await _db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == req.DeviceId);
         if (device == null) return BillingErrors.DeviceNotFound;
         if (device.Status != DeviceStatuses.Approved) return BillingErrors.DeviceNotApproved;
         if (req.DurationMinutes is < 0 or > 24 * 60) return BillingErrors.BadDuration;
@@ -134,6 +234,7 @@ public sealed class SessionService
         {
             user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == req.UserId.Value);
             if (user == null) return BillingErrors.UserNotFound;
+            user.Balance += extraBalance; // a check-in quote: the held deposit goes back onto the balance before the charge
         }
 
         var now = _clock.UtcNow;
@@ -214,18 +315,15 @@ public sealed class SessionService
             tier = (await Loyalty.OfPlayerAsync(_db, user.Id, now))?.Tier is { PcDiscountPercent: > 0 } t ? t : null;
         var discountPercent = tier?.PcDiscountPercent ?? 0m;
         // A percent code replaces the tier discount when it is higher (the two do not add up)
-        var discountName = tier?.Name;
-        var discountNameEn = tier != null ? $"tier {tier.Name}" : null;
         if (promo is { Kind: PromoKinds.Percent })
         {
             if (promo.Value <= discountPercent) return PromoErrors.NotBetter.With(discountPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             discountPercent = promo.Value;
-            discountName = $"промокод {promo.Code}";
-            discountNameEn = $"promo {promo.Code}";
         }
         var listPrice = price;
         var discount = Loyalty.Discount(price, discountPercent);
         price -= discount;
+        var pricing = tariff != null ? await PricingAsync(tariff) : null;
         // "From the balance": open-ended, paid from the balances, ends when they are used up
         DateTimeOffset? balanceEnd = null;
         if (req.LimitToBalance)
@@ -237,21 +335,27 @@ public sealed class SessionService
                 .Select(s => s.DeviceId).FirstOrDefaultAsync();
             if (other != Guid.Empty)
                 return BillingErrors.PlayerBusy.With(await _db.Devices.AsNoTracking().Where(d => d.Id == other).Select(d => d.Hostname).FirstOrDefaultAsync() ?? "?");
-            var pricing = await PricingAsync(tariff!);
             var available = user.Balance + (req.UseBonus ? user.BonusPoints + promoBonus : 0m);
-            balanceEnd = ProjectEnd(until => Loyalty.Apply(TariffCalculator.QuotePlayed(new[] { (pricing, now, until) }, pricing, _clock.Zone).Total, discountPercent), available, now);
+            balanceEnd = ProjectEnd(until => Loyalty.Apply(TariffCalculator.QuotePlayed(new[] { (pricing!, now, until) }, pricing!, _clock.Zone).Total, discountPercent), available, now);
             if (balanceEnd < now.AddMinutes(MinBalanceMinutes))
                 return BillingErrors.InsufficientBalance.With(
-                    Loyalty.Apply(TariffCalculator.QuotePlayed(new[] { (pricing, now, now.AddMinutes(MinBalanceMinutes)) }, pricing, _clock.Zone).Total, discountPercent),
+                    Loyalty.Apply(TariffCalculator.QuotePlayed(new[] { (pricing!, now, now.AddMinutes(MinBalanceMinutes)) }, pricing!, _clock.Zone).Total, discountPercent),
                     user.Balance, user.BonusPoints);
         }
+
+        // A later reservation of this PC: the session must end before its hold (or a manager overrides it with a reason)
+        var end = Event?.EndUtc ?? terms?.EndUtc ?? (minutes.HasValue ? now.AddMinutes(minutes.Value) : null);
+        var overrun = await CheckOverrunAsync(device.Id, now, end ?? balanceEnd, req.OverrideReservation, req.OverrideReason, quote,
+            held.Value?.Reservation?.Id);
+        if (!overrun.Ok) return overrun.Error!;
+
         string? method = null;
         string? freeReason = null;
         var value = price;
         if (Event is { Free: true } freeEvent)
         {
             // Free PC time of an event that a manager created: audited as free time with the event as the reason
-            value = tariff != null ? TariffCalculator.QuoteFixed(await PricingAsync(tariff), now, minutes!.Value, _clock.Zone).Total : 0m;
+            value = tariff != null ? TariffCalculator.QuoteFixed(pricing!, now, minutes!.Value, _clock.Zone).Total : 0m;
             freeReason = $"event #{freeEvent.EventId}";
             method = PaymentMethods.Free;
             price = 0m;
@@ -259,9 +363,10 @@ public sealed class SessionService
         else if (IsFree(req.PaymentMethod))
         {
             if (!prepaid) return BillingErrors.FreeNeedsPrepaid;
+            if (!CanGiveFreeTime) return BillingErrors.FreeNeedsManager;
             var free = CheckFree(req.Reason);
-            if (!free.Ok) return free.Error!;
-            freeReason = free.Value;
+            if (!free.Ok && !quote) return free.Error!;
+            freeReason = free.Value ?? string.Empty;
             method = PaymentMethods.Free;
             price = 0m;
         }
@@ -272,6 +377,66 @@ public sealed class SessionService
             method = resolved.Value;
         }
 
+        return BillingResult<StartPlan>.Success(new StartPlan
+        {
+            Device = device, User = user, Tariff = tariff, Package = package, Terms = terms, Minutes = minutes, Price = price, ListPrice = listPrice,
+            Discount = discount, DiscountPercent = discountPercent, Tier = tier, Promo = promo, PromoBonus = promoBonus, StartQuote = startQuote,
+            BalanceEnd = balanceEnd, Method = method, FreeReason = freeReason, Value = value, Prepaid = prepaid, Held = held.Value,
+            Overrun = overrun.Value, Now = now, EndUtc = end, Pricing = pricing
+        });
+    }
+
+    /// <summary>
+    /// The price of a start before the start (the start dialog, the check-in dialog): the same plan as StartAsync, and the
+    /// split of the charge into bonus, real balance and the desk, with the balances before and after. Changes nothing.
+    /// <paramref name="deposit"/>: a check-in puts the held deposit back onto the balance before the charge.
+    /// </summary>
+    public async Task<BillingResult<StartQuote>> QuoteStartAsync(StartSessionRequest req, decimal deposit = 0m)
+    {
+        var planned = await PlanStartAsync(req, quote: true, extraBalance: deposit);
+        if (!planned.Ok) return planned.Error!;
+        var p = planned.Value!;
+        decimal fromBonus = 0m, fromBalance = 0m, atDesk = 0m;
+        var insufficient = false;
+        if (p.Price > 0 && p.Method == PaymentMethods.Balance)
+        {
+            var split = Wallet.Split(p.User!.Balance, p.User.BonusPoints + p.PromoBonus, p.Price, SpendPurpose.PcTime, req.UseBonus);
+            if (split == null) insufficient = true;
+            else (fromBonus, fromBalance) = (split.FromBonus, split.FromBalance);
+        }
+        else if (p.Price > 0) atDesk = p.Price;
+
+        var kind = Event != null ? "event" : p.Package != null ? "package" : p.Minutes.HasValue ? "minutes" : p.BalanceEnd.HasValue ? "balance" : "open";
+        var priceNow = p.Pricing != null ? TariffCalculator.PriceAt(p.Pricing, _clock.ToLocal(p.Now)).PricePerHour : (decimal?)null;
+        var promoPercent = p.Promo is { Kind: PromoKinds.Percent };
+        return BillingResult<StartQuote>.Success(new StartQuote(
+            p.Device.Id, p.Device.Hostname, kind, p.Tariff?.Id, p.Tariff?.Name, p.Package?.Id, p.Package?.Name,
+            p.Minutes, p.EndUtc ?? p.BalanceEnd, priceNow,
+            p.ListPrice, p.Discount, p.DiscountPercent, p.DiscountPercent > 0 ? (promoPercent ? "promo" : "tier") : null,
+            p.DiscountPercent > 0 ? (promoPercent ? p.Promo!.Code : p.Tier?.Name) : null, p.Promo?.Code, p.PromoBonus,
+            p.Package == null && Event == null ? HappyHours.PartOrNull(p.StartQuote, p.Price) : null,
+            p.Price, p.Method, p.Method == PaymentMethods.Free, fromBonus, fromBalance, atDesk, insufficient, deposit,
+            p.User != null ? p.User.Balance - deposit : null, p.User?.BonusPoints,
+            p.User != null ? p.User.Balance - fromBalance : null, p.User != null ? p.User.BonusPoints + p.PromoBonus - fromBonus : null,
+            (p.StartQuote?.Slices ?? Array.Empty<PriceSlice>()).Select(s => new QuoteSliceView(s.StartUtc, s.EndUtc, s.PricePerHour, s.RuleName,
+                (int)Math.Round((s.EndUtc - s.StartUtc).TotalMinutes), TariffCalculator.Round(s.Amount)) { HappyHour = s.HappyHour }).ToList())
+        {
+            OverrunReservationId = p.Overrun?.Hold.Id
+        });
+    }
+
+    public async Task<BillingResult<SessionEntity>> StartAsync(StartSessionRequest req)
+    {
+        var cur = await _db.CurrencySymbolAsync();
+        var planned = await PlanStartAsync(req, quote: false);
+        if (!planned.Ok) return planned.Error!;
+        var p = planned.Value!;
+        var (device, user, tariff, package, minutes, now) = (p.Device, p.User, p.Tariff, p.Package, p.Minutes, p.Now);
+        var (price, discount, discountPercent, promo, promoBonus, method) = (p.Price, p.Discount, p.DiscountPercent, p.Promo, p.PromoBonus, p.Method);
+        var discountName = promo is { Kind: PromoKinds.Percent } ? $"промокод {promo.Code}" : p.Tier?.Name;
+        var discountNameEn = promo is { Kind: PromoKinds.Percent } ? $"promo {promo.Code}" : p.Tier != null ? $"tier {p.Tier.Name}" : null;
+        var balanceEnd = p.BalanceEnd;
+
         var session = new SessionEntity
         {
             Id = Guid.NewGuid(),
@@ -279,11 +444,11 @@ public sealed class SessionService
             TariffId = tariff?.Id,
             UserId = user?.Id,
             StartUtc = now,
-            EndUtc = Event?.EndUtc ?? terms?.EndUtc ?? (minutes.HasValue ? now.AddMinutes(minutes.Value) : null),
-            CutoffUtc = terms?.CutoffUtc,
+            EndUtc = p.EndUtc,
+            CutoffUtc = p.Terms?.CutoffUtc,
             Status = "active",
             TotalCost = price,
-            IsPrepaid = prepaid,
+            IsPrepaid = p.Prepaid,
             PackageId = package?.Id,
             PaymentMethod = method,
             PaidMinutes = minutes,
@@ -324,7 +489,10 @@ public sealed class SessionService
                             : Event != null
                                 ? $"Подія №{Event.EventId} на {device.Hostname} (до {_clock.ToLocal(Event.EndUtc):HH:mm}) — {MoneyText.Of(price)} {cur}"
                                 : $"Сесія на {device.Hostname} ({minutes} хв, {tariff!.Name}) — {MoneyText.Of(price)} {cur}") + discountText,
-                        package == null && Event == null ? HappyHours.PartOrNull(startQuote, price) : null);
+                        package == null && Event == null ? HappyHours.PartOrNull(p.StartQuote, price) : null,
+                        package != null ? LedgerMessages.Package(package.Name, device.Hostname, price, discountName, discountPercent, discount)
+                            : Event != null ? LedgerMessages.EventSession(Event.EventId, device.Hostname, _clock.ToLocal(Event.EndUtc).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), price)
+                            : LedgerMessages.Session(device.Hostname, minutes!.Value, tariff!.Name, price, discountName, discountPercent, discount));
                     if (!paid.Ok) return paid.Error!;
                 }
 
@@ -338,30 +506,35 @@ public sealed class SessionService
                 return BillingErrors.DeviceBusy;
             }
 
-            var what = Event != null ? $"event #{Event.EventId} until {_clock.ToLocal(session.EndUtc!.Value):HH:mm}"
-                : package != null ? $"package '{package.Name}' until {_clock.ToLocal(session.EndUtc!.Value):HH:mm}"
-                : prepaid ? $"{minutes} min"
-                : balanceEnd.HasValue ? $"from the balance, until about {_clock.ToLocal(balanceEnd.Value):HH:mm}" : "open-ended";
+            var what = Event != null ? $"event #{Event.EventId} until {Local(session.EndUtc!.Value)}"
+                : package != null ? $"package '{package.Name}' until {Local(session.EndUtc!.Value)}"
+                : p.Prepaid ? $"{minutes} min"
+                : balanceEnd.HasValue ? $"from the balance, until about {Local(balanceEnd.Value)}" : "open-ended";
             await AuditAsync(AuditActions.SessionStarted, session.Id,
                 $"Session on {device.Hostname} for {(user != null ? "@" + user.Username : "a guest")}: {what}" +
                 (price > 0 ? $", {MoneyText.Of(price)} {cur} " + PaidText(method) : "") +
-                (discountPercent > 0 ? $", {discountNameEn} -{discountPercent:0.##}%" + (discount > 0 ? $" ({MoneyText.Of(discount)} {cur} off {MoneyText.Of(listPrice)} {cur})" : "") : "") +
+                (discountPercent > 0 ? $", {discountNameEn} -{discountPercent:0.##}%" + (discount > 0 ? $" ({MoneyText.Of(discount)} {cur} off {MoneyText.Of(p.ListPrice)} {cur})" : "") : "") +
                 (promo != null && promoBonus > 0 ? $", promo {promo.Code} +{MoneyText.Of(promoBonus)} {cur} bonus" : ""),
                 new
                 {
                     device.Hostname, deviceId = device.Id, tariff = tariff?.Name, package = package?.Name, minutes, cost = price,
-                    prepaid, player = user?.Username, paymentMethod = method, endUtc = session.EndUtc, cutoffUtc = session.CutoffUtc,
+                    prepaid = p.Prepaid, player = user?.Username, paymentMethod = method, endUtc = session.EndUtc, cutoffUtc = session.CutoffUtc,
                     limitToBalance = session.LimitToBalance, balanceEndUtc = session.BalanceEndUtc, eventId = Event?.EventId,
-                    tier = tier?.Name, discountPercent, discount, promo = promo?.Code, promoBonus
-                });
-            if (prepaid && price == 0)
+                    tier = p.Tier?.Name, discountPercent, discount, promo = promo?.Code, promoBonus
+                },
+                AuditMessages.SessionStarted(device.Hostname, user?.Username,
+                    Event != null ? "event" : package != null ? "package" : p.Prepaid ? "minutes" : balanceEnd.HasValue ? "balance" : "open",
+                    minutes, package?.Name, Event?.EventId, session.EndUtc ?? balanceEnd, price, method, discountPercent, discount, promo?.Code, promoBonus));
+            if (p.Prepaid && price == 0)
             {
                 // Time without payment: a free session with a reason, or a tariff / package that costs 0
                 await AuditAsync(AuditActions.SessionFreeTime, session.Id,
-                    $"Free time on {device.Hostname}: {what}, worth {MoneyText.Of(value)} {cur}" + (freeReason != null ? $": {freeReason}" : $" (price 0 {cur})"),
-                    new { device.Hostname, minutes, package = package?.Name, value, reason = freeReason, player = user?.Username });
+                    $"Free time on {device.Hostname}: {what}, worth {MoneyText.Of(p.Value)} {cur}" + (p.FreeReason != null ? $": {p.FreeReason}" : $" (price 0 {cur})"),
+                    new { device.Hostname, minutes, package = package?.Name, value = p.Value, reason = p.FreeReason, player = user?.Username },
+                    AuditMessages.FreeTime(device.Hostname, minutes, package?.Name, p.Value, p.FreeReason));
             }
-            if (held.Value is { } overridden) await AuditOverrideAsync(overridden, device.Hostname, session.Id, user?.Username);
+            if (p.Held is { } overridden) await AuditOverrideAsync(overridden, device.Hostname, session.Id, user?.Username);
+            if (p.Overrun is { } overrun) await AuditOverrunAsync(overrun, device.Hostname, session.Id, session.EndUtc ?? balanceEnd, user?.Username, "A session");
             await tx.CommitAsync();
         }
 
@@ -441,7 +614,7 @@ public sealed class SessionService
                             Amount = charge.Total, BalanceDelta = -charge.FromBalance, BonusDelta = -charge.FromBonus,
                             SessionId = session.Id, DeviceId = session.DeviceId, HappyHourAmount = HappyHours.PartOrNull(quote, charge.Total),
                             Description = $"Сесія на {device?.Hostname ?? "?"} ({minutesText}) — {MoneyText.Of(charge.Total)} {cur}"
-                        }, _actor, now);
+                        }.Say(LedgerMessages.SessionEnd("balance", device?.Hostname ?? "?", quote?.BilledMinutes ?? 0, charge.Total, session.DiscountPercent)), _actor, now);
                     }
                 }
                 amountDue = session.TotalCost - charge.Total;
@@ -454,7 +627,7 @@ public sealed class SessionService
                         UserId = session.UserId, Type = LedgerTypes.SessionCharge, Method = PaymentMethods.Debt,
                         Amount = amountDue, DebtDelta = amountDue, SessionId = session.Id, DeviceId = session.DeviceId, HappyHourAmount = HappyHours.PartOrNull(quote, amountDue),
                         Description = $"Сесія на {device?.Hostname ?? "?"} ({minutesText}) — {MoneyText.Of(amountDue)} {cur} у борг"
-                    }, _actor, now);
+                    }.Say(LedgerMessages.SessionEnd("debt", device?.Hostname ?? "?", quote?.BilledMinutes ?? 0, amountDue, session.DiscountPercent)), _actor, now);
                     debt = amountDue;
                     amountDue = 0;
                 }
@@ -466,7 +639,7 @@ public sealed class SessionService
                         UserId = session.UserId, Type = LedgerTypes.SessionCharge, Method = deskMethod,
                         Amount = amountDue, DeskAmount = amountDue, SessionId = session.Id, DeviceId = session.DeviceId, HappyHourAmount = HappyHours.PartOrNull(quote, amountDue),
                         Description = $"Сесія на {device?.Hostname ?? "?"} ({minutesText}) — {MoneyText.Of(amountDue)} {cur} на касі"
-                    }, _actor, now);
+                    }.Say(LedgerMessages.SessionEnd("desk", device?.Hostname ?? "?", quote?.BilledMinutes ?? 0, amountDue, session.DiscountPercent)), _actor, now);
                 }
                 var rest = amountDue + debt;
                 session.PaymentMethod = charge.Total > 0 && rest > 0 ? $"{PaymentMethods.Balance}+{deskMethod}"
@@ -480,7 +653,8 @@ public sealed class SessionService
                 $"Session on {device?.Hostname ?? "?"} ended: {MoneyText.Of(session.TotalCost)} {cur}" + (amountDue > 0 ? $", {MoneyText.Of(amountDue)} {cur} due at the desk" : "") +
                 (debt > 0 ? $", {MoneyText.Of(debt)} {cur} recorded as debt" : "") + (why != null ? $" ({why})" : ""),
                 new { session.DeviceId, cost = session.TotalCost, amountDue, debt, fromBalance = charge.FromBalance, fromBonus = charge.FromBonus,
-                      prepaid = session.IsPrepaid, player = session.UserId, billedMinutes = quote?.BilledMinutes, reason = why });
+                      prepaid = session.IsPrepaid, player = session.UserId, billedMinutes = quote?.BilledMinutes, reason = why },
+                AuditMessages.Ended(device?.Hostname ?? "?", session.TotalCost, amountDue, debt, why));
             if (debt > 0 && _audit != null)
             {
                 var owed = await Wallet.GetAccountsAsync(_db, session.UserId!.Value);
@@ -532,6 +706,9 @@ public sealed class SessionService
         var newEnd = baseEnd.AddMinutes(req.Minutes);
         if (session.CutoffUtc.HasValue && newEnd > session.CutoffUtc.Value)
             return BillingErrors.PastCutoff.With($"{_clock.ToLocal(session.CutoffUtc.Value):HH:mm}");
+        // A later reservation of this PC: the extension must end before its hold (or a manager overrides it with a reason)
+        var overrun = await CheckOverrunAsync(session.DeviceId, baseEnd, newEnd, req.OverrideReservation, req.OverrideReason, quote: false);
+        if (!overrun.Ok) return overrun.Error!;
 
         var tariff = session.TariffId.HasValue ? await _db.Tariffs.AsNoTracking().FirstOrDefaultAsync(t => t.Id == session.TariffId.Value) : null;
         var extendQuote = tariff != null ? TariffCalculator.QuoteFixed(await PricingAsync(tariff), baseEnd, req.Minutes, _clock.Zone, applyMinimum: false) : null;
@@ -564,7 +741,8 @@ public sealed class SessionService
                 var paid = await PayAsync(user, resolved.Value!, extraCost, req.UseBonus, LedgerTypes.SessionCharge, session, now,
                     $"Продовження сесії на {device?.Hostname ?? "?"} (+{req.Minutes} хв) — {MoneyText.Of(extraCost)} {cur}" +
                     (extraCost < listCost ? $" (знижка {session.DiscountPercent:0.##}%: -{MoneyText.Of(listCost - extraCost)} {cur})" : ""),
-                    HappyHours.PartOrNull(extendQuote, extraCost));
+                    HappyHours.PartOrNull(extendQuote, extraCost),
+                    LedgerMessages.Extend(device?.Hostname ?? "?", req.Minutes, extraCost, session.DiscountPercent, listCost - extraCost));
                 if (!paid.Ok) return paid.Error!;
             }
 
@@ -581,14 +759,17 @@ public sealed class SessionService
             }
             await AuditAsync(AuditActions.SessionExtended, session.Id,
                 $"Session on {device?.Hostname ?? "?"} extended by {req.Minutes} min, {MoneyText.Of(extraCost)} {cur} " + PaidText(resolved.Value),
-                new { device?.Hostname, minutes = req.Minutes, cost = extraCost, player = user?.Username, paymentMethod = resolved.Value, newEndUtc = session.EndUtc });
+                new { device?.Hostname, minutes = req.Minutes, cost = extraCost, player = user?.Username, paymentMethod = resolved.Value, newEndUtc = session.EndUtc },
+                AuditMessages.Extended(device?.Hostname ?? "?", req.Minutes, extraCost, resolved.Value));
             if (extraCost == 0)
             {
                 await AuditAsync(AuditActions.SessionFreeTime, session.Id,
                     $"Free time on {device?.Hostname ?? "?"}: +{req.Minutes} min, worth {MoneyText.Of(value)} {cur}" +
                     (freeReason != null ? $": {freeReason}" : tariff == null ? " (no tariff)" : $" (price 0 {cur})"),
-                    new { device?.Hostname, minutes = req.Minutes, value, reason = freeReason, player = user?.Username });
+                    new { device?.Hostname, minutes = req.Minutes, value, reason = freeReason, player = user?.Username },
+                    AuditMessages.FreeTime(device?.Hostname ?? "?", req.Minutes, null, value, freeReason));
             }
+            if (overrun.Value is { } o) await AuditOverrunAsync(o, device?.Hostname ?? "?", session.Id, newEnd, user?.Username, "An extension");
             await tx.CommitAsync();
         }
 
@@ -624,7 +805,8 @@ public sealed class SessionService
         var left = session.EndUtc.HasValue ? (int)Math.Round((session.EndUtc.Value - now).TotalMinutes) : (int?)null;
         await AuditAsync(AuditActions.SessionPaused, session.Id,
             $"Session on {device?.Hostname ?? "?"} paused" + (left.HasValue ? $" with {left} min left" : ""),
-            new { device?.Hostname, minutesLeft = left, cutoffUtc = session.CutoffUtc });
+            new { device?.Hostname, minutesLeft = left, cutoffUtc = session.CutoffUtc },
+            AuditMessages.Paused(device?.Hostname ?? "?", left));
 
         // Agent: no end time while paused (the countdown stops), then lock
         _devices.EnqueueCommand(session.DeviceId, new EnqueueCommandRequest(CommandTypes.SessionSet, new { endUtc = (DateTimeOffset?)null }));
@@ -666,7 +848,8 @@ public sealed class SessionService
         var device = await _db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == session.DeviceId);
         await AuditAsync(AuditActions.SessionResumed, session.Id,
             $"Session on {device?.Hostname ?? "?"} resumed after {(int)Math.Round(paused.TotalMinutes)} min pause",
-            new { device?.Hostname, pausedMinutes = Math.Round(paused.TotalMinutes, 1), newEndUtc = session.EndUtc });
+            new { device?.Hostname, pausedMinutes = Math.Round(paused.TotalMinutes, 1), newEndUtc = session.EndUtc },
+            AuditMessages.Resumed(device?.Hostname ?? "?", (int)Math.Round(paused.TotalMinutes)));
 
         _devices.EnqueueCommand(session.DeviceId, new EnqueueCommandRequest(CommandTypes.SessionSet, new { endUtc = agentEnd }));
         _devices.EnqueueCommand(session.DeviceId, new EnqueueCommandRequest(CommandTypes.Unlock, null));
@@ -715,7 +898,8 @@ public sealed class SessionService
                 if (quote.Surcharge > 0)
                 {
                     var paid = await PayAsync(user, method!, quote.Surcharge, req.UseBonus, LedgerTypes.SessionCharge, session, now,
-                        $"Доплата за перехід {plan.FromHostname} → {quote.TargetHostname} — {MoneyText.Of(quote.Surcharge)} {cur}");
+                        $"Доплата за перехід {plan.FromHostname} → {quote.TargetHostname} — {MoneyText.Of(quote.Surcharge)} {cur}",
+                        message: LedgerMessages.Transfer(plan.FromHostname, quote.TargetHostname, quote.Surcharge));
                     if (!paid.Ok) return paid.Error!;
                 }
 
@@ -744,7 +928,8 @@ public sealed class SessionService
                 (quote.Surcharge > 0 ? $", price difference {MoneyText.Of(quote.Surcharge)} {cur} " + PaidText(method) : ", no price difference"),
                 new { from = plan.FromHostname, to = quote.TargetHostname, fromDeviceId, toDeviceId = req.TargetDeviceId,
                       surcharge = quote.Surcharge, basis = quote.Basis, remainingMinutes = quote.RemainingMinutes,
-                      tariff = quote.TargetTariffName, package = quote.TargetPackageName, paymentMethod = method, paused });
+                      tariff = quote.TargetTariffName, package = quote.TargetPackageName, paymentMethod = method, paused },
+                AuditMessages.Transferred(plan.FromHostname, quote.TargetHostname, quote.Surcharge, method));
             if (held.Value is { } overridden)
                 await AuditOverrideAsync(overridden, quote.TargetHostname, session.Id,
                     user?.Username);
@@ -1002,13 +1187,13 @@ public sealed class SessionService
 
     /// <summary>Takes the price from the balances (bonus first) or records a desk payment; one ledger row.</summary>
     private async Task<BillingResult<Charge>> PayAsync(UserEntity? user, string method, decimal amount, bool useBonus, string type,
-        SessionEntity session, DateTimeOffset now, string description, decimal? happyHour = null)
+        SessionEntity session, DateTimeOffset now, string description, decimal? happyHour = null, TextMessage? message = null)
     {
         var entry = new LedgerEntryEntity
         {
             UserId = user?.Id, Type = type, Method = method, Amount = amount, HappyHourAmount = happyHour,
             SessionId = session.Id, PackageId = session.PackageId, DeviceId = session.DeviceId, Description = description
-        };
+        }.Say(message);
         var charge = Charge.None;
         if (method == PaymentMethods.Balance)
         {

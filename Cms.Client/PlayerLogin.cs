@@ -41,6 +41,7 @@ public static class LoginMessages
             "player_has_debt" => t.PlayerHasDebt,
             "player_busy" => LauncherTexts.Format(t.PlayerBusy, r.FirstArg ?? "?"),
             "pc_reserved" => LauncherTexts.Format(t.PcReserved, ReservationNotice.CleanName(r.Arg(0)), r.Arg(1) ?? "?"),
+            "session_into_reservation" => LauncherTexts.Format(t.PcReservedLater, r.Arg(1) ?? "?", r.Arg(3) ?? "0"),
             "pc_event" => LauncherTexts.Format(t.PcEvent, EventNotice.CleanName(r.Arg(0)), r.Arg(1) ?? "?"),
             "device_busy" => t.DeviceBusy,
             "no_tariff" => t.NoTariff,

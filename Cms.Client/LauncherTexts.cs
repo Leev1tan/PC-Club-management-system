@@ -45,6 +45,8 @@ public sealed class LauncherTexts
     public required string AgentUnavailable { get; init; }
     public required string SessionGone { get; init; }
     public required string PcReserved { get; init; }
+    /// <summary>A later reservation of this PC: {0} its start (club time), {1} the most minutes a session may take now.</summary>
+    public required string PcReservedLater { get; init; }
     /// <summary>On the lock screen while the PC is held for a reservation: name, club time.</summary>
     public required string ReservedFor { get; init; }
     /// <summary>A login on a PC booked for an event: event name, club time.</summary>
@@ -190,6 +192,7 @@ public sealed class LauncherTexts
         AgentUnavailable = "Агент ПК не відповідає. Вхід зараз неможливий, зверніться до адміністратора.",
         SessionGone = "Сесію вже завершено.",
         PcReserved = "Цей ПК заброньовано для {0} на {1}. Увійти може лише гравець броні; зверніться до адміністратора.",
+        PcReservedLater = "Цей ПК заброньовано на {0}. Оберіть не більше {1} хв або інший ПК.",
         ReservedFor = "> ЗАБРОНЬОВАНО ДЛЯ {0} НА {1}",
         PcEvent = "Цей ПК зайнятий для події «{0}» о {1}. Гравці події грають з початку події; зверніться до адміністратора.",
         EventAt = "> ПОДІЯ «{0}» О {1}",
@@ -318,6 +321,7 @@ public sealed class LauncherTexts
         AgentUnavailable = "The PC agent does not answer. Login is not possible now; ask the staff.",
         SessionGone = "The session has already ended.",
         PcReserved = "This PC is reserved for {0} at {1}. Only the player of the reservation can log in; ask the staff.",
+        PcReservedLater = "This PC is reserved at {0}. Choose at most {1} min or another PC.",
         ReservedFor = "> RESERVED FOR {0} AT {1}",
         PcEvent = "This PC is booked for the event «{0}» at {1}. The players of the event play from its start; ask the staff.",
         EventAt = "> EVENT «{0}» AT {1}",

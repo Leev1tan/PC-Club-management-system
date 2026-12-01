@@ -104,3 +104,26 @@ public sealed class FixedTimeProvider : TimeProvider
 
     public void Advance(TimeSpan by) => UtcNow += by;
 }
+
+/// <summary>Club dates of a filter (yyyy-MM-dd, both inclusive) as a UTC range: [from 00:00, the day after to 00:00) in club time.</summary>
+public static class ClubDates
+{
+    /// <summary>Null for a bad value, a "to" before "from" or more than <paramref name="maxDays"/> days; a missing date stays open.</summary>
+    public static (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc)? Range(string? from, string? to, ClubClock clock, int maxDays)
+    {
+        DateOnly? f = null, t = null;
+        if (!string.IsNullOrWhiteSpace(from))
+        {
+            if (!DateOnly.TryParseExact(from.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)) return null;
+            f = d;
+        }
+        if (!string.IsNullOrWhiteSpace(to))
+        {
+            if (!DateOnly.TryParseExact(to.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)) return null;
+            t = d;
+        }
+        if (f.HasValue && t.HasValue && (t < f || t.Value.DayNumber - f.Value.DayNumber >= maxDays)) return null;
+        return (f.HasValue ? ClubTimeZone.LocalToUtc(f.Value.ToDateTime(TimeOnly.MinValue), clock.Zone) : null,
+            t.HasValue ? ClubTimeZone.LocalToUtc(t.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), clock.Zone) : null);
+    }
+}

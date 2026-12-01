@@ -40,6 +40,23 @@ public class UsersController : ControllerBase
         }));
     }
 
+    /// <summary>
+    /// The player search of the dialogs (front desk): at least 2 characters; at most 20 players whose nickname or name
+    /// contains the text in any case. Nicknames that start with the text come first, then names that start with it.
+    /// Players have no phone number or card number, so the search does not look for them.
+    /// </summary>
+    [HttpGet("search")]
+    public async Task<ActionResult<IEnumerable<UserView>>> Search([FromQuery] string? q, [FromQuery] int take = PlayerSearch.MaxResults)
+    {
+        var text = (q ?? string.Empty).Trim();
+        if (text.Length < PlayerSearch.MinLength)
+            return BadRequest(new { error = $"Type at least {PlayerSearch.MinLength} characters.", code = "search_too_short", args = new[] { PlayerSearch.MinLength.ToString() } });
+        var ids = await PlayerSearch.FindAsync(_db, text, Math.Clamp(take, 1, PlayerSearch.MaxResults));
+        var users = await _db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id);
+        return Ok(ids.Where(users.ContainsKey).Select(id => users[id])
+            .Select(u => new UserView(u.Id, u.Username, u.DisplayName, u.Balance, u.BonusPoints, u.CreatedUtc, u.Debt)));
+    }
+
     /// <summary>The loyalty tier of a player now: spend of the period, the tier, the next tier and how much is missing.</summary>
     [HttpGet("{id:guid}/loyalty")]
     public async Task<ActionResult<PlayerLoyaltyView>> LoyaltyOf(Guid id)
@@ -175,7 +192,7 @@ public class UsersController : ControllerBase
             {
                 UserId = id, Type = LedgerTypes.TopUp, Method = method, Amount = req.Amount,
                 BalanceDelta = req.Amount, DeskAmount = req.Amount, Description = description
-            }, Actor, now);
+            }.Say(string.IsNullOrWhiteSpace(req.Description) ? LedgerMessages.TopUp(req.Amount) : null), Actor, now);
             if (bonus > 0)
             {
                 await Wallet.CreditAsync(_db, id, 0m, bonus);
@@ -184,7 +201,7 @@ public class UsersController : ControllerBase
                 {
                     UserId = id, Type = LedgerTypes.BonusAccrual, Method = PaymentMethods.None, Amount = bonus, BonusDelta = bonus,
                     Description = $"Кешбек {cashback.Percent:0.##}% за поповнення {MoneyText.Of(req.Amount)} {cur}"
-                }, Actor, now);
+                }.Say(LedgerMessages.Cashback(cashback.Percent, req.Amount)), Actor, now);
             }
             if (tierBonus > 0)
             {
@@ -193,7 +210,7 @@ public class UsersController : ControllerBase
                 {
                     UserId = id, Type = LedgerTypes.BonusAccrual, Method = PaymentMethods.None, Amount = tierBonus, BonusDelta = tierBonus,
                     Description = $"Бонус рівня {tier!.Name} {tier.TopUpBonusPercent:0.##}% за поповнення {MoneyText.Of(req.Amount)} {cur}"
-                }, Actor, now);
+                }.Say(LedgerMessages.TierBonus(tier.Name, tier.TopUpBonusPercent, req.Amount)), Actor, now);
             }
             await _audit.WriteAsync(AuditActions.PlayerTopUp, "player", id,
                 $"Balance top-up +{MoneyText.Of(req.Amount)} {cur} ({method})" + (bonus > 0 ? $", cashback +{MoneyText.Of(bonus)} {cur} bonus" : "") +
@@ -236,7 +253,7 @@ public class UsersController : ControllerBase
                 UserId = id, Type = LedgerTypes.Refund, Method = method, Amount = req.Amount,
                 BalanceDelta = -req.Amount, DeskAmount = -req.Amount, Reason = reason,
                 Description = $"Повернення {MoneyText.Of(req.Amount)} {cur} ({(method == PaymentMethods.Card ? "на картку" : "готівкою")}): {reason}"
-            }, Actor, now);
+            }.Say(LedgerMessages.Refund(req.Amount, method, reason)), Actor, now);
             var taken = reversal > 0 ? await Wallet.TakeBonusUpToAsync(_db, id, reversal) : 0m;
             if (taken > 0)
             {
@@ -244,7 +261,7 @@ public class UsersController : ControllerBase
                 {
                     UserId = id, Type = LedgerTypes.BonusReversal, Method = PaymentMethods.None, Amount = taken, BonusDelta = -taken,
                     Reason = reason, Description = $"Скасування кешбеку за повернені {MoneyText.Of(req.Amount)} {cur}"
-                }, Actor, now);
+                }.Say(LedgerMessages.CashbackReversal(req.Amount)), Actor, now);
             }
             await _audit.WriteAsync(AuditActions.PlayerRefund, "player", id,
                 $"Refund {MoneyText.Of(req.Amount)} {cur} ({method}): {reason}" + (taken > 0 ? $"; cashback -{MoneyText.Of(taken)} {cur} bonus" : ""),
@@ -288,7 +305,7 @@ public class UsersController : ControllerBase
                 UserId = id, Type = LedgerTypes.Adjustment, Method = PaymentMethods.None, Amount = amount,
                 BalanceDelta = bonus ? 0m : req.Amount, BonusDelta = bonus ? req.Amount : 0m, Reason = reason,
                 Description = $"Коригування {(bonus ? "бонусів" : "балансу")} {MoneyText.Signed(req.Amount)} {cur}: {reason}"
-            }, Actor, now);
+            }.Say(LedgerMessages.Adjust(bonus, req.Amount, reason)), Actor, now);
             await _audit.WriteAsync(bonus ? AuditActions.PlayerBonusAdjusted : AuditActions.PlayerBalanceAdjusted, "player", id,
                 $"{(bonus ? "Bonus" : "Balance")} correction {MoneyText.Signed(req.Amount)} {cur}: {reason}", new { amount = req.Amount, target = bonus ? "bonus" : "balance", reason });
             await tx.CommitAsync();
@@ -324,7 +341,7 @@ public class UsersController : ControllerBase
                 UserId = id, Type = LedgerTypes.DebtPayment, Method = method, Amount = req.Amount, DebtDelta = -req.Amount,
                 BalanceDelta = fromBalance ? -req.Amount : 0m, DeskAmount = fromBalance ? 0m : req.Amount,
                 Description = $"Сплата боргу {MoneyText.Of(req.Amount)} {cur} ({(fromBalance ? "з балансу" : method == PaymentMethods.Card ? "карткою" : "готівкою")})"
-            }, Actor, now);
+            }.Say(LedgerMessages.DebtPay(req.Amount, fromBalance ? PaymentMethods.Balance : method ?? PaymentMethods.Cash)), Actor, now);
             var left = await Wallet.GetAccountsAsync(_db, id);
             await _audit.WriteAsync(AuditActions.PlayerDebtPaid, "player", id, $"Debt paid: {MoneyText.Of(req.Amount)} {cur} ({method}), {MoneyText.Of(left?.Debt)} {cur} left",
                 new { amount = req.Amount, method, debtLeft = left?.Debt });
@@ -357,7 +374,7 @@ public class UsersController : ControllerBase
             {
                 UserId = id, Type = LedgerTypes.DebtWriteOff, Method = PaymentMethods.None, Amount = req.Amount, DebtDelta = -req.Amount,
                 Reason = reason, Description = $"Списання боргу {MoneyText.Of(req.Amount)} {cur}: {reason}"
-            }, Actor, now);
+            }.Say(LedgerMessages.DebtWriteOff(req.Amount, reason)), Actor, now);
             await _audit.WriteAsync(AuditActions.PlayerDebtWrittenOff, "player", id, $"Debt written off: {MoneyText.Of(req.Amount)} {cur}: {reason}",
                 new { amount = req.Amount, reason });
             await tx.CommitAsync();
@@ -445,6 +462,9 @@ public record LedgerEntryView(
     public decimal? DebtAfter { get; init; }
     /// <summary>Bar receipt of a bar sale or refund.</summary>
     public long? SaleId { get; init; }
+    /// <summary>The description as a key and arguments for the admin UI (null in older rows: show Description).</summary>
+    public string? MessageKey { get; init; }
+    public string? MessageArgs { get; init; }
 
     public static LedgerEntryView From(LedgerEntryEntity l) => new(
         l.Id, l.CreatedUtc, l.UserId, l.Type, l.Method, l.Amount, l.BalanceDelta, l.BonusDelta, l.DeskAmount,
@@ -453,7 +473,9 @@ public record LedgerEntryView(
         ShiftId = l.ShiftId,
         SaleId = l.SaleId,
         DebtDelta = l.DebtDelta,
-        DebtAfter = l.DebtAfter
+        DebtAfter = l.DebtAfter,
+        MessageKey = l.MessageKey,
+        MessageArgs = l.MessageArgs
     };
 }
 /// <summary>Debt: unpaid post-paid time on the player account (0 = none).</summary>
@@ -465,3 +487,42 @@ public record UserView(Guid Id, string Username, string DisplayName, decimal Bal
 /// <summary>Enabled: the club uses tiers; Spend: real money spent in the last PeriodDays; ToNext: still to spend for Next.</summary>
 public record PlayerLoyaltyView(bool Enabled, int PeriodDays, decimal Spend, LoyaltyTier? Tier, LoyaltyTier? Next, decimal ToNext);
 public record TransactionView(Guid Id, Guid UserId, decimal Amount, string Type, string? Description, DateTimeOffset CreatedUtc);
+
+/// <summary>
+/// Players whose nickname or name contains a text, in any case (Cyrillic too). PostgreSQL: ILIKE in the database; SQLite
+/// (single-PC installs) compares in memory, because its LIKE folds only ASCII letters.
+/// </summary>
+public static class PlayerSearch
+{
+    public const int MinLength = 2;
+    public const int MaxResults = 20;
+    private const int Candidates = 500;
+
+    /// <summary>Ids of at most <paramref name="take"/> matching players: nicknames that start with the text first, then names, then the rest.</summary>
+    public static async Task<List<Guid>> FindAsync(CmsDbContext db, string text, int take, CancellationToken ct = default)
+    {
+        var lower = text.Trim().ToLowerInvariant();
+        List<(Guid Id, string Username, string DisplayName)> rows;
+        if (db.Database.IsNpgsql())
+        {
+            var pattern = "%" + lower.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            rows = (await db.Users.AsNoTracking()
+                    .Where(u => EF.Functions.ILike(u.Username, pattern, "\\") || EF.Functions.ILike(u.DisplayName, pattern, "\\"))
+                    .OrderBy(u => u.Username).Take(Candidates).Select(u => new { u.Id, u.Username, u.DisplayName }).ToListAsync(ct))
+                .Select(u => (u.Id, u.Username, u.DisplayName)).ToList();
+        }
+        else
+        {
+            rows = (await db.Users.AsNoTracking().Select(u => new { u.Id, u.Username, u.DisplayName }).ToListAsync(ct))
+                .Where(u => u.Username.ToLowerInvariant().Contains(lower) || u.DisplayName.ToLowerInvariant().Contains(lower))
+                .Select(u => (u.Id, u.Username, u.DisplayName)).ToList();
+        }
+        return rows
+            .OrderBy(u => u.Username.ToLowerInvariant().StartsWith(lower, StringComparison.Ordinal) ? 0 : u.DisplayName.ToLowerInvariant().StartsWith(lower, StringComparison.Ordinal) ? 1 : 2)
+            .ThenBy(u => u.Username, StringComparer.Ordinal)
+            .Take(take).Select(u => u.Id).ToList();
+    }
+
+    /// <summary>Ids of all players (at most 2000) that match: the filter of the sessions tab.</summary>
+    public static Task<List<Guid>> AllAsync(CmsDbContext db, string text, CancellationToken ct = default) => FindAsync(db, text, 2000, ct);
+}

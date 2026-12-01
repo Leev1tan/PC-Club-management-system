@@ -33,4 +33,12 @@ public sealed class ReservationNoticeTests
         Assert.Equal("19:30", res.Arg(1));
         Assert.Null(res.Arg(5));
     }
+
+    [Fact]
+    public void A_login_that_would_run_into_a_later_reservation_says_when_and_how_many_minutes_are_left()
+    {
+        var res = new PipeResponse(409, "{\"code\":\"session_into_reservation\",\"args\":[\"kozak_pro\",\"19:30\",\"19:15\",\"45\",\"12\"]}");
+        Assert.Equal("This PC is reserved at 19:30. Choose at most 45 min or another PC.", LoginMessages.For(res, LauncherTexts.En));
+        Assert.Equal("Цей ПК заброньовано на 19:30. Оберіть не більше 45 хв або інший ПК.", LoginMessages.For(res, LauncherTexts.Uk));
+    }
 }

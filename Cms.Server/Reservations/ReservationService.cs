@@ -26,6 +26,9 @@ public static class ReservationErrors
     public static readonly BillingError ZoneEmpty = new("zone_no_pcs", "The zone has no approved PC.", Conflict);
     public static readonly BillingError PcReserved = new("pc_reserved", "This PC is reserved for {0} at {1}. Check in the reservation, or a manager overrides the hold.", Conflict);
     public static readonly BillingError OverrideNeedsManager = new("override_needs_manager", "Only the owner or a manager can override a reservation hold.", StatusCodes.Status403Forbidden);
+    /// <summary>Args: name, start of the reservation (club time), the latest end (club time), the most minutes, the reservation id.</summary>
+    public static readonly BillingError SessionIntoReservation = new("session_into_reservation",
+        "This PC is reserved for {0} at {1}: the session may run until {2} at the latest ({3} min). A manager can override it with a reason.", Conflict);
     public static readonly BillingError NotOpen = new("reservation_not_open", "The reservation is {0}; this is not possible now.", Conflict);
     public static readonly BillingError NotYet = new("reservation_not_yet", "Check-in starts at {0} ({1} min before the start).", Conflict);
     public static readonly BillingError TooLate = new("reservation_too_late", "The grace period ended at {0}: the reservation is a no-show.", Conflict);
@@ -53,13 +56,16 @@ public sealed record UpdateReservationRequest(Guid? DeviceId, Guid? ZoneId, stri
 /// for an any-PC reservation (default: the held PC or a free one).
 /// </summary>
 public sealed record CheckInRequest(Guid? DeviceId = null, string? Mode = null, int? Minutes = null, Guid? PackageId = null,
-    string? PaymentMethod = null, bool UseBonus = true);
+    string? PaymentMethod = null, bool UseBonus = true, bool OverrideReservation = false, string? OverrideReason = null);
 public sealed record ReasonRequest(string? Reason = null);
 public sealed record ConfirmReservationRequest(Guid? DeviceId = null);
 public sealed record ReservationJobResult(int NoShows, int Expired, int Assigned, int Erased);
 
 /// <summary>The hold of a PC: the confirmed reservation it is kept for now. Name = nickname or first name only.</summary>
 public sealed record ReservationHold(long Id, Guid? UserId, string Name, DateTimeOffset StartUtc, string StartLocal);
+
+/// <summary>The next confirmed reservation of a PC: its start and the start of its hold (HoldUtc).</summary>
+public sealed record NextHold(long Id, Guid? UserId, string Name, DateTimeOffset StartUtc, DateTimeOffset HoldUtc, string StartLocal);
 
 public static class ReservationHolds
 {
@@ -81,6 +87,31 @@ public static class ReservationHolds
         if (hold == null) return null;
         var username = hold.UserId.HasValue ? await db.Users.AsNoTracking().Where(u => u.Id == hold.UserId).Select(u => u.Username).FirstOrDefaultAsync(ct) : null;
         return new ReservationHold(hold.Id, hold.UserId, ReservationService.PublicName(hold, username), hold.StartUtc, clock.ToLocal(hold.StartUtc).ToString("HH:mm", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// The first confirmed reservation of the PC (for this PC, or any-PC and assigned to it) whose hold begins before
+    /// <paramref name="until"/> and whose grace period has not ended, except the ids in <paramref name="except"/>.
+    /// A session or an extension must end before that hold (SessionService).
+    /// </summary>
+    public static async Task<NextHold?> NextAsync(CmsDbContext db, Guid deviceId, ClubClock clock, DateTimeOffset until,
+        IReadOnlyCollection<long>? except = null, CancellationToken ct = default)
+    {
+        var settings = await ReservationSettings.LoadAsync(db, ct);
+        var now = clock.UtcNow;
+        var from = ReservationService.DayOf(now, clock) - 1;
+        var to = ReservationService.DayOf(until.AddMinutes(settings.HoldMinutes), clock) + 1;
+        var rows = await db.Reservations.AsNoTracking()
+            .Where(r => r.Status == ReservationStatuses.Confirmed && (r.DeviceId == deviceId || r.AssignedDeviceId == deviceId)
+                        && r.StartDay >= from && r.StartDay <= to)
+            .ToListAsync(ct);
+        var next = rows.Where(r => (except == null || !except.Contains(r.Id)) && r.StartUtc.AddMinutes(settings.GraceMinutes) > now
+                                   && r.StartUtc.AddMinutes(-settings.HoldMinutes) < until)
+            .OrderBy(r => r.StartUtc).FirstOrDefault();
+        if (next == null) return null;
+        var username = next.UserId.HasValue ? await db.Users.AsNoTracking().Where(u => u.Id == next.UserId).Select(u => u.Username).FirstOrDefaultAsync(ct) : null;
+        return new NextHold(next.Id, next.UserId, ReservationService.PublicName(next, username), next.StartUtc, next.StartUtc.AddMinutes(-settings.HoldMinutes),
+            clock.ToLocal(next.StartUtc).ToString("HH:mm", CultureInfo.InvariantCulture));
     }
 
     public static bool IsHeld(ReservationEntity r, DateTimeOffset now, ReservationSettings settings) =>
@@ -125,6 +156,9 @@ public sealed class ReservationService
 
     /// <summary>Owner or Manager at a check-in: may give free time like at a start.</summary>
     public bool CanGiveFreeTime { get; init; }
+
+    /// <summary>Owner or Manager at a check-in: may let the session run into the hold of a later reservation (with a reason).</summary>
+    public bool CanOverrideReservation { get; init; }
 
     public static int DayOf(DateTimeOffset utc, ClubClock clock) => DateOnly.FromDateTime(clock.ToLocal(utc).DateTime).DayNumber;
 
@@ -347,7 +381,7 @@ public sealed class ReservationService
                 UserId = user.Id, Type = LedgerTypes.DepositHold, Method = PaymentMethods.Balance, Amount = deposit, BalanceDelta = -deposit,
                 ReservationId = r.Id, DeviceId = r.DeviceId,
                 Description = $"Депозит броні №{r.Id} ({Where(target.Value)}, {Local(r.StartUtc, "dd.MM HH:mm")}) — {MoneyText.Of(deposit)} {cur}"
-            }, _actor, now);
+            }.Say(LedgerMessages.DepositHold(r.Id, target.Value.Pc?.Hostname, target.Value.Zone?.Name, Local(r.StartUtc, "dd.MM HH:mm"), deposit)), _actor, now);
         }
         await AuditAsync(AuditActions.ReservationCreated, r.Id,
             $"Reservation #{r.Id}: {Where(target.Value)}, {Local(r.StartUtc, "dd.MM HH:mm")}-{Local(r.EndUtc)} for {Who(user, r.Source)}" +
@@ -601,7 +635,8 @@ public sealed class ReservationService
         var r = await _db.Reservations.FirstOrDefaultAsync(x => x.Id == id);
         if (r == null) return ReservationErrors.NotFoundError;
         if (r.Status is not (ReservationStatuses.Confirmed or ReservationStatuses.Requested)) return ReservationErrors.NotOpen.With(r.Status);
-        var returned = await ReleaseDepositAsync(r, DepositStatuses.Returned, $"Депозит броні №{r.Id} повернуто на баланс: бронь скасовано — {MoneyText.Of(r.Deposit)} {cur}", now);
+        var returned = await ReleaseDepositAsync(r, DepositStatuses.Returned, $"Депозит броні №{r.Id} повернуто на баланс: бронь скасовано — {MoneyText.Of(r.Deposit)} {cur}", now,
+            LedgerMessages.Deposit("l.deposit_returned_cancel", r.Id, r.Deposit));
         r.Status = ReservationStatuses.Cancelled;
         r.CancelReason = why;
         r.UpdatedUtc = now;
@@ -614,7 +649,7 @@ public sealed class ReservationService
     }
 
     /// <summary>A held deposit back on the real balance (deposit_release). Returns the amount (0 when none was held).</summary>
-    private async Task<decimal> ReleaseDepositAsync(ReservationEntity r, string status, string description, DateTimeOffset now)
+    private async Task<decimal> ReleaseDepositAsync(ReservationEntity r, string status, string description, DateTimeOffset now, TextMessage? message = null)
     {
         if (r.DepositStatus != DepositStatuses.Held || r.Deposit <= 0 || !r.UserId.HasValue) return 0m;
         await Wallet.CreditAsync(_db, r.UserId.Value, r.Deposit);
@@ -622,12 +657,61 @@ public sealed class ReservationService
         {
             UserId = r.UserId, Type = LedgerTypes.DepositRelease, Method = PaymentMethods.Balance, Amount = r.Deposit, BalanceDelta = r.Deposit,
             ReservationId = r.Id, DeviceId = r.DeviceId ?? r.AssignedDeviceId, Description = description
-        }, _actor, now);
+        }.Say(message), _actor, now);
         r.DepositStatus = status;
         return r.Deposit;
     }
 
     // ===== Check-in =====
+
+    /// <summary>The checks of a check-in (status, window, the PC): the PC to start the session on.</summary>
+    private async Task<BillingResult<Guid>> CheckInPcAsync(ReservationEntity r, CheckInRequest req, DateTimeOffset now, ReservationSettings settings)
+    {
+        if (r.Status != ReservationStatuses.Confirmed) return ReservationErrors.NotOpen.With(r.Status);
+        var holdStart = r.StartUtc.AddMinutes(-settings.HoldMinutes);
+        if (now < holdStart) return ReservationErrors.NotYet.With(Local(holdStart), settings.HoldMinutes);
+        if (now >= r.StartUtc.AddMinutes(settings.GraceMinutes)) return ReservationErrors.TooLate.With(Local(r.StartUtc.AddMinutes(settings.GraceMinutes)));
+        if (r.DeviceId.HasValue)
+        {
+            if (req.DeviceId.HasValue && req.DeviceId != r.DeviceId) return ReservationErrors.PcFixed.With(await HostAsync(r.DeviceId.Value));
+            return BillingResult<Guid>.Success(r.DeviceId.Value);
+        }
+        return await PickPcAsync(r, req.DeviceId ?? r.AssignedDeviceId, now, settings, strict: req.DeviceId.HasValue);
+    }
+
+    /// <summary>The session start of a check-in (mode minutes, package, open or balance), the same for the quote and the check-in.</summary>
+    private static StartSessionRequest StartOf(ReservationEntity r, Guid pc, CheckInRequest req, out string mode)
+    {
+        mode = (req.Mode ?? "minutes").Trim().ToLowerInvariant();
+        return mode switch
+        {
+            "package" => new StartSessionRequest(pc, null, r.UserId, null, req.PackageId, req.PaymentMethod, req.UseBonus),
+            "open" => new StartSessionRequest(pc, null, r.UserId, null, null, req.PaymentMethod, req.UseBonus),
+            "balance" => new StartSessionRequest(pc, null, r.UserId, null, null, PaymentMethods.Balance, req.UseBonus, LimitToBalance: true),
+            _ => new StartSessionRequest(pc, null, r.UserId, req.Minutes ?? r.DurationMinutes, null, req.PaymentMethod, req.UseBonus)
+        } with { OverrideReservation = req.OverrideReservation, OverrideReason = req.OverrideReason };
+    }
+
+    private SessionService SessionsFor(ReservationEntity r) => new(_db, _devices, _clock, _audit, _actor)
+    {
+        CheckInReservationId = r.Id, CheckInEndUtc = r.EndUtc, CanGiveFreeTime = CanGiveFreeTime, CanOverrideReservation = CanOverrideReservation
+    };
+
+    /// <summary>
+    /// The price of a check-in before the check-in (the same checks and the same session start, nothing changes): a held
+    /// deposit goes back onto the balance first, so the quote shows it and the balance after the start.
+    /// </summary>
+    public async Task<BillingResult<StartQuote>> QuoteCheckInAsync(long id, CheckInRequest req)
+    {
+        var settings = await ReservationSettings.LoadAsync(_db);
+        var now = _clock.UtcNow;
+        var r = await _db.Reservations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (r == null) return ReservationErrors.NotFoundError;
+        var pc = await CheckInPcAsync(r, req, now, settings);
+        if (!pc.Ok) return pc.Error!;
+        var deposit = r.DepositStatus == DepositStatuses.Held && r.Deposit > 0 && r.UserId.HasValue ? r.Deposit : 0m;
+        return await SessionsFor(r).QuoteStartAsync(StartOf(r, pc.Value, req, out _), deposit);
+    }
 
     /// <summary>
     /// Starts the session of the reservation by the normal billing rules, from the hold until the grace period
@@ -643,35 +727,14 @@ public sealed class ReservationService
         await LockAsync();
         var r = await _db.Reservations.FirstOrDefaultAsync(x => x.Id == id);
         if (r == null) return ReservationErrors.NotFoundError;
-        if (r.Status != ReservationStatuses.Confirmed) return ReservationErrors.NotOpen.With(r.Status);
-        var holdStart = r.StartUtc.AddMinutes(-settings.HoldMinutes);
-        if (now < holdStart) return ReservationErrors.NotYet.With(Local(holdStart), settings.HoldMinutes);
-        if (now >= r.StartUtc.AddMinutes(settings.GraceMinutes)) return ReservationErrors.TooLate.With(Local(r.StartUtc.AddMinutes(settings.GraceMinutes)));
+        var chosen = await CheckInPcAsync(r, req, now, settings);
+        if (!chosen.Ok) return chosen.Error!;
+        var pc = chosen.Value;
 
-        Guid pc;
-        if (r.DeviceId.HasValue)
-        {
-            if (req.DeviceId.HasValue && req.DeviceId != r.DeviceId) return ReservationErrors.PcFixed.With(await HostAsync(r.DeviceId.Value));
-            pc = r.DeviceId.Value;
-        }
-        else
-        {
-            var chosen = await PickPcAsync(r, req.DeviceId ?? r.AssignedDeviceId, now, settings, strict: req.DeviceId.HasValue);
-            if (!chosen.Ok) return chosen.Error!;
-            pc = chosen.Value;
-        }
-
-        var applied = await ReleaseDepositAsync(r, DepositStatuses.Applied, $"Депозит броні №{r.Id} зараховано на сесію (вхід за бронню) — {MoneyText.Of(r.Deposit)} {cur}", now);
-        var mode = (req.Mode ?? "minutes").Trim().ToLowerInvariant();
-        var start = mode switch
-        {
-            "package" => new StartSessionRequest(pc, null, r.UserId, null, req.PackageId, req.PaymentMethod, req.UseBonus),
-            "open" => new StartSessionRequest(pc, null, r.UserId, null, null, req.PaymentMethod, req.UseBonus),
-            "balance" => new StartSessionRequest(pc, null, r.UserId, null, null, PaymentMethods.Balance, req.UseBonus, LimitToBalance: true),
-            _ => new StartSessionRequest(pc, null, r.UserId, req.Minutes ?? r.DurationMinutes, null, req.PaymentMethod, req.UseBonus)
-        };
-        var sessions = new SessionService(_db, _devices, _clock, _audit, _actor) { CheckInReservationId = r.Id, CanGiveFreeTime = CanGiveFreeTime };
-        var started = await sessions.StartAsync(start);
+        var applied = await ReleaseDepositAsync(r, DepositStatuses.Applied, $"Депозит броні №{r.Id} зараховано на сесію (вхід за бронню) — {MoneyText.Of(r.Deposit)} {cur}", now,
+            LedgerMessages.Deposit("l.deposit_applied", r.Id, r.Deposit));
+        var start = StartOf(r, pc, req, out var mode);
+        var started = await SessionsFor(r).StartAsync(start);
         if (!started.Ok) return started.Error!; // rolled back: the deposit stays held
         r.Status = ReservationStatuses.CheckedIn;
         r.SessionId = started.Value!.Id;
@@ -758,13 +821,14 @@ public sealed class ReservationService
                     UserId = r.UserId, Type = LedgerTypes.DepositKept, Method = PaymentMethods.Balance, Amount = r.Deposit,
                     ReservationId = r.Id, DeviceId = r.DeviceId ?? r.AssignedDeviceId,
                     Description = $"Депозит броні №{r.Id} утримано: гравець не прийшов — {MoneyText.Of(r.Deposit)} {cur}"
-                }, _actor, now, ct);
+                }.Say(LedgerMessages.Deposit("l.deposit_kept", r.Id, r.Deposit)), _actor, now, ct);
                 r.DepositStatus = DepositStatuses.Kept;
                 kept = r.Deposit;
             }
             else
             {
-                returned = await ReleaseDepositAsync(r, DepositStatuses.Returned, $"Депозит броні №{r.Id} повернуто на баланс: гравець не прийшов — {MoneyText.Of(r.Deposit)} {cur}", now);
+                returned = await ReleaseDepositAsync(r, DepositStatuses.Returned, $"Депозит броні №{r.Id} повернуто на баланс: гравець не прийшов — {MoneyText.Of(r.Deposit)} {cur}", now,
+                    LedgerMessages.Deposit("l.deposit_returned_noshow", r.Id, r.Deposit));
             }
         }
         r.Status = ReservationStatuses.NoShow;

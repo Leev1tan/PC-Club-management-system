@@ -131,7 +131,9 @@ public sealed class ReservationTests : IDisposable
         await using var db = _testDb.NewContext();
         At(Local(0, 11, 44));
         Assert.Null(await ReservationHolds.ActiveAsync(db, _std1, _clock));
-        Assert.True((await Sessions(db).StartAsync(new StartSessionRequest(_std1, null, null, 30, PaymentMethod: "cash"))).Ok); // before the hold
+        // Before the hold: a session may run only until the hold begins (11:45), not into it (UX review open 3)
+        Assert.Equal("session_into_reservation", (await Sessions(db).StartAsync(new StartSessionRequest(_std1, null, null, 30, PaymentMethod: "cash"))).Error!.Code);
+        Assert.True((await Sessions(db).StartAsync(new StartSessionRequest(_std1, null, null, 1, PaymentMethod: "cash"))).Ok);
         db.ChangeTracker.Clear();
 
         At(Local(0, 11, 50));

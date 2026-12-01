@@ -53,6 +53,18 @@ public class SessionsController : ControllerBase
     }
 
     /// <summary>
+    /// The price of a start before the start, by the same rules (tariff or package of the zone, happy hour, loyalty
+    /// discount or promo code, payment split, balances after); changes nothing. Errors as for the start (409
+    /// session_into_reservation gives the latest end and the most minutes).
+    /// </summary>
+    [HttpPost("quote")]
+    public async Task<ActionResult<StartQuote>> Quote([FromBody] StartSessionRequest req)
+    {
+        var result = await Service.QuoteStartAsync(req);
+        return result.Ok ? Ok(result.Value) : result.Error!.ToActionResult();
+    }
+
+    /// <summary>
     /// End a session. Open-ended sessions are billed now per segment and time-of-day rule, taken from
     /// the player balances (never below zero); the rest is due at the desk (AmountDue), paid with
     /// deskMethod cash (default) or card, or recorded as the player's debt with deskMethod debt
@@ -132,6 +144,54 @@ public class SessionsController : ControllerBase
         return Ok(await ViewsAsync(sessions));
     }
 
+    /// <summary>
+    /// The sessions tab: newest first, one page (pageSize 1-100) and the total. Filters: status (active, ended), player
+    /// (nickname or name contains), pc (PC name contains), from and to (club dates yyyy-MM-dd of the start, both inclusive).
+    /// </summary>
+    [HttpGet("search")]
+    public async Task<ActionResult<SessionPage>> Search([FromQuery] string? status = null, [FromQuery] string? player = null, [FromQuery] string? pc = null,
+        [FromQuery] string? from = null, [FromQuery] string? to = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 50)
+    {
+        var range = ClubDates.Range(from, to, _clock, 3660);
+        if (range == null) return BillingErrors.BadRange.ToActionResult();
+        var (fromUtc, toUtc) = range.Value;
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(1, page);
+        var q = _db.Sessions.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(s => s.Status == status.Trim().ToLower());
+        if (!string.IsNullOrWhiteSpace(player))
+        {
+            var ids = await PlayerSearch.AllAsync(_db, player);
+            q = q.Where(s => s.UserId != null && ids.Contains(s.UserId.Value));
+        }
+        if (!string.IsNullOrWhiteSpace(pc))
+        {
+            var text = pc.Trim().ToLowerInvariant();
+            var ids = (await _db.Devices.AsNoTracking().Select(d => new { d.Id, d.Hostname }).ToListAsync())
+                .Where(d => d.Hostname.ToLowerInvariant().Contains(text)).Select(d => d.Id).ToList();
+            q = q.Where(s => ids.Contains(s.DeviceId));
+        }
+        int total;
+        List<SessionEntity> rows;
+        if (_db.Database.IsNpgsql())
+        {
+            if (fromUtc.HasValue) q = q.Where(s => s.StartUtc >= fromUtc.Value);
+            if (toUtc.HasValue) q = q.Where(s => s.StartUtc < toUtc.Value);
+            total = await q.CountAsync();
+            rows = await q.OrderByDescending(s => s.StartUtc).ThenByDescending(s => s.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        }
+        else
+        {
+            // SQLite cannot compare or order DateTimeOffset values: the dates and the order are done in memory
+            var all = (await q.ToListAsync())
+                .Where(s => (fromUtc == null || s.StartUtc >= fromUtc) && (toUtc == null || s.StartUtc < toUtc))
+                .OrderByDescending(s => s.StartUtc).ThenByDescending(s => s.Id).ToList();
+            total = all.Count;
+            rows = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        }
+        return Ok(new SessionPage(await ViewsAsync(rows), total, page, pageSize));
+    }
+
     [HttpGet("active")]
     public async Task<ActionResult<IEnumerable<SessionDetailView>>> Active()
     {
@@ -205,12 +265,17 @@ public class SessionsController : ControllerBase
 /// UseBonus: spend the bonus balance first (PC time only).
 /// </summary>
 /// LimitToBalance: an open-ended session of a player that ends when the balances are used up (player login).
-/// OverrideReservation: start on a PC held for a reservation of someone else (Owner, Manager; audited).
+/// OverrideReservation: start on a PC held for a reservation of someone else, or run into the hold of a later reservation
+/// of the PC (Owner, Manager; audited); the second needs OverrideReason (at least 3 characters).
 public record StartSessionRequest(Guid DeviceId, Guid? TariffId, Guid? UserId, int? DurationMinutes,
     Guid? PackageId = null, string? PaymentMethod = null, bool UseBonus = true, string? Reason = null, bool LimitToBalance = false,
-    bool OverrideReservation = false, string? PromoCode = null);
-/// <summary>PaymentMethod as for the start; free needs Owner or Manager and a Reason.</summary>
-public record ExtendSessionRequest(int Minutes, string? PaymentMethod = null, bool UseBonus = true, string? Reason = null);
+    bool OverrideReservation = false, string? PromoCode = null, string? OverrideReason = null);
+/// <summary>
+/// PaymentMethod as for the start; free needs Owner or Manager and a Reason. OverrideReservation with OverrideReason:
+/// the extension may run into the hold of a later reservation of the PC (Owner, Manager; audited).
+/// </summary>
+public record ExtendSessionRequest(int Minutes, string? PaymentMethod = null, bool UseBonus = true, string? Reason = null,
+    bool OverrideReservation = false, string? OverrideReason = null);
 /// <summary>
 /// Open-ended sessions: PaymentMethod balance (default for players: bonus first unless UseBonus = false,
 /// then the real balance; the rest at the desk with DeskMethod cash | card, default cash, or with
@@ -247,6 +312,9 @@ public record SessionDetailView(
     /// <summary>End with deskMethod debt: the part recorded on the player account.</summary>
     public decimal DebtRecorded { get; init; }
 }
+
+/// <summary>One page of the sessions tab (newest first) and the number of all sessions that match the filters.</summary>
+public record SessionPage(IReadOnlyList<SessionDetailView> Items, int Total, int Page, int PageSize);
 
 /// <summary>Today, Week = the last 7 club days, Month = the last 30 club days; Currency = the symbol.</summary>
 public record RevenueSummary(decimal Today, decimal Week, decimal Month, string Currency);

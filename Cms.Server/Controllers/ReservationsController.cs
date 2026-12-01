@@ -35,7 +35,10 @@ public class ReservationsController : ControllerBase
 
     private bool IsManagement => User.IsInRole(StaffRoles.Owner) || User.IsInRole(StaffRoles.Manager);
 
-    private ReservationService Service => new(_db, _devices, _clock, _audit, StaffActor.From(HttpContext?.User)) { CanGiveFreeTime = IsManagement };
+    private ReservationService Service => new(_db, _devices, _clock, _audit, StaffActor.From(HttpContext?.User))
+    {
+        CanGiveFreeTime = IsManagement, CanOverrideReservation = IsManagement
+    };
 
     /// <summary>The day (club date, default today): zones with their PCs, the reservations that touch the day, and the open requests.</summary>
     [HttpGet]
@@ -110,6 +113,14 @@ public class ReservationsController : ControllerBase
         var result = await Service.CheckInAsync(id, req ?? new CheckInRequest());
         if (!result.Ok) return result.Error!.ToActionResult();
         return Ok(await OneAsync(result.Value.Reservation));
+    }
+
+    /// <summary>The price of the check-in before the check-in (the held deposit applied, the balance after); changes nothing.</summary>
+    [HttpPost("{id:long}/check-in-quote")]
+    public async Task<ActionResult<StartQuote>> CheckInQuote(long id, [FromBody] CheckInRequest? req)
+    {
+        var result = await Service.QuoteCheckInAsync(id, req ?? new CheckInRequest());
+        return result.Ok ? Ok(result.Value) : result.Error!.ToActionResult();
     }
 
     [HttpGet("settings")]
