@@ -82,10 +82,12 @@ public static partial class DemoSeeder
                     {
                         if (_wallets[user.Id].Balance < fee) TopUp(user, 200m, PaymentMethods.Cash, holdAt.AddMilliseconds(-10));
                         Post(user, holdAt, LedgerTypes.EventFeeHold, PaymentMethods.Balance, fee, -fee, 0m, 0m,
-                            $"Внесок за участь: подія №1 ({Fmt(start, "dd.MM HH:mm")}) — {MoneyText.Of(fee)} ₴", eventId: id, deviceId: pc.Device.Id);
+                            $"Внесок за участь: подія №1 ({Fmt(start, "dd.MM HH:mm")}) — {MoneyText.Of(fee)} ₴", eventId: id, deviceId: pc.Device.Id,
+                            message: LedgerMessages.EventFeeHold(id, Fmt(start, "dd.MM HH:mm"), fee));
                     }));
                     _playerEvents.Add((end, 1, () => Post(user, end, LedgerTypes.EventFeeKept, PaymentMethods.Balance, fee, 0m, 0m, 0m,
-                        $"Внесок за участь у події №1 — подія відбулася, {MoneyText.Of(fee)} ₴", actor: null, eventId: id, deviceId: pc.Device.Id)));
+                        $"Внесок за участь у події №1 — подія відбулася, {MoneyText.Of(fee)} ₴", actor: null, eventId: id, deviceId: pc.Device.Id,
+                        message: LedgerMessages.EventFee("l.event_fee_kept", id, fee))));
                     var value = TariffCalculator.QuoteFixed(pc.Pricing, start, 240, _zone).Total;
                     Audit(start, null, AuditActions.SessionFreeTime, "session", () => session.Id.ToString(),
                         $"Free time on {pc.Device.Hostname}: event #1 until {Fmt(end, "HH:mm")}, worth {MoneyText.Of(value)} ₴: event #1",

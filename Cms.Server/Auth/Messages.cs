@@ -15,7 +15,7 @@ public static class LedgerMessages
         "l.topup", "l.cashback", "l.tier_bonus", "l.refund", "l.cashback_reversal", "l.adjust_balance", "l.adjust_bonus",
         "l.debt_pay", "l.debt_writeoff",
         "l.deposit_hold_pc", "l.deposit_hold_zone", "l.deposit_returned_cancel", "l.deposit_applied", "l.deposit_kept", "l.deposit_returned_noshow",
-        "l.bar_sale", "l.bar_refund", "l.p.of_shift", "l.order_hold", "l.order_delivered", "l.order_cancelled",
+        "l.bar_sale", "l.bar", "l.bar_refund", "l.p.of_shift", "l.order_hold", "l.order_delivered", "l.order_cancelled",
         "l.event_fee_hold", "l.event_fee_withdrawn", "l.event_fee_cancelled", "l.event_fee_kept", "l.cash_payout",
     };
 
@@ -68,6 +68,8 @@ public static class LedgerMessages
     public static TextMessage Deposit(string key, long id, decimal amount) => TextMessage.Of(key, new { id, amount });
 
     public static TextMessage BarSale(long sale, string items, decimal amount) => TextMessage.Of("l.bar_sale", new { sale, items, amount });
+    /// <summary>A bar sale without the receipt number (rows of the demo seed).</summary>
+    public static TextMessage Bar(string items, decimal amount) => TextMessage.Of("l.bar", new { items, amount });
     public static TextMessage BarRefund(long sale, string items, decimal amount, string reason, long? shift, bool otherShift) =>
         TextMessage.Of("l.bar_refund", new { sale, items, amount, reason, shift }).Plus("l.p.of_shift", otherShift && shift.HasValue);
     public static TextMessage OrderHold(long order, string host, string items, decimal amount) => TextMessage.Of("l.order_hold", new { order, host, items, amount });

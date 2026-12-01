@@ -139,6 +139,8 @@ public static partial class DemoSeeder
             {
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
             }),
+            // The key of a new row (Auth/AuditLogger): the admin UI translates it with the details as the arguments
+            MessageKey = "a." + action,
             Ip = actor == null ? null : "10.3.3.10"
         };
 
@@ -302,7 +304,7 @@ public static partial class DemoSeeder
                 {
                     CreatedUtc = at, Type = LedgerTypes.BarSale, Method = method, Amount = total, DeskAmount = total,
                     Description = $"Бар: {text} — {MoneyText.Of(total)} ₴", ActorId = opener.Id, ActorUsername = opener.Username
-                };
+                }.Say(LedgerMessages.Bar(text, total));
                 LedgerRows.Add(row);
                 RowSale[row] = sale;
             }
@@ -312,7 +314,8 @@ public static partial class DemoSeeder
                 {
                     if (_wallets[player.Id].Balance < total)
                         TopUp(player, Math.Ceiling(total / 100m) * 100m + 100m, PaymentMethods.Cash, at.AddMilliseconds(-10));
-                    RowSale[Post(player, at, LedgerTypes.BarSale, PaymentMethods.Balance, total, -total, 0m, 0m, $"Бар: {text} — {MoneyText.Of(total)} ₴", actor: opener.Username)] = sale;
+                    RowSale[Post(player, at, LedgerTypes.BarSale, PaymentMethods.Balance, total, -total, 0m, 0m, $"Бар: {text} — {MoneyText.Of(total)} ₴", actor: opener.Username,
+                        message: LedgerMessages.Bar(text, total))] = sale;
                 }));
             }
             return sale;
@@ -355,7 +358,8 @@ public static partial class DemoSeeder
             LedgerRows.Add(new LedgerEntryEntity
             {
                 CreatedUtc = at, Type = LedgerTypes.CashPayout, Method = PaymentMethods.Cash, Amount = 300m, DeskAmount = -300m, Reason = reason,
-                Description = $"Виплата з каси 300 ₴: {reason}", ActorId = Manager.Id, ActorUsername = Manager.Username
+                Description = $"Виплата з каси 300 ₴: {reason}", ActorId = Manager.Id, ActorUsername = Manager.Username,
+                MessageKey = "l.cash_payout", MessageArgs = LedgerMessages.CashPayout(300m, reason).ArgsJson()
             });
             Audit(at, Manager, AuditActions.ShiftCashPayout, "shift", () => ShiftAt(at)?.Id.ToString(), $"Cash payout 300 ₴: {reason}", new { amount = 300m, reason });
         }
@@ -382,14 +386,15 @@ public static partial class DemoSeeder
             session.PaymentMethod = PaymentMethods.Debt;
             var opener = WindowAt(stop)?.Opener ?? Cashier;
             _playerEvents.Add((stop, 1, () => Post(ghost, stop, LedgerTypes.SessionCharge, PaymentMethods.Debt, cost, 0m, 0m, 0m,
-                $"Сесія на {pc.Device.Hostname} (145 хв) — {MoneyText.Of(cost)} ₴ у борг", session, actor: opener.Username, debtDelta: cost)));
+                $"Сесія на {pc.Device.Hostname} (145 хв) — {MoneyText.Of(cost)} ₴ у борг", session, actor: opener.Username, debtDelta: cost,
+                message: LedgerMessages.SessionEnd("debt", pc.Device.Hostname, 145, cost, 0m))));
             Audit(stop, opener, AuditActions.PlayerDebtRecorded, "player", () => ghost.Id.ToString(),
                 $"Debt {MoneyText.Of(cost)} ₴ recorded: post-paid session on {pc.Device.Hostname} not paid", new { amount = cost, device = pc.Device.Hostname });
 
             var open = _windows[^1];
             var payAt = open.Start + (_now - open.Start) / 2;
             _playerEvents.Add((payAt, 1, () => Post(ghost, payAt, LedgerTypes.DebtPayment, PaymentMethods.Cash, 60m, 0m, 0m, 60m,
-                "Сплата боргу 60 ₴ (готівкою)", actor: Cashier.Username, debtDelta: -60m)));
+                "Сплата боргу 60 ₴ (готівкою)", actor: Cashier.Username, debtDelta: -60m, message: LedgerMessages.DebtPay(60m, PaymentMethods.Cash))));
             Audit(payAt, Cashier, AuditActions.PlayerDebtPaid, "player", () => ghost.Id.ToString(), $"Debt paid: 60 ₴ (cash), {MoneyText.Of(cost - 60m)} ₴ left",
                 new { amount = 60m, method = "cash", debtLeft = cost - 60m });
         }
