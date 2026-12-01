@@ -280,7 +280,7 @@ public sealed class EventService
                     UserId = user.Id, Type = LedgerTypes.EventFeeHold, Method = PaymentMethods.Balance, Amount = e.EntryFee, BalanceDelta = -e.EntryFee,
                     EventId = id, DeviceId = seats[i].Id,
                     Description = $"Внесок за участь: подія №{id} ({Local(e.StartUtc, "dd.MM HH:mm")}) — {MoneyText.Of(e.EntryFee)} {cur}"
-                }, _actor, now);
+                }.Say(LedgerMessages.EventFeeHold(id, Local(e.StartUtc, "dd.MM HH:mm"), e.EntryFee)), _actor, now);
             }
             _db.EventPlayers.Add(new EventPlayerEntity
             {
@@ -319,7 +319,7 @@ public sealed class EventService
         var reset = await ResetBracketAsync(id);
         if (!reset.Ok) return reset.Error!;
         var players = await _db.EventPlayers.Where(p => p.TeamId == teamId && p.Status == EventMemberStatuses.Active).ToListAsync();
-        var returned = await ReleaseFeesAsync(e, players, $"повернено: команда знялася з події №{id}", now);
+        var returned = await ReleaseFeesAsync(e, players, $"повернено: команда знялася з події №{id}", now, "l.event_fee_withdrawn");
         foreach (var p in players)
         {
             p.Status = EventMemberStatuses.Withdrawn;
@@ -334,7 +334,7 @@ public sealed class EventService
         return BillingResult<EventTeamEntity>.Success(team);
     }
 
-    private async Task<decimal> ReleaseFeesAsync(EventEntity e, IEnumerable<EventPlayerEntity> players, string why, DateTimeOffset now)
+    private async Task<decimal> ReleaseFeesAsync(EventEntity e, IEnumerable<EventPlayerEntity> players, string why, DateTimeOffset now, string messageKey)
     {
         var cur = await _db.CurrencySymbolAsync();
         decimal total = 0;
@@ -345,7 +345,7 @@ public sealed class EventService
             {
                 UserId = p.UserId, Type = LedgerTypes.EventFeeRelease, Method = PaymentMethods.Balance, Amount = p.Fee, BalanceDelta = p.Fee,
                 EventId = e.Id, DeviceId = p.DeviceId, Description = $"Внесок за участь у події №{e.Id} {why} — {MoneyText.Of(p.Fee)} {cur}"
-            }, _actor, now);
+            }.Say(LedgerMessages.EventFee(messageKey, e.Id, p.Fee)), _actor, now);
             p.FeeStatus = EventFeeStatuses.Released;
             total += p.Fee;
         }
@@ -501,7 +501,7 @@ public sealed class EventService
                 {
                     UserId = p.UserId, Type = LedgerTypes.EventFeeKept, Method = PaymentMethods.Balance, Amount = p.Fee,
                     EventId = id, DeviceId = p.DeviceId, Description = $"Внесок за участь у події №{id} — подія відбулася, {MoneyText.Of(p.Fee)} {cur}"
-                }, _actor, now);
+                }.Say(LedgerMessages.EventFee("l.event_fee_kept", id, p.Fee)), _actor, now);
                 p.FeeStatus = EventFeeStatuses.Kept;
                 kept += p.Fee;
             }
@@ -543,7 +543,7 @@ public sealed class EventService
             if (e.Status is not (EventStatuses.Scheduled or EventStatuses.Running)) return EventErrors.NotOpen.With(e.Status);
             wasRunning = e.Status == EventStatuses.Running;
             var players = await _db.EventPlayers.Where(p => p.EventId == id && p.Status == EventMemberStatuses.Active).ToListAsync();
-            var returned = await ReleaseFeesAsync(e, players, "повернено: подію скасовано", now);
+            var returned = await ReleaseFeesAsync(e, players, "повернено: подію скасовано", now, "l.event_fee_cancelled");
             e.Status = EventStatuses.Cancelled;
             e.EndedUtc = now;
             e.CancelReason = why;

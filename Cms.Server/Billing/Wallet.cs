@@ -169,14 +169,25 @@ public static class Wallet
         {
             var b = await ReadAsync(db, userId, ct);
             if (b == null) return null;
-            if (amount == 0) return Charge.None;
-            var fromBonus = purpose == SpendPurpose.PcTime && useBonus ? Math.Min(Math.Max(0m, b.Bonus), amount) : 0m;
-            var fromBalance = amount - fromBonus;
-            if (fromBalance > b.Balance) return null;
-            if (await TryTakeAsync(db, userId, fromBalance, fromBonus, ct)) return new Charge(fromBonus, fromBalance);
+            var split = Split(b.Balance, b.Bonus, amount, purpose, useBonus);
+            if (split == null) return null;
+            if (split.Total == 0) return Charge.None;
+            if (await TryTakeAsync(db, userId, split.FromBalance, split.FromBonus, ct)) return split;
             // the balances changed in between: read them again
         }
         return null;
+    }
+
+    /// <summary>
+    /// How a whole amount is taken from these balances: bonus first (PC time only, when useBonus), the rest from the
+    /// real balance. Null when the balances are too low. The charge and the price quote of a start use this split.
+    /// </summary>
+    public static Charge? Split(decimal balance, decimal bonus, decimal amount, SpendPurpose purpose, bool useBonus)
+    {
+        if (amount <= 0) return Charge.None;
+        var fromBonus = purpose == SpendPurpose.PcTime && useBonus ? Math.Min(Math.Max(0m, bonus), amount) : 0m;
+        var fromBalance = amount - fromBonus;
+        return fromBalance > balance ? null : new Charge(fromBonus, fromBalance);
     }
 
     /// <summary>
@@ -241,6 +252,15 @@ public static class Wallet
 /// <summary>Appends ledger rows (LedgerEntries is append-only, see LedgerGuard).</summary>
 public static class Ledger
 {
+    /// <summary>Sets the message key and arguments of a row (the admin UI translates the description).</summary>
+    public static LedgerEntryEntity Say(this LedgerEntryEntity entry, TextMessage? message)
+    {
+        if (message == null) return entry;
+        entry.MessageKey = message.Key;
+        entry.MessageArgs = message.ArgsJson();
+        return entry;
+    }
+
     /// <summary>
     /// Adds the row and saves. For a player row, BalanceAfter / BonusAfter are read right after the
     /// balance change of the same transaction (the row lock keeps them stable until commit). The row
@@ -269,6 +289,7 @@ public static class Ledger
         entry.ActorId ??= actor?.Id;
         entry.ActorUsername ??= actor?.Username;
         if (entry.Description is { Length: > 500 }) entry.Description = entry.Description[..500];
+        if (entry.MessageKey is { Length: > TextMessage.MaxKeyLength }) entry.MessageKey = entry.MessageKey[..TextMessage.MaxKeyLength];
         if (entry.Reason is { Length: > 300 }) entry.Reason = entry.Reason[..300];
         db.Ledger.Add(entry);
         await db.SaveChangesAsync(ct);

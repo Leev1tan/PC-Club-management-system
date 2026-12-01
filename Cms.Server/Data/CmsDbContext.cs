@@ -237,6 +237,8 @@ public partial class CmsDbContext : DbContext
             entity.Property(e => e.DebtAfter).HasColumnType("decimal(10,2)");
             entity.Property(e => e.HappyHourAmount).HasColumnType("decimal(10,2)");
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.MessageKey).HasMaxLength(Cms.Server.Auth.TextMessage.MaxKeyLength);
+            entity.Property(e => e.MessageArgs).HasMaxLength(Cms.Server.Auth.TextMessage.MaxArgsLength);
             entity.Property(e => e.Reason).HasMaxLength(300);
             entity.Property(e => e.ActorUsername).HasMaxLength(64);
             // Restrict: a player with money history cannot be deleted (rows are never changed: no SET NULL / CASCADE)
@@ -513,6 +515,8 @@ public partial class CmsDbContext : DbContext
             entity.Property(e => e.Ip).HasMaxLength(64);
             entity.Property(e => e.PrevHash).HasMaxLength(64);
             entity.Property(e => e.Hash).HasMaxLength(64);
+            entity.Property(e => e.MessageKey).HasMaxLength(Cms.Server.Auth.TextMessage.MaxKeyLength);
+            entity.Property(e => e.MessageArgs).HasMaxLength(Cms.Server.Auth.TextMessage.MaxArgsLength);
             entity.HasIndex(e => e.Action);
         });
 
@@ -725,6 +729,9 @@ public class LedgerEntryEntity
     public long? EventId { get; set; }
     /// <summary>PC time rows: the part of Amount priced by happy-hour rules (null = none; analytics).</summary>
     public decimal? HappyHourAmount { get; set; }
+    /// <summary>The description as a key for the admin UI (UA / EN) and its arguments as JSON (Auth/TextMessage); null in older rows.</summary>
+    public string? MessageKey { get; set; }
+    public string? MessageArgs { get; set; }
 }
 
 public static class BarOrderStatuses
@@ -1113,6 +1120,12 @@ public class AuditLogEntity
     public string? PrevHash { get; set; }
     /// <summary>SHA-256 (hex) of PrevHash and the canonical content of this row.</summary>
     public string? Hash { get; set; }
+    /// <summary>
+    /// The summary as a key for the admin UI (UA / EN) and its arguments as JSON (Auth/TextMessage); null in rows of older
+    /// versions. The hash of a row with a key covers both (canonical v2, Auth/AuditChain).
+    /// </summary>
+    public string? MessageKey { get; set; }
+    public string? MessageArgs { get; set; }
 }
 
 /// <summary>Club-wide settings that the owner changes at run time (key/value).</summary>
@@ -1148,6 +1161,8 @@ public static class ClubSettingKeys
     public const string Theme = "club.theme";
     /// <summary>Owner accent colour #RRGGBB; missing or empty: the accent of the theme (Branding/ClubBranding).</summary>
     public const string Accent = "club.accent";
+    /// <summary>Receipt refunds: JSON (Pos/RefundSettings: the age from which a refund needs the owner).</summary>
+    public const string Refunds = "pos.refunds";
 }
 
 /// <summary>Shifts:RequireOpenShift (default true): cash and card payments need an open shift.</summary>

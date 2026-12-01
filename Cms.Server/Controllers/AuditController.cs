@@ -37,7 +37,7 @@ public class AuditController : ControllerBase
         }
         var entries = await q.OrderByDescending(e => e.Id).Take(Math.Clamp(take, 1, 500)).ToListAsync();
         return Ok(entries.Select(e => new AuditEntryView(e.Id, e.CreatedUtc, e.ActorUsername, e.ActorRole, e.Action,
-            e.TargetType, e.TargetId, e.Summary, e.DetailsJson, e.Ip) { Hash = e.Hash, PrevHash = e.PrevHash }));
+            e.TargetType, e.TargetId, e.Summary, e.DetailsJson, e.Ip) { Hash = e.Hash, PrevHash = e.PrevHash, MessageKey = e.MessageKey, MessageArgs = e.MessageArgs }));
     }
 
     /// <summary>
@@ -55,4 +55,7 @@ public record AuditEntryView(long Id, DateTimeOffset CreatedUtc, string? ActorUs
     /// <summary>SHA-256 link of the hash chain (see Auth/AuditChain).</summary>
     public string? Hash { get; init; }
     public string? PrevHash { get; init; }
+    /// <summary>The summary as a key and arguments for the admin UI (null in older rows: show Summary).</summary>
+    public string? MessageKey { get; init; }
+    public string? MessageArgs { get; init; }
 }

@@ -145,7 +145,11 @@ public class PlayerPortalController : ControllerBase
         // The last rows of the own account; texts that staff typed (reasons) stay out
         var rows = await _db.Ledger.AsNoTracking().Where(l => l.UserId == id).OrderByDescending(l => l.Id).Take(LedgerRows).ToListAsync();
         var ledger = rows.Select(l => new PortalLedgerLine(l.Id, l.CreatedUtc, l.Type, l.Amount, l.BalanceDelta, l.BonusDelta, l.DebtDelta,
-            l.BalanceAfter, l.BonusAfter, StaffText.Contains(l.Type) ? null : l.Description)).ToList();
+            l.BalanceAfter, l.BonusAfter, StaffText.Contains(l.Type) ? null : l.Description)
+        {
+            MessageKey = StaffText.Contains(l.Type) ? null : l.MessageKey,
+            MessageArgs = StaffText.Contains(l.Type) ? null : l.MessageArgs
+        }).ToList();
 
         var today = DateOnly.FromDateTime(_clock.ToLocal(now).DateTime).DayNumber;
         var reservations = (await _db.Reservations.AsNoTracking().Where(r => r.UserId == id && r.StartDay >= today - 30).ToListAsync())
@@ -170,7 +174,12 @@ public record PlayerPortalStatus(bool Enabled, bool Demo, int SessionMinutes, st
 public record PortalSessionView(string Pc, string? Package, string? Tariff, DateTimeOffset StartUtc, DateTimeOffset? EndUtc, bool Prepaid, bool Paused,
     decimal DiscountPercent);
 public record PortalLedgerLine(long Id, DateTimeOffset CreatedUtc, string Type, decimal Amount, decimal BalanceDelta, decimal BonusDelta, decimal DebtDelta,
-    decimal? BalanceAfter, decimal? BonusAfter, string? Description);
+    decimal? BalanceAfter, decimal? BonusAfter, string? Description)
+{
+    /// <summary>The description as a key and arguments for the page (UA / EN); null in older rows and in rows with a staff text.</summary>
+    public string? MessageKey { get; init; }
+    public string? MessageArgs { get; init; }
+}
 public record PortalReservationView(long Id, string Status, DateTimeOffset StartUtc, DateTimeOffset EndUtc, string? Pc, string? Zone, decimal Deposit);
 public record PlayerPortalView(string Username, string DisplayName, decimal Balance, decimal Bonus, decimal Debt, string? Tier, string Currency,
     string CurrencySymbol, string TimeZone, IReadOnlyList<PortalSessionView> Sessions, IReadOnlyList<PortalLedgerLine> Ledger,

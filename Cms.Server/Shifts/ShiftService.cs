@@ -175,7 +175,7 @@ public sealed class ShiftService
         {
             Type = LedgerTypes.CashPayout, Method = PaymentMethods.Cash, Amount = amount, DeskAmount = -amount,
             ShiftId = id, Reason = why, Description = $"Виплата з каси {MoneyText.Of(amount)} {cur}: {why}"
-        }, _actor, _clock.UtcNow);
+        }.Say(LedgerMessages.CashPayout(amount, why)), _actor, _clock.UtcNow);
         await AuditAsync(AuditActions.ShiftCashPayout, id, $"Cash payout {MoneyText.Of(amount)} {cur} from shift #{id}: {why}", new { amount, reason = why, ledgerRow = row.Id });
         await tx.CommitAsync();
         return BillingResult<LedgerEntryEntity>.Success(row);

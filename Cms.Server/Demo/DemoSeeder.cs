@@ -627,7 +627,8 @@ public static partial class DemoSeeder
             if (plan.Package is { } package)
             {
                 var s = AddSession(pc, plan.Start, plan.End, package.Price, true, package, plan.Terms!.Minutes, user, "ended", cutoffUtc: plan.Terms.CutoffUtc);
-                Pay(s, user, package.Price, LedgerTypes.PackagePurchase, $"Пакет «{package.Name}» на {pc.Device.Hostname} — {MoneyText.Of(package.Price)} ₴");
+                Pay(s, user, package.Price, LedgerTypes.PackagePurchase, $"Пакет «{package.Name}» на {pc.Device.Hostname} — {MoneyText.Of(package.Price)} ₴",
+                    message: LedgerMessages.Package(package.Name, pc.Device.Hostname, package.Price, null, 0m, 0m));
             }
             else if (plan.PostPaid)
             {
@@ -635,14 +636,16 @@ public static partial class DemoSeeder
                 var quote = TariffCalculator.QuotePlayed(new[] { (pc.Pricing, plan.Start, plan.End) }, pc.Pricing, _zone);
                 var cost = quote.Total;
                 var s = AddSession(pc, plan.Start, plan.End, cost, false, null, null, user, "ended");
-                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({(int)Math.Round((plan.End - plan.Start).TotalMinutes)} хв) — {MoneyText.Of(cost)} ₴", quote);
+                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({(int)Math.Round((plan.End - plan.Start).TotalMinutes)} хв) — {MoneyText.Of(cost)} ₴", quote,
+                    LedgerMessages.SessionEnd(user == null ? "desk" : "balance", pc.Device.Hostname, (int)Math.Round((plan.End - plan.Start).TotalMinutes), cost, 0m));
             }
             else
             {
                 var quote = TariffCalculator.QuoteFixed(pc.Pricing, plan.Start, plan.Minutes!.Value, _zone);
                 var cost = quote.Total;
                 var s = AddSession(pc, plan.Start, plan.End, cost, true, null, plan.Minutes, user, "ended");
-                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({plan.Minutes} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote);
+                Pay(s, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({plan.Minutes} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote,
+                    LedgerMessages.Session(pc.Device.Hostname, plan.Minutes!.Value, pc.Tariff.Name, cost, null, 0m, 0m));
             }
         }
 
@@ -678,14 +681,16 @@ public static partial class DemoSeeder
                     var quote = TariffCalculator.QuoteFixed(pc.Pricing, start, 120, _zone);
                     var cost = quote.Total;
                     session = AddSession(pc, start, start.AddMinutes(120), cost, true, null, 120, user, "active", pausedUtc: _now.AddMinutes(-4));
-                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} (120 хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote);
+                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} (120 хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote,
+                        LedgerMessages.Session(pc.Device.Hostname, 120, pc.Tariff.Name, cost, null, 0m, 0m));
                     paused.Add(session.Id);
                     locked = true;
                 }
                 else if (i % 3 == 2 && TryPackage(pc, _now.AddMinutes(-_rng.Next(10, 90)), out var package, out var terms) && terms.EndUtc > _now.AddMinutes(5))
                 {
                     session = AddSession(pc, terms.StartUtc, terms.EndUtc, package.Price, true, package, terms.Minutes, user, "active", cutoffUtc: terms.CutoffUtc);
-                    Pay(session, user, package.Price, LedgerTypes.PackagePurchase, $"Пакет «{package.Name}» на {pc.Device.Hostname} — {MoneyText.Of(package.Price)} ₴");
+                    Pay(session, user, package.Price, LedgerTypes.PackagePurchase, $"Пакет «{package.Name}» на {pc.Device.Hostname} — {MoneyText.Of(package.Price)} ₴",
+                        message: LedgerMessages.Package(package.Name, pc.Device.Hostname, package.Price, null, 0m, 0m));
                 }
                 else
                 {
@@ -696,7 +701,8 @@ public static partial class DemoSeeder
                     var quote = TariffCalculator.QuoteFixed(pc.Pricing, start, duration, _zone);
                     var cost = quote.Total;
                     session = AddSession(pc, start, _now.AddMinutes(remaining), cost, true, null, duration, user, "active");
-                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({duration} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote);
+                    Pay(session, user, cost, LedgerTypes.SessionCharge, $"Сесія на {pc.Device.Hostname} ({duration} хв, {pc.Tariff.Name}) — {MoneyText.Of(cost)} ₴", quote,
+                        LedgerMessages.Session(pc.Device.Hostname, duration, pc.Tariff.Name, cost, null, 0m, 0m));
                 }
                 Reserve(pc, session.StartUtc, _now.AddDays(1));
                 if (user != null) Playing(user, session.StartUtc, _now.AddDays(1));
@@ -745,7 +751,7 @@ public static partial class DemoSeeder
         }
 
         /// <summary>A player pays from the balances (bonus first; topped up first when too low), a guest at the desk.</summary>
-        private void Pay(SessionEntity session, UserEntity? user, decimal amount, string type, string description, PriceQuote? quote = null)
+        private void Pay(SessionEntity session, UserEntity? user, decimal amount, string type, string description, PriceQuote? quote = null, TextMessage? message = null)
         {
             if (amount <= 0) return;
             var at = session.StartUtc;
@@ -758,7 +764,7 @@ public static partial class DemoSeeder
                     CreatedUtc = session.IsPrepaid ? at : session.EndUtc ?? at, Type = type, Method = method, Amount = amount,
                     DeskAmount = amount, SessionId = session.Id, PackageId = session.PackageId, DeviceId = session.DeviceId,
                     Description = description, HappyHourAmount = happyHour
-                });
+                }.Say(message));
                 session.PaymentMethod = method;
                 return;
             }
@@ -774,18 +780,18 @@ public static partial class DemoSeeder
                 (balance, bonus) = _wallets[user.Id];
                 var fromBonus = useBonus ? Math.Min(bonus, amount) : 0m;
                 var fromBalance = amount - fromBonus;
-                Post(user, when, type, PaymentMethods.Balance, amount, -fromBalance, -fromBonus, 0m, description, session).HappyHourAmount = happyHour;
+                Post(user, when, type, PaymentMethods.Balance, amount, -fromBalance, -fromBonus, 0m, description, session, message: message).HappyHourAmount = happyHour;
             }));
         }
 
         private void TopUp(UserEntity user, decimal amount, string method, DateTimeOffset at)
         {
-            Post(user, at, LedgerTypes.TopUp, method, amount, amount, 0m, amount, $"Поповнення балансу +{MoneyText.Of(amount)} ₴");
+            Post(user, at, LedgerTypes.TopUp, method, amount, amount, 0m, amount, $"Поповнення балансу +{MoneyText.Of(amount)} ₴", message: LedgerMessages.TopUp(amount));
             var tier = BonusRules.TierFor(BonusTiers, amount);
             var bonus = BonusRules.CashbackFor(BonusTiers, amount);
             if (bonus > 0)
                 Post(user, at.AddMilliseconds(1), LedgerTypes.BonusAccrual, PaymentMethods.None, bonus, 0m, bonus, 0m,
-                    $"Кешбек {tier!.Percent:0.##}% за поповнення {MoneyText.Of(amount)} ₴");
+                    $"Кешбек {tier!.Percent:0.##}% за поповнення {MoneyText.Of(amount)} ₴", message: LedgerMessages.Cashback(tier.Percent, amount));
         }
 
         private void Refund(UserEntity user, decimal amount, string reason, DateTimeOffset at)
@@ -793,20 +799,20 @@ public static partial class DemoSeeder
             var (balance, _) = _wallets[user.Id];
             if (balance < amount) TopUp(user, 300m, PaymentMethods.Cash, at.AddMilliseconds(-10));
             Post(user, at, LedgerTypes.Refund, PaymentMethods.Cash, amount, -amount, 0m, -amount,
-                $"Повернення {MoneyText.Of(amount)} ₴ (готівкою): {reason}", reason: reason);
+                $"Повернення {MoneyText.Of(amount)} ₴ (готівкою): {reason}", reason: reason, message: LedgerMessages.Refund(amount, PaymentMethods.Cash, reason));
             var reversal = Math.Min(_wallets[user.Id].Bonus, BonusRules.CashbackFor(BonusTiers, amount));
             if (reversal > 0)
                 Post(user, at.AddMilliseconds(1), LedgerTypes.BonusReversal, PaymentMethods.None, reversal, 0m, -reversal, 0m,
-                    $"Скасування кешбеку за повернені {MoneyText.Of(amount)} ₴", reason: reason);
+                    $"Скасування кешбеку за повернені {MoneyText.Of(amount)} ₴", reason: reason, message: LedgerMessages.CashbackReversal(amount));
         }
 
         private void Adjust(UserEntity user, decimal amount, string reason, DateTimeOffset at) =>
             Post(user, at, LedgerTypes.Adjustment, PaymentMethods.None, Math.Abs(amount), amount, 0m, 0m,
-                $"Коригування балансу {MoneyText.Signed(amount)} ₴: {reason}", reason: reason, actor: "demo-manager");
+                $"Коригування балансу {MoneyText.Signed(amount)} ₴: {reason}", reason: reason, actor: "demo-manager", message: LedgerMessages.Adjust(false, amount, reason));
 
         private LedgerEntryEntity Post(UserEntity user, DateTimeOffset at, string type, string method, decimal amount, decimal balanceDelta,
             decimal bonusDelta, decimal desk, string description, SessionEntity? session = null, string? reason = null, string? actor = "demo-cashier",
-            decimal debtDelta = 0m, long? eventId = null, Guid? deviceId = null)
+            decimal debtDelta = 0m, long? eventId = null, Guid? deviceId = null, TextMessage? message = null)
         {
             var (balance, bonus) = _wallets[user.Id];
             balance += balanceDelta;
@@ -821,7 +827,7 @@ public static partial class DemoSeeder
                 DebtDelta = debtDelta, DebtAfter = debt,
                 SessionId = session?.Id, PackageId = session?.PackageId, DeviceId = session?.DeviceId ?? deviceId, EventId = eventId,
                 Description = description, Reason = reason, ActorUsername = actor
-            };
+            }.Say(message);
             LedgerRows.Add(row);
             return row;
         }

@@ -11,7 +11,8 @@ namespace Cms.Server.Auth;
 ///   Hash = SHA-256( PrevHash + "\n" + canonical content of the row ), hex, lower case
 /// where PrevHash is the Hash of the row before it (64 zeros for the first row) and the canonical
 /// content is the JSON array ["v1", CreatedUtc (UTC, microseconds), ActorId, ActorUsername, ActorRole,
-/// Action, TargetType, TargetId, Summary, DetailsJson, Ip]. A changed row breaks its own hash; a
+/// Action, TargetType, TargetId, Summary, DetailsJson, Ip] (a row with a message key: "v2" and the same
+/// fields, then MessageKey and MessageArgs). A changed row breaks its own hash; a
 /// removed or inserted row breaks the link of the next row. Rows are appended one at a time
 /// (PostgreSQL: transaction advisory lock; SQLite: one writer), so the chain stays linear.
 /// Limit: someone with write access to the database can recompute the whole chain; the head hash
@@ -29,12 +30,19 @@ public static class AuditChain
         return new DateTimeOffset(utc.Ticks - utc.Ticks % 10, TimeSpan.Zero);
     }
 
-    public static string Canonical(AuditLogEntity e) => JsonSerializer.Serialize(new[]
+    /// <summary>
+    /// v1: rows without a message key (all rows of versions before 1.0.0-rc.3; their hashes never change).
+    /// v2: rows with a message key: the v1 fields, then MessageKey and MessageArgs, so the hash covers what the UI shows.
+    /// A key removed from a v2 row changes the canonical content back to v1, so its hash breaks too.
+    /// </summary>
+    public static string Canonical(AuditLogEntity e)
     {
-        "v1",
-        Normalize(e.CreatedUtc).ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", System.Globalization.CultureInfo.InvariantCulture),
-        e.ActorId?.ToString("D"), e.ActorUsername, e.ActorRole, e.Action, e.TargetType, e.TargetId, e.Summary, e.DetailsJson, e.Ip
-    });
+        var created = Normalize(e.CreatedUtc).ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        return e.MessageKey == null
+            ? JsonSerializer.Serialize(new[] { "v1", created, e.ActorId?.ToString("D"), e.ActorUsername, e.ActorRole, e.Action, e.TargetType, e.TargetId, e.Summary, e.DetailsJson, e.Ip })
+            : JsonSerializer.Serialize(new[] { "v2", created, e.ActorId?.ToString("D"), e.ActorUsername, e.ActorRole, e.Action, e.TargetType, e.TargetId, e.Summary, e.DetailsJson, e.Ip,
+                e.MessageKey, e.MessageArgs });
+    }
 
     public static string Compute(string prevHash, AuditLogEntity e) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prevHash + "\n" + Canonical(e)))).ToLowerInvariant();

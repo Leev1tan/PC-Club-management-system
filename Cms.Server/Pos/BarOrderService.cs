@@ -188,7 +188,7 @@ public sealed class BarOrderService
             {
                 UserId = session.UserId, Type = LedgerTypes.OrderHold, Method = PaymentMethods.Balance, Amount = total, BalanceDelta = -total,
                 BarOrderId = order.Id, DeviceId = deviceId, Description = $"Замовлення бару №{order.Id} з {host}: {Items(items)} — {MoneyText.Of(total)} {cur} (утримано до видачі)"
-            }, _actor, now);
+            }.Say(LedgerMessages.OrderHold(order.Id, host, Items(items), total)), _actor, now);
         }
         var player = session.UserId.HasValue ? await _db.Users.AsNoTracking().Where(u => u.Id == session.UserId).Select(u => u.Username).FirstOrDefaultAsync() : null;
         await AuditAsync(AuditActions.OrderPlaced, order.Id,
@@ -242,7 +242,8 @@ public sealed class BarOrderService
         try { await _db.SaveChangesAsync(); }
         catch (DbUpdateConcurrencyException) { return BarOrderErrors.NotOpen; }
         if (order.Payment == BarOrderPayments.Balance)
-            await ReleaseAsync(order, $"Замовлення бару №{order.Id} видано — {MoneyText.Of(order.Total)} {cur} знято з утримання для чека", now);
+            await ReleaseAsync(order, $"Замовлення бару №{order.Id} видано — {MoneyText.Of(order.Total)} {cur} знято з утримання для чека", now,
+                LedgerMessages.OrderRelease(true, order.Id, order.Total));
         var sale = await new SaleService(_db, _clock, _audit, _actor).SellAsync(
             items.Select(i => new SaleLine(i.ProductId, i.Quantity)).ToList(), method, order.UserId,
             items.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.First().UnitPrice));
@@ -257,14 +258,14 @@ public sealed class BarOrderService
         return BillingResult<BarOrderEntity>.Success(order);
     }
 
-    private async Task ReleaseAsync(BarOrderEntity order, string description, DateTimeOffset now)
+    private async Task ReleaseAsync(BarOrderEntity order, string description, DateTimeOffset now, TextMessage message)
     {
         await Wallet.CreditAsync(_db, order.UserId!.Value, order.Total);
         await Ledger.AppendAsync(_db, new LedgerEntryEntity
         {
             UserId = order.UserId, Type = LedgerTypes.OrderRelease, Method = PaymentMethods.Balance, Amount = order.Total, BalanceDelta = order.Total,
             BarOrderId = order.Id, DeviceId = order.DeviceId, Description = description
-        }, _actor, now);
+        }.Say(message), _actor, now);
     }
 
     /// <summary>Cancel (staff any time before the delivery, the player only while it is new): a prepaid order goes back to the balance.</summary>
@@ -289,7 +290,8 @@ public sealed class BarOrderService
         var refunded = 0m;
         if (order.Payment == BarOrderPayments.Balance)
         {
-            await ReleaseAsync(order, $"Замовлення бару №{order.Id} скасовано — {MoneyText.Of(order.Total)} {cur} повернуто на баланс", now);
+            await ReleaseAsync(order, $"Замовлення бару №{order.Id} скасовано — {MoneyText.Of(order.Total)} {cur} повернуто на баланс", now,
+                LedgerMessages.OrderRelease(false, order.Id, order.Total));
             refunded = order.Total;
         }
         var host = await _db.Devices.AsNoTracking().Where(d => d.Id == order.DeviceId).Select(d => d.Hostname).FirstOrDefaultAsync() ?? "?";

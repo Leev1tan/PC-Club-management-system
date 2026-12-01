@@ -22,6 +22,8 @@ public static class AuditActions
     public const string StaffPinRemoved = "settings.staff_pin_removed";
     public const string CurrencyChanged = "settings.currency_changed";
     public const string LanguageChanged = "settings.language_changed";
+    /// <summary>The owner changed the age (days) from which a receipt refund needs the owner.</summary>
+    public const string RefundSettingsChanged = "settings.refunds_changed";
     /// <summary>Club theme or accent colour changed (old and new values).</summary>
     public const string ThemeChanged = "settings.theme_changed";
     /// <summary>Club logo uploaded: type, size, pixels and the first 12 hex characters of its SHA-256, never the bytes.</summary>
@@ -110,6 +112,8 @@ public static class AuditActions
     public const string ReservationExpired = "reservation.request_expired";
     /// <summary>A manager or the owner started a session on a PC held for a reservation of someone else.</summary>
     public const string ReservationHoldOverridden = "reservation.hold_overridden";
+    /// <summary>A manager or the owner let a session or an extension run into the hold of a later reservation (with a reason).</summary>
+    public const string ReservationOverrunOverridden = "reservation.overrun_overridden";
     public const string ReservationSettingsChanged = "reservation.settings_changed";
     /// <summary>A request of the public booking page (no name, no phone, no IP in the audit row).</summary>
     public const string ReservationRequested = "reservation.requested";
@@ -166,6 +170,8 @@ public static class AuditActions
 /// <summary>
 /// Writes audit entries. The actor is the signed-in staff member of the current request (or the one
 /// given). WriteAsync saves at once; inside an open transaction the entry commits with the action.
+/// Every entry stores a message key for the admin UI: the given TextMessage, else "a." + the action (the UI then
+/// takes the arguments from the details). The English summary stays for the CSV, old clients and a missing text.
 /// Each entry is a link of the hash chain (AuditChain), so write it as the last step of a transaction.
 /// </summary>
 public sealed class AuditLogger
@@ -184,8 +190,9 @@ public sealed class AuditLogger
         _http = http;
     }
 
+    /// <param name="message">The summary as a key and arguments that the admin UI translates (stored next to the English summary).</param>
     public async Task WriteAsync(string action, string? targetType = null, object? targetId = null, string? summary = null,
-        object? details = null, StaffUserEntity? actor = null, CancellationToken ct = default)
+        object? details = null, StaffUserEntity? actor = null, CancellationToken ct = default, TextMessage? message = null)
     {
         var http = _http.HttpContext;
         var user = http?.User;
@@ -202,7 +209,10 @@ public sealed class AuditLogger
             TargetId = Truncate(targetId?.ToString(), 64),
             Summary = Truncate(summary, 500),
             DetailsJson = details == null ? null : Truncate(JsonSerializer.Serialize(details, Json), 4000),
-            Ip = Truncate(http?.ClientIp(), 64)
+            Ip = Truncate(http?.ClientIp(), 64),
+            // Every new row has a key: an explicit text, else "a." + the action with the details as its arguments
+            MessageKey = Truncate(message?.Key ?? "a." + action, TextMessage.MaxKeyLength),
+            MessageArgs = message?.ArgsJson()
         };
         await AuditChain.AppendAsync(_db, entry, ct); // with its hash (tamper-evident chain)
     }

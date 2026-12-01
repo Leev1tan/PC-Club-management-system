@@ -188,7 +188,7 @@ public static partial class PromoCodes
             UserId = user.Id, Type = LedgerTypes.PromoUse, Method = PaymentMethods.None, Amount = bonus > 0 ? bonus : discount,
             BonusDelta = bonus, SessionId = sessionId, DeviceId = deviceId, Description = description,
             ActorId = auditActor?.Id, ActorUsername = auditActor?.Username
-        }, actor, now, ct);
+        }.Say(Cms.Server.Auth.LedgerMessages.Promo(promo.Kind, promo.Code, promo.Value, hostname, bonus, discount)), actor, now, ct);
         db.PromoRedemptions.Add(new PromoRedemptionEntity
         {
             PromoCodeId = promo.Id, UserId = user.Id, SessionId = sessionId, LedgerEntryId = row.Id, Kind = promo.Kind, Value = promo.Value,
