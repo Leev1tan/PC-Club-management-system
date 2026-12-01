@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The setup program targets .NET Framework 4.8 (WPF, Windows only). Its logic in Cms.Setup/Core and the LAN search in
-       Cms.Shared/Discovery have no WPF and no Windows API: this project compiles the same files for .NET 8, so they are
-       tested on Linux and in CI. -->
+  <!-- The setup program targets .NET Framework 4.8 (WPF, Windows only). Its logic in Cms.Setup/Core, the LAN search in
+       Cms.Shared/Discovery and the proof of the enrollment code in Cms.Shared/Enrollment have no WPF and no Windows API:
+       this project compiles the same files for .NET 8, so they are tested on Linux and in CI. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="..\..\Cms.Setup\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
     <Compile Include="..\..\Cms.Shared\Discovery\LanDiscovery.cs" Link="Discovery\LanDiscovery.cs" />
+    <Compile Include="..\..\Cms.Shared\Enrollment\EnrollProof*.cs" Link="Enrollment\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
