@@ -14,6 +14,8 @@ name and PIN (or password) as on the lock screen of the club PCs. The page is re
   balance after the row and the text of the row.
 
 Texts that staff typed (the reasons of corrections, refunds and write-offs) stay out of the page.
+The page shows the history texts in its language (UA or EN): new ledger rows store a message key and its arguments.
+Rows of versions before 1.0.0-rc.3 show the text that the server stored.
 
 ## Turn the page on
 

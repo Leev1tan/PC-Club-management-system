@@ -931,6 +931,28 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
 - [ ] `/quiet /server=<address> /log=C:\club\pc.log` as SYSTEM: exit code 0; `/quiet /server=bad address` exits with 2
 - [ ] Two setups at once: the second says "Another PC Club setup runs on this PC"
 
+### Test 34: Price Before the Start, Reservations Ahead, Receipts of Closed Shifts (phase 20)
+
+Do these checks in the admin UI in Ukrainian and in English.
+
+- [ ] Start dialog: choose a player, a duration and a promo code. The price box shows the list price, the discount, the
+      amount to pay, the split (bonus, balance, desk) and the balance after. Start the session. The paid amount and the
+      balance are the same as in the price box.
+- [ ] Check-in of a reservation with a deposit: the dialog shows the deposit and the balance after. Check in. The
+      balance is the same as in the dialog.
+- [ ] Book a PC for a time in 1 hour. Start a 3-hour session on that PC as a cashier: the dialog says the latest end and
+      offers "sell X min". Sell X min. Then use "+30 min": the extension is refused and the dialog offers the minutes
+      that are left.
+- [ ] As a manager, allow the overrun with a reason. The audit log shows `reservation.overrun_overridden` with the reason.
+- [ ] Player search: type 1 letter (no search), then 2 letters (at most 20 players). Choose a player with the arrow keys
+      and Enter. Esc closes the list first, then the dialog.
+- [ ] Close the shift, open a new shift. In "Receipt search" find a receipt of the closed shift. As a cashier: no refund
+      button. As a manager: refund it. The refund is in the new shift; the Z-report of the closed shift does not change.
+- [ ] Set "Only the owner refunds a receipt older than … days" (Owner, Settings). A manager cannot refund an older receipt.
+- [ ] Sessions tab: go to page 2; search by a player, a PC and a date.
+- [ ] Ledger texts in the player card and on `/player`, and audit texts, show in the language of the UI.
+- [ ] The icons show on a PC without an emoji font (Linux): no boxes.
+
 ## Known Issues / Debug
 - If device doesn't appear: check `C:\ProgramData\ClubAgent\agent_heartbeat.txt` timestamp updates and
   `C:\ProgramData\ClubAgent\logs\agent.log`

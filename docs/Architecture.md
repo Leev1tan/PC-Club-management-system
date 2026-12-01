@@ -120,13 +120,18 @@ GET  /api/games[/{id}]           → Game catalog with zones, initials, colour a
 POST/PUT/DELETE /api/games       → Catalog entries (delete only without plays), audited game.*  [Owner, Manager]
 
 POST /api/sessions               → Start: tariff (prepaid minutes or open-ended) or packageId;   [Owner, Manager, Cashier]
-                                   paymentMethod balance | cash | card, useBonus; free + reason [Owner, Manager]
+                                   paymentMethod balance | cash | card, useBonus; free + reason [Owner, Manager];
+                                   into a later reservation: 409 session_into_reservation, or
+                                   overrideReservation + overrideReason [Owner, Manager; audited]
+POST /api/sessions/quote         → The price of a start before the start (same rules; nothing changes)  [front desk]
 POST /api/sessions/{id}/end      → End; open-ended: billed per segment, balances first, rest at the desk
                                    (deskMethod cash | card) or as the player's debt (deskMethod debt)
-POST /api/sessions/{id}/extend   → Add minutes to a prepaid or package session (never past a cut-off)
+POST /api/sessions/{id}/extend   → Add minutes to a prepaid or package session (never past a cut-off,
+                                   never into a later reservation without the override with a reason)
 POST /api/sessions/{id}/pause | resume            → Stop / restart the time (PC locks / unlocks)
 GET  /api/sessions/{id}/transfer-quote?targetDeviceId= , POST /api/sessions/{id}/transfer → move to a free PC
-GET  /api/sessions               → List all sessions (active open-ended: currentCost)
+GET  /api/sessions               → The last 200 sessions (active open-ended: currentCost)
+GET  /api/sessions/search?status=&player=&pc=&from=&to=&page=&pageSize= → Sessions tab: pages, total  [front desk]
 GET  /api/sessions/revenue       → Revenue (PC time + bar net) of today, 7 and 30 club days, from the ledger  [Owner, Manager]
 GET  /api/tariffs, POST /api/tariffs/quote        → Tariffs with rules, price of prepaid minutes   [front desk]
 POST/PUT/DELETE /api/tariffs     → Tariff with its rule list                      [Owner, Manager]
@@ -135,6 +140,7 @@ POST/PUT/DELETE /api/packages    → Package catalog                            
 GET  /api/billing/settings, PUT  → Club time zone, cashback tiers (PUT: Owner, Manager)
 GET/POST /api/promo-codes, PUT /api/promo-codes/{id}, GET .../{id}/uses → promo codes, audited promo.*  [Owner, Manager]
                                    (applied with promoCode in POST /api/sessions; docs/Promotions.md)
+GET  /api/users/search?q=        → Player search of the dialogs: 2+ characters, 20 players at most  [front desk]
 POST /api/users/{id}/topup       → Top-up in cash or by card, cashback            [front desk]
 POST /api/users/{id}/refund | adjust              → Refund / correction of balance or bonus, reason  [Owner, Manager]
 POST /api/users/{id}/debt/pay    → Debt paid in cash, by card or from the balance          [front desk]
@@ -155,12 +161,16 @@ POST /api/products/{id}/restock  → Delivery: who, when, how many              
 POST /api/products/{id}/correction → Stock count with a reason                                  [Owner, Manager]
 GET  /api/products/stock/check   → Stock against the stock log                                  [Owner, Manager]
 POST /api/sales, GET /api/sales[/{id}] → Bar checkout (cash | card | balance), receipt log      [front desk]
-POST /api/sales/{id}/refund      → Refund of a receipt with a reason                            [Owner, Manager]
+GET  /api/sales/search?number=&from=&to=&userId=&beforeId= → Receipts of any shift              [front desk]
+POST /api/sales/{id}/refund      → Refund of a receipt with a reason; also of a closed shift (the  [Owner, Manager]
+                                   money goes out of the open shift); older than pos.refunds days: [Owner]
+PUT  /api/settings/refunds       → The age (days) from which a refund needs the owner (audited)   [Owner]
 GET  /api/reservations?date=     → The club day: zones with their PCs, the reservations that touch the day, open requests  [front desk]
 POST /api/reservations           → Book {deviceId | zoneId, date, time (club), durationMinutes, userId | guestName, deposit, note}  [front desk]
 PUT  /api/reservations/{id}      → Move (PC or zone, date, time, duration, note)                         [front desk]
 POST /api/reservations/{id}/confirm | decline | cancel | check-in  → requests; cancel returns a deposit;
                                    check-in starts the session (mode minutes | package | open | balance)  [front desk]
+POST /api/reservations/{id}/check-in-quote → The price of the check-in: deposit applied, balance after  [front desk]
 GET/PUT /api/reservations/settings → hold, grace period, deposit of a no-show (PUT: Owner, Manager; audited)
 GET  /api/ledger/holds           → reservation deposits against their ledger rows                [Owner, Manager]
 GET  /api/devices/{id}/bar-menu  → products in stock, limits, can the player pay from the balance   [X-Device-Key, own PC]
@@ -456,12 +466,24 @@ erDiagram
   row; `Products.StockQuantity` is the cached sum of the stock log. A refund is a receipt of kind
   `refund` that points to the sale (unique index: one refund per sale) and a `bar_refund` ledger row.
   Lock order on PostgreSQL: player row, product rows by id, open shift, audit chain.
+- **Refund of a receipt of another shift** (phase 20). The receipt search (`GET /api/sales/search`) finds receipts
+  of every shift. Only the owner or a manager refunds a receipt. The refund receipt and its `bar_refund` row belong
+  to the open shift. The row names the receipt and its shift (message key `l.bar_refund+l.p.of_shift`). The closed
+  shift, its ledger rows and its Z-report do not change. A receipt older than `pos.refunds` days (default 30) needs
+  the owner. The audit row `sale.refunded` names both shifts and the age of the receipt.
 - **Debt.** `Users.Debt` changes only with a ledger row (`DebtDelta`, `DebtAfter`), like the balances.
 - **Audit chain.** `Hash = SHA-256(PrevHash + "\n" + JSON ["v1", time (UTC, µs), actor id, actor,
-  role, action, target type, target id, summary, details, IP])`, hex. Appends run one at a time
+  role, action, target type, target id, summary, details, IP])`, hex. A row with a message key (phase 20) uses
+  `"v2"` and adds the key and its arguments at the end, so the hash covers what the UI shows. Rows without a key
+  keep v1: no old row changes. Appends run one at a time
   (PostgreSQL `pg_advisory_xact_lock`; SQLite has one writer). A closed shift stores the head
   (`AuditHeadId`, `AuditHeadHash`). `AuditChain.VerifyAsync` reports the first broken row: hash,
   link, missing, anchor. Rows of an older version are hashed once at start (`audit.chain_sealed`).
+
+- **Message keys** (phase 20). New ledger and audit rows store `MessageKey` ("base+part+part") and `MessageArgs`
+  (JSON) next to the stored text (`Auth/TextMessage.cs`, `Auth/Messages.cs`). The admin UI and `/player` translate
+  them (`msg` in `admin-ui/app/i18n.ts`). A new audit row without an explicit text gets the key `a.` + action, and the
+  UI takes its arguments from the details. Rows of older versions and keys without a UI text show the stored text.
 
 ## Owner analytics, currency and the demo seed (phase 5)
 
@@ -513,8 +535,18 @@ erDiagram
   (`pc_reserved`) unless the Owner or a Manager overrides it; the check-in of the reservation passes
   (`CheckInReservationId`). The heartbeat carries the hold (`ClientReservationInfo`: id, nickname or first name, club
   time) for the lock screen; the player login of the reserved player checks in, others get `pc_reserved`.
+- **A later reservation** (phase 20). `ReservationHolds.NextAsync` finds the next confirmed reservation of the PC. A
+  start, a package, open-ended time (12 hours ahead), time from the balance and an extension (also +30 min) must end
+  before its hold begins. Else the server answers 409 `session_into_reservation` with the name, the start, the latest
+  end and the most minutes. The check-in of a reservation may always use its own booked time. The Owner or a Manager
+  overrides it with `overrideReservation` and `overrideReason` (audited `reservation.overrun_overridden`). Any-PC
+  reservations without an assigned PC and events are not part of this check; a transfer is not either.
 - **Check-in** runs in the reservation transaction; `SessionService.StartAsync` joins it (`Data/JoinedTransaction`),
   so a failed start leaves the reservation and the deposit unchanged.
+- **Price before the start** (phase 20). `SessionService.PlanStartAsync` decides a start once: tariff or package, happy
+  hour, tier or promo discount, payment method, holds. `StartAsync` executes the plan. `QuoteStartAsync` shows it with
+  the split into bonus, balance and desk and the balances after (`POST /api/sessions/quote`). The check-in quote
+  (`POST /api/reservations/{id}/check-in-quote`) runs the same checks and puts the held deposit onto the balance first.
 - **Jobs** (`ReservationJobService`, every 15 s): no-show after the grace period, expired requests, a PC for an
   any-PC reservation when its hold begins.
 - **Deposit in the ledger.** `deposit_hold` (−balance), `deposit_release` (+balance: applied at check-in or returned),

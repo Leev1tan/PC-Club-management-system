@@ -99,6 +99,9 @@ The licence of each family is in `Cms.Launcher/Fonts/<Family>-OFL.txt`, and the 
 
 - Every text colour has a contrast of at least 4.5:1 on every surface of its theme and mode, also on a soft fill of
   itself (badges, banners, selected chips). Icons and borders that carry meaning have at least 3:1.
+- The icons are SVG files of the bundled package lucide-react (`admin-ui/app/icons.tsx`), no emoji. They take the colour
+  of the text (`currentColor`), so every theme, mode and accent colours them. Each icon has `aria-hidden`; the button or
+  the text next to it carries the name.
 - Status colours (free, busy, paused, offline, debt, warning) are the same tokens in every theme. An own accent never
   changes a status colour.
 - Money, timers, balances and figures use tabular digits.
