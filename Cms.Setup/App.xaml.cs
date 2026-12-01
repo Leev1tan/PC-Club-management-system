@@ -6,7 +6,8 @@ namespace Cms.Setup;
 
 /// <summary>
 /// Start: one setup at a time on a PC. "/quiet" runs without a window (QuietRun: RMM tools and tests); otherwise the window.
-/// Exit codes: 0 OK, 1 the install failed, 2 cancelled or not started.
+/// Exit codes: 0 OK, 1 the install failed, 2 cancelled or not started, 3 (quiet mode) the server does not accept the
+/// enrollment code, nothing was installed (Core/CodeCheck.RefusedExitCode).
 /// </summary>
 public partial class App : Application
 {

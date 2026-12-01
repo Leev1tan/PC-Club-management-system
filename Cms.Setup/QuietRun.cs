@@ -8,9 +8,12 @@ using Cms.Setup.Core;
 namespace Cms.Setup;
 
 /// <summary>
-/// "/quiet": the install without a window, for RMM tools and tests. The exit code is the exit code of the script (0 OK).
+/// "/quiet": the install without a window, for RMM tools and tests. The exit code is the exit code of the script (0 OK,
+/// 1 the install failed), or 2 (a wrong option, no log file, another setup runs), or 3 (the server does not accept the
+/// enrollment code: nothing is installed).
 ///   PC:     /server=&lt;address&gt; (a fixed address) or none (search mode), /code=&lt;enrollment code&gt;, /kiosk (an
-///           installed kiosk PC keeps kiosk mode without it)
+///           installed kiosk PC keeps kiosk mode without it). With /server= and /code= the server must first prove that it
+///           knows the code (Core/CodeCheck): a wrong proof gives exit code 3; an older server gets the code like before.
 ///   Server: /port=&lt;port&gt;, /timezone=&lt;zone&gt;
 ///   Both:   /log=&lt;file&gt; (the output of the script; the setup code and a new enrollment token are left out)
 /// No ClubAdmin password: in a run without a console install-client.ps1 creates no ClubAdmin and says so.
@@ -64,6 +67,14 @@ internal static class QuietRun
                         return 2;
                     }
                     options.ServerUrl = url;
+                    // Before the code goes to the server, the server proves that it knows the code (phase 21, Core/CodeCheck).
+                    // Without /server= the agent searches the server and never sends the code to a found server.
+                    if (!string.IsNullOrWhiteSpace(options.EnrollmentCode))
+                    {
+                        var proof = await ServerCheck.ProveCodeAsync(url, options.EnrollmentCode!.Trim(), TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                        Line(CodeCheck.QuietLine(proof));
+                        if (CodeCheck.ForQuiet(proof.Outcome) == CodeAction.Refuse) return CodeCheck.RefusedExitCode;
+                    }
                 }
                 return await ScriptRunner.RunAsync(script => ScriptCommand.ForPc(script, options), null, Line).ConfigureAwait(false);
             }

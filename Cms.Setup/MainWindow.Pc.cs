@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Cms.Setup.Core;
 using Cms.Shared.Discovery;
+using Cms.Shared.Enrollment;
 
 namespace Cms.Setup;
 
@@ -157,7 +158,7 @@ public partial class MainWindow
         if (ServerChoice.UsesSearch(url, _found, CodeBox.Text))
             ModeHint.Text = "This PC finds the server by itself, also when the server gets a new address.";
         else if (_found != null && ServerAddress.Same(url, _found))
-            ModeHint.Text = "With an enrollment code, this PC always uses this address. Check that it is the address of your club server: the code goes there.";
+            ModeHint.Text = "With an enrollment code, this PC always uses this address. The code goes there only when the server proves that it knows the code, or after your confirmation.";
         else
             ModeHint.Text = "This PC always uses this address.";
     }
@@ -221,19 +222,47 @@ public partial class MainWindow
             }
             password = AdminPass1.Password;
         }
-        // By content: any address that answered a search in this run, whatever happened to the field (Core/AddressOrigin)
-        if (_origin.CodeNeedsConfirmation(url, CodeBox.Text))
+        var code = string.IsNullOrWhiteSpace(CodeBox.Text) ? null : CodeBox.Text.Trim();
+        EnrollProofResult? proof = null;
+        if (code != null)
         {
-            // Anybody on the network can answer the search, a player PC too; the code lets a device in without approval
-            // (security review 2026-11-30). The agent never sends the code to a found server; here staff decide.
-            var confirm = MessageBox.Show(this,
-                "The enrollment code goes to " + url + (_origin.AnsweredFrom(url).Length > 0 ? " (the PC " + _origin.AnsweredFrom(url) + " answered the search)" : "") + ".\n\n" +
-                "Any PC on the network can answer the search. Send the code only if this is the address of your club server.\n\n" +
-                "Is this your club server?",
-                "PC Club setup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-            if (confirm != MessageBoxResult.Yes) return;
+            // Before the code goes to any address (found or typed), the server proves that it knows the code (phase 21,
+            // Core/CodeCheck). The form is closed during the check, so the address and the code stay the checked ones.
+            ++_pcRun; // a search or a check that still runs is stale now
+            PcForm.IsEnabled = false;
+            PrimaryButton.IsEnabled = false;
+            SetPcStatus(Tone.Busy, "Checking the enrollment code with " + url + " ...");
+            try { proof = await ServerCheck.ProveCodeAsync(url, code, TimeSpan.FromSeconds(6)); }
+            finally
+            {
+                PcForm.IsEnabled = true;
+                PrimaryButton.IsEnabled = true;
+            }
+            SetPcStatus(proof.Outcome == EnrollProofOutcome.Proven ? Tone.Ok : proof.Outcome == EnrollProofOutcome.Wrong ? Tone.Bad : Tone.Warn,
+                CodeCheck.StatusText(proof, url));
+            // By content: any address that answered a search in this run, whatever happened to the field (Core/AddressOrigin)
+            switch (CodeCheck.ForWindow(proof.Outcome, _origin.CodeNeedsConfirmation(url, code)))
+            {
+                case CodeAction.Refuse:
+                    FormError.Text = CodeCheck.RefusedText;
+                    CodeBox.Focus();
+                    CodeBox.SelectAll();
+                    return;
+                case CodeAction.Confirm:
+                    // No proof (an older server, or no answer): anybody on the network can answer the search, a player PC
+                    // too; the code lets a device in without approval (security review 2026-11-30). Here staff decide.
+                    var confirm = MessageBox.Show(this,
+                        CodeCheck.ConfirmReason(proof) + "\n\n" +
+                        "The enrollment code goes to " + url + (_origin.AnsweredFrom(url).Length > 0 ? " (the PC " + _origin.AnsweredFrom(url) + " answered the search)" : "") + ".\n\n" +
+                        "Any PC on the network can answer the search. Send the code only if this is the address of your club server.\n\n" +
+                        "Is this your club server?",
+                        "PC Club setup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                    if (confirm != MessageBoxResult.Yes) return;
+                    break;
+            }
         }
-        if (!(ServerAddress.Same(_checkedUrl, url) && _checkedOutcome == CheckOutcome.Answers))
+        // A server that proved the code answers at this address
+        if (proof?.Outcome != EnrollProofOutcome.Proven && !(ServerAddress.Same(_checkedUrl, url) && _checkedOutcome == CheckOutcome.Answers))
         {
             var answer = MessageBox.Show(this,
                 "No club server answers at " + url + " now.\n\nInstall anyway? The PC connects when the server answers at this address.",
@@ -243,8 +272,8 @@ public partial class MainWindow
 
         var options = new PcInstallOptions
         {
-            ServerUrl = ServerChoice.ScriptServerUrl(url, _found, CodeBox.Text),
-            EnrollmentCode = string.IsNullOrWhiteSpace(CodeBox.Text) ? null : CodeBox.Text.Trim(),
+            ServerUrl = ServerChoice.ScriptServerUrl(url, _found, code),
+            EnrollmentCode = code,
             KioskMode = KioskCheck.IsChecked == true,
         };
         _installedUrl = options.ServerUrl ?? "";

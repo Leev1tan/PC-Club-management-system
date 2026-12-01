@@ -1,0 +1,84 @@
+using Cms.Setup.Core;
+using Cms.Shared.Enrollment;
+using Xunit;
+
+namespace Cms.Setup.Tests;
+
+/// <summary>Core/CodeCheck: what the PC setup does with an enrollment code after the server proof (phase 21).</summary>
+public class CodeCheckTests
+{
+    private static EnrollProofResult Result(EnrollProofOutcome outcome, string detail = "") => new(outcome, detail);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_proven_server_gets_the_code_without_a_question(bool fromSearch) =>
+        Assert.Equal(CodeAction.Install, CodeCheck.ForWindow(EnrollProofOutcome.Proven, fromSearch));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_wrong_proof_refuses_the_code_for_a_found_and_for_a_typed_address(bool fromSearch) =>
+        Assert.Equal(CodeAction.Refuse, CodeCheck.ForWindow(EnrollProofOutcome.Wrong, fromSearch));
+
+    [Theory]
+    [InlineData(EnrollProofOutcome.NotSupported)]
+    [InlineData(EnrollProofOutcome.Failed)]
+    public void Without_a_proof_the_window_does_what_it_did_before(EnrollProofOutcome outcome)
+    {
+        // Found address: the confirmation "Is this your club server?"; typed address: no question (v1.0.0-rc.2)
+        Assert.Equal(CodeAction.Confirm, CodeCheck.ForWindow(outcome, fromSearch: true));
+        Assert.Equal(CodeAction.Install, CodeCheck.ForWindow(outcome, fromSearch: false));
+    }
+
+    [Theory]
+    [InlineData(EnrollProofOutcome.Proven, CodeAction.Install)]
+    [InlineData(EnrollProofOutcome.Wrong, CodeAction.Refuse)]
+    [InlineData(EnrollProofOutcome.NotSupported, CodeAction.Install)]
+    [InlineData(EnrollProofOutcome.Failed, CodeAction.Install)]
+    public void Quiet_mode_refuses_only_a_wrong_proof(EnrollProofOutcome outcome, CodeAction action) =>
+        Assert.Equal(action, CodeCheck.ForQuiet(outcome));
+
+    [Fact]
+    public void The_exit_code_of_a_refused_code_is_3_and_not_one_of_the_other_codes()
+    {
+        Assert.Equal(3, CodeCheck.RefusedExitCode);
+        Assert.DoesNotContain(CodeCheck.RefusedExitCode, new[] { 0, 1, 2 }); // OK, the install failed, cancelled or not started
+    }
+
+    [Fact]
+    public void The_refusal_is_in_ukrainian_and_in_english()
+    {
+        var lines = CodeCheck.RefusedText.Split('\n');
+        Assert.Equal(2, lines.Length);
+        Assert.Equal("Цей сервер не приймає цей код підключення.", lines[0]);
+        Assert.Equal("This server does not accept this enrollment code.", lines[1]);
+    }
+
+    [Fact]
+    public void The_quiet_log_line_says_what_happened_without_the_code()
+    {
+        Assert.StartsWith("ERROR: ", CodeCheck.QuietLine(Result(EnrollProofOutcome.Wrong)));
+        Assert.Contains("does not accept this enrollment code", CodeCheck.QuietLine(Result(EnrollProofOutcome.Wrong)));
+        Assert.StartsWith("WARNING: ", CodeCheck.QuietLine(Result(EnrollProofOutcome.NotSupported, "HTTP 401")));
+        Assert.Contains("older", CodeCheck.QuietLine(Result(EnrollProofOutcome.NotSupported, "HTTP 401")));
+        Assert.StartsWith("WARNING: ", CodeCheck.QuietLine(Result(EnrollProofOutcome.Failed, "HTTP 429")));
+        Assert.Contains("HTTP 429", CodeCheck.QuietLine(Result(EnrollProofOutcome.Failed, "HTTP 429")));
+        Assert.DoesNotContain("WARNING", CodeCheck.QuietLine(Result(EnrollProofOutcome.Proven)));
+    }
+
+    [Fact]
+    public void The_confirmation_says_why_it_asks()
+    {
+        Assert.Contains("older", CodeCheck.ConfirmReason(Result(EnrollProofOutcome.NotSupported, "HTTP 404")));
+        Assert.Contains("HTTP 500", CodeCheck.ConfirmReason(Result(EnrollProofOutcome.Failed, "HTTP 500")));
+    }
+
+    [Fact]
+    public void The_status_line_names_the_address()
+    {
+        Assert.Contains("http://srv:5081", CodeCheck.StatusText(Result(EnrollProofOutcome.Proven), "http://srv:5081"));
+        Assert.Contains("knows the enrollment code", CodeCheck.StatusText(Result(EnrollProofOutcome.Proven), "http://srv:5081"));
+        Assert.Contains("does not accept this enrollment code", CodeCheck.StatusText(Result(EnrollProofOutcome.Wrong), "http://srv:5081"));
+    }
+}

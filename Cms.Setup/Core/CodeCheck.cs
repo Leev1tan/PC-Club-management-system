@@ -1,0 +1,69 @@
+using Cms.Shared.Enrollment;
+
+namespace Cms.Setup.Core;
+
+public enum CodeAction
+{
+    /// <summary>Install with the enrollment code.</summary>
+    Install,
+    /// <summary>Ask staff first: "Is this your club server?" (the window only).</summary>
+    Confirm,
+    /// <summary>No install with this code: the server does not know it.</summary>
+    Refuse,
+}
+
+/// <summary>
+/// What the PC setup does with an enrollment code after the server proof (phase 21, Cms.Shared.Enrollment). Before the code
+/// goes to an address (found by the search or typed), the setup asks the server for a proof with a new nonce:
+///   Proven       install with the code; no confirmation (the server knows the code already)
+///   Wrong        no install with the code: the red text in Ukrainian and English; quiet mode exits with 3
+///   NotSupported an older server (or no token on the server): the behaviour of v1.0.0-rc.2, so a found address needs the
+///                confirmation of staff and a typed address does not; quiet mode installs
+///   Failed       no usable answer (no connection, 429, 5xx): the same as NotSupported. The agent checks the proof again
+///                before it sends the code (Cms.Client.EnrollmentTokenGuard)
+/// A false server can always answer 404 and so get the old confirmation; the proof removes the question only where the
+/// server proves the code.
+/// </summary>
+public static class CodeCheck
+{
+    /// <summary>Quiet mode: the server does not accept the enrollment code (0 OK, 1 the install failed, 2 cancelled or not started).</summary>
+    public const int RefusedExitCode = 3;
+
+    /// <summary>The red text of the window. The setup window is in English; this text is in Ukrainian and English.</summary>
+    public const string RefusedText = "Цей сервер не приймає цей код підключення.\nThis server does not accept this enrollment code.";
+
+    public static CodeAction ForWindow(EnrollProofOutcome outcome, bool fromSearch) => outcome switch
+    {
+        EnrollProofOutcome.Proven => CodeAction.Install,
+        EnrollProofOutcome.Wrong => CodeAction.Refuse,
+        _ => fromSearch ? CodeAction.Confirm : CodeAction.Install,
+    };
+
+    public static CodeAction ForQuiet(EnrollProofOutcome outcome) =>
+        outcome == EnrollProofOutcome.Wrong ? CodeAction.Refuse : CodeAction.Install;
+
+    /// <summary>The status line under the address after the check.</summary>
+    public static string StatusText(EnrollProofResult result, string url) => result.Outcome switch
+    {
+        EnrollProofOutcome.Proven => "The club server at " + url + " knows the enrollment code.",
+        EnrollProofOutcome.Wrong => "The server at " + url + " does not accept this enrollment code. Check the code and the address.",
+        EnrollProofOutcome.NotSupported => "The server at " + url + " cannot prove that it knows the enrollment code (an older server version).",
+        _ => "The check of the enrollment code at " + url + " did not work (" + result.Detail + ").",
+    };
+
+    /// <summary>The first paragraph of the confirmation: why the setup asks.</summary>
+    public static string ConfirmReason(EnrollProofResult result) => result.Outcome == EnrollProofOutcome.NotSupported
+        ? "The server cannot prove that it knows the enrollment code (an older server version, " + result.Detail + ")."
+        : "The server did not prove that it knows the enrollment code (" + result.Detail + ").";
+
+    /// <summary>The line in the log of a quiet run. It never holds the code.</summary>
+    public static string QuietLine(EnrollProofResult result) => result.Outcome switch
+    {
+        EnrollProofOutcome.Proven => "The server proved that it knows the enrollment code.",
+        EnrollProofOutcome.Wrong => "ERROR: This server does not accept this enrollment code. Nothing was installed (exit code " + RefusedExitCode + ").",
+        EnrollProofOutcome.NotSupported => "WARNING: The server cannot prove that it knows the enrollment code (an older server version, " +
+                                           result.Detail + "). The setup installs with the code, like before.",
+        _ => "WARNING: The check of the enrollment code did not work (" + result.Detail + "). The setup installs with the code; " +
+             "the agent checks the server again before it sends the code.",
+    };
+}

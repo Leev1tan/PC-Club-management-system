@@ -7,7 +7,8 @@
       SetupKind=Pc|Server     which window, which script, which file name (default Pc)
       SetupPayload=<zip>      embedded as payload.zip: agent\, launcher\, install-client.ps1 (Pc) or server\, install-server.ps1 (Server)
     scripts/release/build-release.ps1 builds both. Without SetupPayload the build is only a compile check: the program says so.
-    Cms.Setup/Core and Cms.Shared/Discovery/LanDiscovery.cs have no WPF: tests/Cms.Setup.Tests compiles them for .NET 8.
+    Cms.Setup/Core, Cms.Shared/Discovery/LanDiscovery.cs and Cms.Shared/Enrollment (the proof of the enrollment code) have no
+    WPF: tests/Cms.Setup.Tests compiles them for .NET 8.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -50,6 +51,7 @@
 
   <ItemGroup>
     <Compile Include="..\Cms.Shared\Discovery\LanDiscovery.cs" Link="Discovery\LanDiscovery.cs" />
+    <Compile Include="..\Cms.Shared\Enrollment\EnrollProof*.cs" Link="Enrollment\%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(SetupPayload)" LogicalName="payload.zip" Condition="'$(SetupPayload)' != ''" />
   </ItemGroup>
 
