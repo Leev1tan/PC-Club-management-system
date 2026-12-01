@@ -58,7 +58,7 @@ export const uk = {
   },
 
   tariffs: {
-    title: '💰 Тарифи',
+    title: 'Тарифи',
     add: '+ Додати тариф',
     empty: 'Створіть тариф, щоб почати виставляти рахунки',
     name: 'Назва',
@@ -71,6 +71,7 @@ export const uk = {
     rulesHint: 'Час клубу. Діє перше правило списку, що підходить; кінець ≤ початку означає «через північ» (22:00–08:00). Дні — день, коли вікно починається.',
     noRules: 'Без правил: діє базова ціна',
     addRule: '+ Правило',
+    rulePrice: 'Ціна',
     ruleName: 'Назва правила',
     from: 'з',
     to: 'до',
@@ -89,7 +90,7 @@ export const uk = {
   },
 
   packages: {
-    title: '🎟️ Пакети',
+    title: 'Пакети',
     add: '+ Додати пакет',
     empty: 'Немає пакетів. Пакет — фіксована ціна за 3 год, 5 год, ранок або ніч у зоні.',
     name: 'Назва',
@@ -107,6 +108,7 @@ export const uk = {
     inactive: 'Знято з продажу',
     availableNow: 'Можна зараз',
     notNow: 'Не зараз',
+    outsideHours: 'поза годинами продажу',
     until: 'до {time}',
     newTitle: 'Новий пакет',
     editTitle: 'Пакет',
@@ -117,7 +119,7 @@ export const uk = {
   },
 
   bonus: {
-    title: '🎁 Кешбек на поповнення',
+    title: 'Кешбек на поповнення',
     hint: 'Бонуси нараховуються на поповнення готівкою або карткою. Бонуси оплачують лише час на ПК (ніколи бар) і не повертаються грошима. Повернення коштів забирає кешбек за повернену суму.',
     from: 'Від, ₴',
     percent: '%',
@@ -130,7 +132,7 @@ export const uk = {
   },
 
   loyalty: {
-    title: '🏅 Рівні лояльності',
+    title: 'Рівні лояльності',
     hint: 'Рівень гравця залежить від реальних грошей, витрачених у клубі за останні {days} днів (час на ПК, пакети, бар, сплачений борг; не поповнення й не бонуси). Рівень дає бонус на поповнення й знижку на час на ПК (не на ціну подій).',
     ownerOnly: 'Змінювати рівні може лише власник.', off: 'Рівні вимкнено',
     period: 'Період, днів', name: 'Назва', minSpend: 'Від витрат, ₴', bonus: 'Бонус на поповнення, %', discount: 'Знижка на час, %', players: 'Гравців',
@@ -142,7 +144,7 @@ export const uk = {
   session: {
     fromBalance: 'з балансу',
     fromBalanceHint: 'Гравець увійшов на ПК: час іде з балансу й закінчується, коли кошти вичерпано',
-    startTitle: '🎮 Нова сесія — {host}',
+    startTitle: 'Нова сесія — {host}',
     modeTariff: 'Тариф',
     modePackage: 'Пакет',
     tariff: 'Тариф',
@@ -157,14 +159,14 @@ export const uk = {
     cutoff: 'кінець вікна о {time}',
     start: 'Розпочати',
     started: 'Сесію розпочато ✓',
-    pause: '⏸️ Пауза',
+    pause: 'Пауза',
     resume: '▶️ Продовжити',
     paused: 'Пауза',
     pausedToast: 'Сесію поставлено на паузу: час зупинено, ПК заблоковано',
     resumedToast: 'Сесію продовжено ✓',
-    transfer: '🔀 Перенести',
+    transfer: 'Перенести',
     end: 'Завершити',
-    extend30: '➕ Продовжити +30 хв',
+    extend30: 'Продовжити +30 хв',
     extended: 'Сесію продовжено на {minutes} хв ✓',
     ended: 'Сесію завершено ✓',
     endedDue: 'Сесію завершено. До сплати на касі: {amount} ₴',
@@ -182,7 +184,7 @@ export const uk = {
   },
 
   transfer: {
-    title: '🔀 Перенести сесію з {host}',
+    title: 'Перенести сесію з {host}',
     target: 'Вільний ПК',
     noFree: 'Немає вільних ПК онлайн',
     sameZone: 'та сама зона — без доплати',
@@ -199,14 +201,14 @@ export const uk = {
 
   player: {
     card: 'Картка',
-    cardTitle: '👤 @{username}',
+    cardTitle: '@{username}',
     balance: 'Баланс',
     bonus: 'Бонуси',
     bonusHint: 'лише за час на ПК',
     history: 'Історія операцій',
     noHistory: 'Операцій ще немає',
-    topUp: '💳 Поповнити',
-    refund: '↩️ Повернення',
+    topUp: 'Поповнити',
+    refund: 'Повернення',
     adjust: '± Коригування',
     topUpTitle: 'Поповнення',
     refundTitle: 'Повернення коштів',
@@ -228,7 +230,7 @@ export const uk = {
     col: { time: 'Час', type: 'Операція', amount: 'Сума', balance: 'Баланс', bonus: 'Бонус', method: 'Оплата', description: 'Опис', who: 'Хто' },
     debt: 'Борг',
     debtHint: 'неоплачений час на ПК',
-    payDebt: '💵 Сплатити борг',
+    payDebt: 'Сплатити борг',
     payDebtTitle: 'Сплата боргу',
     payDebtHint: 'Готівкою чи карткою на касі (потрібна відкрита зміна) або з балансу гравця. Не більше за борг.',
     payDebtDone: 'Борг сплачено: {amount} ₴ ✓',
@@ -274,7 +276,7 @@ export const uk = {
     emergency: 'Аварійне розблокування PIN',
     free: 'Безкоштовний час',
     debt: 'Борги',
-    verify: '🔗 Перевірити ланцюжок',
+    verify: 'Перевірити ланцюжок',
     verifyHint: 'Кожен запис зберігає SHA-256 попереднього запису і свого вмісту. Змінений, вилучений чи вставлений запис розриває ланцюжок.',
     verifyOk: 'Ланцюжок цілий ✓ {rows} записів, останній хеш {hash}…, перевірено якорів змін: {anchors}',
     verifyBroken: 'Ланцюжок РОЗІРВАНО на записі #{id}: {problem}',
@@ -288,7 +290,7 @@ export const uk = {
   },
 
   shift: {
-    title: '🧾 Зміна',
+    title: 'Зміна',
     none: 'Зміну не відкрито',
     noneHint: 'Готівка й картка на касі потребують відкритої зміни. Оплата з балансу працює й без зміни.',
     open: 'Відкрити зміну',
@@ -309,7 +311,7 @@ export const uk = {
     closeConfirm: 'Закрити зміну #{id}? Пораховано готівки: {amount} ₴. Закриту зміну не можна змінити.',
     result: 'Очікувалось {expected} ₴, пораховано {counted} ₴, розбіжність {variance} ₴',
     variance: 'Розбіжність',
-    zreport: '📄 Z-звіт',
+    zreport: 'Z-звіт',
     payout: 'Виплата з каси',
     payoutTitle: 'Виплата з каси (інкасація, закупівля)',
     payoutHint: 'Лише власник і менеджер. Не більше, ніж має бути в касі.',
@@ -317,7 +319,7 @@ export const uk = {
     list: 'Зміни',
     col: { id: '№', opened: 'Відкрито', closed: 'Закрито', by: 'Хто', float: 'Розмінна', counted: 'Пораховано', expected: 'Очікувалось', variance: 'Розбіжність' },
     openNow: 'відкрита',
-    export: '⬇️ Журнал операцій у CSV (для бухгалтерії)',
+    export: 'Журнал операцій у CSV (для бухгалтерії)',
     exportHint: 'Усі грошові операції за період (дати клубу), UTF-8 для Excel.',
     from: 'З',
     to: 'По',
@@ -326,15 +328,15 @@ export const uk = {
   },
 
   pos: {
-    title: '🛒 Каса / Бар',
+    title: 'Каса / Бар',
     all: 'Усе',
     cart: 'Чек',
     empty: 'Торкніться товару, щоб додати його в чек',
     player: 'Гравець (для оплати з балансу)',
     pay: 'Оплатити',
-    payCash: '💵 Готівка',
-    payCard: '💳 Картка',
-    payBalance: '👤 З балансу',
+    payCash: 'Готівка',
+    payCard: 'Картка',
+    payBalance: 'З балансу',
     sold: 'Чек №{id} — {amount} ₴ ✓',
     left: 'залишок {n}',
     out: 'немає',
@@ -354,7 +356,7 @@ export const uk = {
   },
 
   stock: {
-    title: '📦 Склад і товари',
+    title: 'Склад і товари',
     add: '+ Новий товар',
     edit: 'Змінити',
     newTitle: 'Новий товар',
@@ -431,8 +433,8 @@ export const uk = {
     reconciled: 'Звіт збігається з журналом операцій ✓ ({rows} рядків, №{first}–{last})',
     notReconciled: 'Звіт НЕ збігається з журналом операцій!',
     anchor: 'Журнал дій при закритті: запис #{id}, хеш {hash}',
-    csv: '⬇️ CSV (UA, Excel)',
-    csvEn: '⬇️ CSV (EN)',
+    csv: 'CSV (UA, Excel)',
+    csvEn: 'CSV (EN)',
     notAllowed: 'Касир бачить Z-звіт своєї зміни після її закриття.',
     other: 'Інші операції',
     orders: 'Замовлення бару з ПК (передоплата)', ordersHeld: 'Утримано з балансів', ordersReleased: 'Знято з утримання (видано або скасовано)',
@@ -502,15 +504,15 @@ export const uk = {
     playing: 'Зараз грають',
     revenueToday: 'Виручка сьогодні',
     week: '7 днів: {amount}',
-    activeTitle: '🎮 Активні сесії',
+    activeTitle: 'Активні сесії',
     noActive: 'Немає активних сесій',
     noActiveHint: 'Розпочніть сесію на карті ПК',
-    zones: '🗺️ Зони',
+    zones: 'Зони',
     zoneSummary: '{pcs} ПК · {free} вільних',
   },
 
   games: {
-    title: '🎮 Каталог ігор',
+    title: 'Каталог ігор',
     hint: 'Під час сесії екран блокування ПК показує активні ігри своєї зони й запускає лише їх. Плитка — ініціали на кольорі (без логотипів). Гру з історією запусків не можна видалити: зробіть її неактивною.',
     add: '+ Додати гру',
     empty: 'Каталог порожній. Додайте першу гру.',
@@ -544,9 +546,9 @@ export const uk = {
   },
 
   power: {
-    shutdown: { title: 'Вимкнути {host}?', hint: 'ПК завершить роботу Windows через 5 секунд (команда агенту ПК).', confirm: '⏻ Вимкнути', done: 'Команду вимкнення надіслано на {host}', menu: '⏻ Вимкнути' },
-    reboot: { title: 'Перезавантажити {host}?', hint: 'ПК перезавантажиться через 5 секунд (команда агенту ПК).', confirm: '🔄 Перезавантажити', done: 'Команду перезавантаження надіслано на {host}', menu: '🔄 Перезавантажити' },
-    wake: { title: 'Увімкнути {host} (Wake-on-LAN)?', hint: 'Сервер надішле «магічний пакет» на MAC-адресу ПК. Мережева карта ПК має підтримувати Wake-on-LAN (BIOS і Windows), а пакет має дійти до мережі ПК (див. налаштування Power:WakeBroadcast).', confirm: '⚡ Увімкнути', done: 'Wake-on-LAN надіслано на {host}', simulated: 'Wake-on-LAN для {host} змодельовано (демо: пакет не надсилається)', menu: '⚡ Увімкнути (WoL)' },
+    shutdown: { title: 'Вимкнути {host}?', hint: 'ПК завершить роботу Windows через 5 секунд (команда агенту ПК).', confirm: 'Вимкнути', done: 'Команду вимкнення надіслано на {host}', menu: 'Вимкнути' },
+    reboot: { title: 'Перезавантажити {host}?', hint: 'ПК перезавантажиться через 5 секунд (команда агенту ПК).', confirm: 'Перезавантажити', done: 'Команду перезавантаження надіслано на {host}', menu: 'Перезавантажити' },
+    wake: { title: 'Увімкнути {host} (Wake-on-LAN)?', hint: 'Сервер надішле «магічний пакет» на MAC-адресу ПК. Мережева карта ПК має підтримувати Wake-on-LAN (BIOS і Windows), а пакет має дійти до мережі ПК (див. налаштування Power:WakeBroadcast).', confirm: 'Увімкнути', done: 'Wake-on-LAN надіслано на {host}', simulated: 'Wake-on-LAN для {host} змодельовано (демо: пакет не надсилається)', menu: 'Увімкнути (WoL)' },
     sessionWarning: 'На цьому ПК йде сесія ({who}). Вона триває й оплачується далі; за потреби спершу завершіть її.',
     wakeLater: 'Увімкнути ПК знову можна з адмін-панелі (Wake-on-LAN, MAC {mac}).',
     noWakeLater: 'ПК ще не повідомив MAC-адресу: увімкнути його знову можна лише кнопкою на самому ПК.',
@@ -557,7 +559,7 @@ export const uk = {
   },
 
   processes: {
-    menu: '📋 Процеси',
+    menu: 'Процеси',
     open: 'Процеси ПК',
     title: 'Процеси — {host}',
     hint: 'Список дає екран блокування в сесії Windows гравця. Програми Windows і клубу захищені: їх не можна завершити.',
@@ -566,14 +568,14 @@ export const uk = {
     sortCpu: 'За CPU',
     sortLabel: 'Сортування',
     showSystem: 'Показати системні процеси ({n})',
-    refresh: '🔄 Оновити',
+    refresh: 'Оновити',
     refreshing: 'Оновлення…',
     col: { name: 'Процес', title: 'Заголовок вікна', memory: 'Пам\'ять', cpu: 'CPU', started: 'Запущено', action: 'Дія' },
-    end: '⏹ Завершити',
+    end: 'Завершити',
     endAria: 'Завершити {name}',
-    lockedSystem: '🔒 Система',
-    lockedClub: '🔒 Клуб',
-    lockedOther: '🔒',
+    lockedSystem: 'Система',
+    lockedClub: 'Клуб',
+    lockedOther: '',
     protectedSystem: 'Процес Windows або іншої сесії: захищений',
     protectedClub: 'Програма клубу: захищена',
     summary: 'Програм гравця: {apps} · усього процесів: {total}',
@@ -588,7 +590,7 @@ export const uk = {
     unknownHint: 'Windows не дає цих даних для процесів інших користувачів',
     mb: 'МБ',
     gb: 'ГБ',
-    tryAgain: '🔄 Спробувати ще раз',
+    tryAgain: 'Спробувати ще раз',
     error: {
       pc_offline: { title: 'ПК не в мережі', hint: 'Список процесів дає сам ПК. Увімкніть ПК або перевірте мережу й спробуйте ще раз.' },
       pc_timeout: { title: 'ПК не відповів вчасно', hint: 'ПК може бути дуже завантажений, або мережа повільна. Спробуйте ще раз.' },
@@ -607,7 +609,7 @@ export const uk = {
       window: 'Вікно',
       started: 'Запущено',
       memory: 'Пам\'ять',
-      confirm: '⏹ Завершити процес',
+      confirm: 'Завершити процес',
       busy: 'Завершення…',
     },
     result: {
@@ -636,13 +638,13 @@ export const uk = {
     lockScreenSilent: 'Екран блокування не відповідає: перевірте ПК',
     kioskSignInFailed: 'ClubUser не входить у Windows: 3 перезапуски за годину не допомогли. Перевірте ПК (увійдіть як ClubAdmin)',
     pendingCommands: 'Команди чекають на підтвердження від ПК',
-    start: '🎮 Розпочати сесію',
-    end: '⏹️ Завершити сесію',
-    lock: '🔒 Заблокувати',
-    unlock: '🔓 Розблокувати',
-    restart: '🔄 Перезавантажити',
-    message: '💬 Повідомлення',
-    logoff: '🚪 Вийти з системи',
+    start: 'Розпочати сесію',
+    end: 'Завершити сесію',
+    lock: 'Заблокувати',
+    unlock: 'Розблокувати',
+    restart: 'Перезавантажити',
+    message: 'Повідомлення',
+    logoff: 'Вийти з системи',
     messagePrompt: 'Повідомлення на екран {host}:',
     commandSent: 'Команду «{type}» надіслано на {host}',
     confirmLogoff: 'Вийти з Windows на {host}? Відкриті програми та ігри на цьому ПК закриються без збереження.',
@@ -696,14 +698,14 @@ export const uk = {
     pinPrompt: 'Новий пароль або PIN для @{username} (мін. 4 символи):',
     pinChanged: 'Пароль гравця змінено ✓',
     created: 'Гравця @{username} створено ✓',
-    newTitle: '👤 Новий гравець',
+    newTitle: 'Новий гравець',
     login: 'Логін',
     name: 'Ім\'я',
     password: 'Пароль або PIN (мін. 4) — для входу на екрані блокування',
   },
 
   lockouts: {
-    title: '🔐 Блокування входу на ПК',
+    title: 'Блокування входу на ПК',
     hint: 'Після 5 невдалих спроб ім\'я блокується на 15 хв на всіх ПК, після 10 спроб на одному ПК — вхід на цьому ПК. Блокування зберігаються до перезапуску сервера.',
     empty: 'Зараз нічого не заблоковано',
     account: 'Гравець',
@@ -741,7 +743,7 @@ export const uk = {
   resv: {
     title: 'Бронювання',
     today: 'Сьогодні', prev: 'Попередній день', next: 'Наступний день', date: 'Дата', time: 'Початок', duration: 'Тривалість',
-    newBtn: '+ Нова бронь', newTitle: '📅 Нова бронь', editTitle: '📅 Бронь №{id}', detailsTitle: '📅 Бронь №{id}',
+    newBtn: '+ Нова бронь', newTitle: 'Нова бронь', editTitle: 'Бронь №{id}', detailsTitle: 'Бронь №{id}',
     requests: 'Запити з сайту', requestsHint: 'Запит не утримує ПК, доки його не підтверджено. Підтвердіть або відхиліть його.',
     list: 'Броні дня', empty: 'Броней на цей день немає', showClosed: 'Показати скасовані',
     anyPc: 'Будь-який ПК', anyPcOf: 'Будь-який ПК зони {zone}', target: 'ПК або зона',
@@ -764,7 +766,7 @@ export const uk = {
     noShowDeposit: 'Депозит при неявці', keep: 'Залишити клубу', return: 'Повернути на баланс', settingsSaved: 'Налаштування броні збережено ✓',
     publicBooking: 'Сторінка онлайн-бронювання без входу (/book)', publicHint: 'Гості надсилають запити (ім\'я й телефон); ви підтверджуєте або відхиляєте їх тут. Сторінка:',
     eraseAfterDays: 'Видаляти ім\'я й телефон через, днів після броні', maxOpenPerPhone: 'Відкритих запитів на один телефон',
-    reservedAt: '📅 {time}', reservedFor: 'Заброньовано для {name} на {time}',
+    reservedAt: '{time}', reservedFor: 'Заброньовано для {name} на {time}',
     heldWarning: 'Цей ПК утримується для броні: {name} на {time}. Розпочніть сесію через «Вхід за бронню».',
     overlapWarning: 'Увага: цей ПК заброньовано на {time} ({name}). Сесія закінчиться о {end} і зайде на час броні.',
     overlapOpen: 'Увага: цей ПК заброньовано на {time} ({name}). Завершіть відкриту сесію до цього часу.',
@@ -796,7 +798,7 @@ export const uk = {
     resultTitle: 'Результат матчу {round}.{n}', whoWon: 'Хто переміг (рахунок — необов\'язково)', score: 'Рахунок',
     resultHint: 'Переможець переходить у наступний раунд. Змінити переможця можна, доки наступний матч не зіграно.',
     clearResult: 'Скинути результат', resultSaved: 'Результат збережено ✓',
-    newTitle: '🏆 Нова подія', editTitle: '🏆 Подія №{id}', name: 'Назва', namePlaceholder: 'Наприклад: Кубок клубу 5×5',
+    newTitle: 'Нова подія', editTitle: 'Подія №{id}', name: 'Назва', namePlaceholder: 'Наприклад: Кубок клубу 5×5',
     date: 'Дата', start: 'Початок', duration: 'Тривалість', pcs: 'ПК події', wholeZone: 'Уся зона', choosePcs: 'Обрати ПК',
     pcsHint: 'Обрано ПК: {n}. Ці ПК зайняті для події на її час: броні й інші події на них неможливі.',
     teamSize: 'Гравців у команді', capacityHint: 'Поміститься команд (або гравців): {n}', pcTime: 'Час на ПК для гравців',
@@ -806,7 +808,7 @@ export const uk = {
     create: 'Створити', created: 'Подію створено ✓', saved: 'Подію змінено ✓',
     teamName: 'Назва команди', search: 'Пошук гравця', playerN: 'Гравець {n}', captain: 'капітан', register: 'Зареєструвати',
     registerFeeHint: 'Внесок {amount} з кожного гравця — з реального балансу.', feeTooLow: 'Замало реального балансу для внеску',
-    registered: 'Зареєстровано ✓', eventAt: '🏆 {start}–{end}', eventOn: 'Подія «{name}»: {start}–{end}',
+    registered: 'Зареєстровано ✓', eventAt: '{start}–{end}', eventOn: 'Подія «{name}»: {start}–{end}',
     heldWarning: 'Цей ПК зайнятий для події «{name}» о {time}. Сесії гравців події запускає сама подія.',
   },
 
@@ -815,7 +817,7 @@ export const uk = {
     hint: 'Пул клубних акаунтів платформ (Steam, Epic ...). Коли гравець під час сесії відкриває гру, якій потрібен клубний акаунт, ПК отримує вільний акаунт цієї платформи до кінця сесії.',
     poolTitle: 'Пул акаунтів і безпека',
     security: 'Логін і секрет зберігаються зашифрованими. Сервер ніколи не показує їх тут: лише замаскований логін і чи є секрет. Секрет отримує тільки агент ПК, якому видано акаунт, один раз на видачу. Акаунти з двоетапною перевіркою (Steam Guard) не можуть входити автоматично. Перед використанням спільних акаунтів перевірте умови кожної платформи.',
-    add: '+ Новий акаунт', addTitle: '🔑 Новий клубний акаунт', empty: 'Клубних акаунтів ще немає', showRemoved: 'Показати видалені',
+    add: '+ Новий акаунт', addTitle: 'Новий клубний акаунт', empty: 'Клубних акаунтів ще немає', showRemoved: 'Показати видалені',
     inUse: 'Зайнято: {n} з {total}',
     col: { platform: 'Платформа', login: 'Логін', secret: 'Секрет', state: 'Стан', pc: 'Де використовується', leases: 'Видач' },
     platforms: { steam: 'Steam', epic: 'Epic Games', battlenet: 'Battle.net', riot: 'Riot Client', ea: 'EA app', ubisoft: 'Ubisoft Connect', gog: 'GOG Galaxy', other: 'Інша' },
@@ -828,16 +830,16 @@ export const uk = {
     login: 'Логін', secret: 'Секрет (пароль)', newSecret: 'Новий секрет (пароль)', added: 'Акаунт додано ✓', rotated: 'Секрет змінено ✓',
     secretHint: 'Секрет лише записується: після збереження його не показує жоден екран і жодна відповідь сервера.',
     twoFactor: 'Не додавайте акаунти з двоетапною перевіркою: клієнт не зможе увійти без коду. Система не обходить захист платформ.',
-    rotateTitle: '🔑 Новий секрет для {login}', gamePlatform: 'Клубний акаунт для гри', gamePlatformNone: 'Не потрібен (власний акаунт гравця)',
+    rotateTitle: 'Новий секрет для {login}', gamePlatform: 'Клубний акаунт для гри', gamePlatformNone: 'Не потрібен (власний акаунт гравця)',
     gamePlatformHint: 'Коли гравець відкриває гру, ПК отримує вільний клубний акаунт цієї платформи до кінця сесії (вкладка «Акаунти ігор»).',
   },
 
   zones: {
-    title: '🗺️ Зони',
+    title: 'Зони',
     add: '+ Додати зону',
     emptyHint: 'Зони групують ПК за місцем і ціною',
     summary: '{pcs} ПК · {packages} пакетів',
-    newTitle: '🗺️ Нова зона',
+    newTitle: 'Нова зона',
     name: 'Назва',
     namePlaceholder: 'напр. VIP, Стандарт, Консолі...',
     color: 'Колір',
@@ -863,7 +865,7 @@ export const uk = {
   },
 
   staff: {
-    newTitle: '👤 Новий акаунт персоналу',
+    newTitle: 'Новий акаунт персоналу',
     username: 'Логін',
     displayName: 'Ім\'я',
     password: 'Пароль (мін. 8)',
@@ -881,7 +883,7 @@ export const uk = {
   },
 
   settings: {
-    pinTitle: '🔑 PIN персоналу для екрана блокування',
+    pinTitle: 'PIN персоналу для екрана блокування',
     pinHint: 'Ctrl+Shift+U на ПК + цей PIN розблоковує ПК аварійно, також коли сервер або агент не працює. Сервер зберігає лише хеш (PBKDF2); ПК перевіряють PIN локально. Мінімум 8 символів, краще цифри й літери.',
     pinState: 'Стан',
     pinSet: 'задано {time}',
@@ -894,30 +896,30 @@ export const uk = {
     pinSaved: 'PIN персоналу збережено ✓ ПК отримають його за кілька секунд',
     removeConfirm: 'Видалити PIN? Аварійне розблокування на ПК стане неможливим.',
     pinRemoved: 'PIN видалено',
-    enrollTitle: '🖥️ Підключення ПК',
+    enrollTitle: 'Підключення ПК',
     tokenSet: 'Токен підключення: задано на сервері (CMS_ENROLLMENT_TOKEN).',
     tokenNotSet: 'Токен підключення: не задано.',
     pendingWait: 'ПК без токена чекають на схвалення у вкладці «Пристрої».',
     pendingRefused: 'ПК без токена відхиляються.',
     clientHint: 'Клієнт: ClubClientSetup.exe -ServerUrl "http://сервер:5081" -EnrollmentToken "…"',
-    passwordTitle: '🔒 Мій пароль',
+    passwordTitle: 'Мій пароль',
     currentPassword: 'Поточний пароль',
     newPassword: 'Новий пароль (мін. 8)',
     change: 'Змінити',
     passwordChanged: 'Пароль змінено ✓',
-    currencyTitle: '💱 Валюта клубу',
+    currencyTitle: 'Валюта клубу',
     currencyHint: 'Валюта змінює лише відображення сум і заголовки CSV. Суми в базі не перераховуються: після зміни валюти перевірте ціни тарифів, пакетів і бару. Нові записи журналу отримують новий символ, старі залишаються як є.',
     currencyLabel: 'Валюта',
     currencySave: 'Зберегти валюту',
     currencySaved: 'Валюту клубу змінено: {name} ✓',
     currencyNames: { UAH: 'Гривня', EUR: 'Євро', USD: 'Долар США', PLN: 'Злотий' } as Record<string, string>,
-    languageTitle: '🌐 Мова екранів блокування на ПК',
+    languageTitle: 'Мова екранів блокування на ПК',
     languageHint: 'Мова екрана блокування (вхід гравця, таймер, ігри) на всіх ПК клубу. ПК отримують її за кілька секунд; ПК, який ще жодного разу не з\'єднався з сервером, показує українську. Гравець може тимчасово перемкнути мову на екрані блокування. Мова цієї адмін-панелі перемикається вгорі.',
     languageLabel: 'Мова',
     languageSave: 'Зберегти мову',
     languageSaved: 'Мову екранів блокування змінено: {name} ✓',
     languageNames: { uk: 'Українська', en: 'English' } as Record<string, string>,
-    themeTitle: '🎨 Тема клубу',
+    themeTitle: 'Тема клубу',
     themeHint: 'Одна тема для всього клубу: екрани блокування на ПК, сторінка бронювання /book і ця адмін-панель. Відкриті сторінки й ПК переходять на нову тему за кілька секунд. Кожен працівник може перемкнути свою адмін-панель між темним і світлим варіантом кнопкою вгорі.',
     themeNames: { cyber: 'Кібер', 'pro-dark': 'Професійна темна', light: 'Світла', arcade: 'Аркада' } as Record<string, string>,
     themeTexts: {
@@ -960,7 +962,7 @@ export const uk = {
   },
 
   analytics: {
-    topGames: '🎮 Топ ігор',
+    topGames: 'Топ ігор',
     game: 'Гра',
     gamePlays: 'запусків: {n}',
     gameHours: '{hours} год',
@@ -969,8 +971,8 @@ export const uk = {
     today: 'Сьогодні',
     d7: '7 днів',
     d30: '30 днів',
-    csv: '⬇️ CSV (UA, Excel)',
-    csvEn: '⬇️ CSV (EN)',
+    csv: 'CSV (UA, Excel)',
+    csvEn: 'CSV (EN)',
     failed: 'Не вдалося завантажити аналітику',
     periodLine: 'Період: {range} · час клубу {zone} · з журналу операцій, сесій і чеків',
     revenue: 'Виручка',
@@ -1044,7 +1046,7 @@ export const uk = {
   },
 
   promo: {
-    title: '🎟️ Промокоди',
+    title: 'Промокоди',
     hint: 'Промокод дає знижку у відсотках на час на ПК однієї сесії, або бонусні гроші чи бонусні хвилини на бонусний баланс. Касир вводить код під час старту сесії гравця. Один акаунт використовує код один раз.',
     add: 'Новий промокод', code: 'Код', kind: 'Що дає', value: 'Значення', from: 'Перший день', to: 'Останній день',
     maxUses: 'Найбільше використань', zone: 'Зона', anyZone: 'Усі зони', note: 'Примітка', uses: 'Використання', state: 'Стан', create: 'Створити',
@@ -1057,7 +1059,203 @@ export const uk = {
     codeHint: 'Сервер перевіряє код під час старту. Відсоткова знижка діє на всю сесію; бонус іде на бонусний баланс.',
   },
 
+  // ===== Texts that the server stores as a key and arguments (ledger, receipts, audit; Cms.Server/Auth/Messages.cs) =====
+  // {x:money} money, {x:signed} money with a sign, {x:method} payment method, {x:who} @player or a guest, {x:pct} percent,
+  // {x:paid} how it was paid, {x:kind} what a session start sold, {x:time} club time HH:mm, {x:dateTime} club date and time.
+  // A key without a text here shows the text that the server stored.
+  msg: {
+    'l.session': 'Сесія на {host} ({minutes} хв, {tariff}) — {amount:money}',
+    'l.package': 'Пакет «{package}» на {host} — {amount:money}',
+    'l.event_session': 'Подія №{eventId} на {host} (до {until}) — {amount:money}',
+    'l.p.discount_tier': ' (знижка рівня {tier} {percent:pct}: −{discount:money})',
+    'l.p.discount_promo': ' (промокод {code}: −{percent:pct}, −{discount:money})',
+    'l.p.discount': ' (знижка {percent:pct})',
+    'l.session_end': 'Сесія на {host} ({minutes} хв) — {amount:money} з балансу',
+    'l.session_end_desk': 'Сесія на {host} ({minutes} хв) — {amount:money} на касі',
+    'l.session_end_debt': 'Сесія на {host} ({minutes} хв) — {amount:money} у борг',
+    'l.extend': 'Продовження сесії на {host} (+{minutes} хв) — {amount:money}',
+    'l.transfer': 'Доплата за перехід {from} → {to} — {amount:money}',
+    'l.promo_percent': 'Промокод {code}: знижка {percent:pct} на час ПК',
+    'l.p.on_host': ' ({host})',
+    'l.p.minus': ' −{discount:money}',
+    'l.promo_minutes': 'Промокод {code}: {minutes} хв бонусом (+{bonus:money})',
+    'l.promo_money': 'Промокод {code}: +{bonus:money} бонусу',
+    'l.topup': 'Поповнення балансу +{amount:money}',
+    'l.cashback': 'Кешбек {percent:pct} за поповнення {amount:money}',
+    'l.tier_bonus': 'Бонус рівня {tier} {percent:pct} за поповнення {amount:money}',
+    'l.refund': 'Повернення {amount:money} ({method:method}): {reason}',
+    'l.cashback_reversal': 'Скасування кешбеку за повернені {amount:money}',
+    'l.adjust_balance': 'Коригування балансу {amount:signed}: {reason}',
+    'l.adjust_bonus': 'Коригування бонусів {amount:signed}: {reason}',
+    'l.debt_pay': 'Сплата боргу {amount:money} ({method:method})',
+    'l.debt_writeoff': 'Списання боргу {amount:money}: {reason}',
+    'l.deposit_hold_pc': 'Депозит броні №{id} ({host}, {start}) — {amount:money}',
+    'l.deposit_hold_zone': 'Депозит броні №{id} (будь-який ПК зони {zone}, {start}) — {amount:money}',
+    'l.deposit_returned_cancel': 'Депозит броні №{id} повернуто на баланс: бронь скасовано — {amount:money}',
+    'l.deposit_applied': 'Депозит броні №{id} зараховано на сесію — {amount:money}',
+    'l.deposit_kept': 'Депозит броні №{id} утримано: гравець не прийшов — {amount:money}',
+    'l.deposit_returned_noshow': 'Депозит броні №{id} повернуто на баланс: гравець не прийшов — {amount:money}',
+    'l.bar_sale': 'Бар, чек №{sale}: {items} — {amount:money}',
+    'l.bar': 'Бар: {items} — {amount:money}',
+    'l.bar_refund': 'Повернення чека №{sale} ({items}) — {amount:money}: {reason}',
+    'l.p.of_shift': ' · чек зміни №{shift}',
+    'l.order_hold': 'Замовлення бару №{order} з {host}: {items} — {amount:money} (утримано до видачі)',
+    'l.order_delivered': 'Замовлення бару №{order} видано — {amount:money} знято з утримання для чека',
+    'l.order_cancelled': 'Замовлення бару №{order} скасовано — {amount:money} повернуто на баланс',
+    'l.event_fee_hold': 'Внесок за участь: подія №{eventId} ({start}) — {amount:money}',
+    'l.event_fee_withdrawn': 'Внесок за участь у події №{eventId} повернуто: команда знялася — {amount:money}',
+    'l.event_fee_cancelled': 'Внесок за участь у події №{eventId} повернуто: подію скасовано — {amount:money}',
+    'l.event_fee_kept': 'Внесок за участь у події №{eventId} — подія відбулася, {amount:money}',
+    'l.cash_payout': 'Виплата з каси {amount:money}: {reason}',
+    'a.session.started': 'Сесія на {host} для {player:who}: {kind:kind}',
+    'a.p.paid': ', {price:money} {method:paid}',
+    'a.p.discount': ', знижка {percent:pct}',
+    'a.p.promo_bonus': ', промокод {promo} +{promoBonus:money} бонусу',
+    'a.session.free_time': 'Безкоштовний час на {host}, вартість {value:money}',
+    'a.p.reason': ': {reason}',
+    'a.p.price_zero': ' (ціна 0)',
+    'a.session.extended': 'Сесію на {host} продовжено на {minutes} хв, {cost:money} {method:paid}',
+    'a.session.ended': 'Сесію на {host} завершено: {cost:money}',
+    'a.p.due': ', {due:money} до сплати на касі',
+    'a.p.debt': ', {debt:money} записано в борг',
+    'a.session.transferred': 'Сесію перенесено з {from} на {to}',
+    'a.p.surcharge': ', доплата {surcharge:money} {method:paid}',
+    'a.session.paused': 'Сесію на {host} призупинено',
+    'a.session.resumed': 'Сесію на {host} відновлено після паузи {minutes} хв',
+    'a.overrun.session': 'Сесія на {host} заходить на бронь №{reservation} ({start}): до {end}, утримання з {limit}. Дозволено: {reason}',
+    'a.overrun.extension': 'Продовження на {host} заходить на бронь №{reservation} ({start}): до {end}, утримання з {limit}. Дозволено: {reason}',
+    'a.sale.refunded': 'Чек бару №{sale} повернено: {total:money} ({method:method}): {reason}',
+    'a.p.other_shift': ' · чек зміни №{shift}',
+    // Rows with the key "a." + action take their arguments from the details of the row
+    'a.reservation.created': 'Бронь №{id} створено: {startUtc:dateTime}, {minutes} хв',
+    'a.reservation.updated': 'Бронь №{id} перенесено: {startUtc:dateTime}, {minutes} хв',
+    'a.reservation.confirmed': 'Запит на бронь №{id} підтверджено: {startUtc:dateTime}, {minutes} хв',
+    'a.reservation.declined': 'Запит на бронь №{id} відхилено',
+    'a.reservation.cancelled': 'Бронь №{id} скасовано',
+    'a.reservation.checked_in': 'Вхід за бронню №{id} на {device}',
+    'a.reservation.no_show': 'Бронь №{id} скасовано: гравець не прийшов за {graceMinutes} хв',
+    'a.reservation.request_expired': 'Запит на бронь №{id} минув: ніхто його не підтвердив',
+    'a.reservation.hold_overridden': 'Утримання броні №{reservation} обійдено на {device}: почато сесію',
+    'a.reservation.requested': 'Запит на бронь №{id} зі сторінки бронювання: {zone}, {startUtc:dateTime}',
+    'a.player.registered': 'Гравця @{username} зареєстровано',
+    'a.player.topup': 'Поповнення балансу +{amount:money} ({method:method})',
+    'a.player.refund': 'Повернення {amount:money} ({method:method}): {reason}',
+    'a.player.balance_adjusted': 'Коригування балансу {amount:signed}: {reason}',
+    'a.player.bonus_adjusted': 'Коригування бонусів {amount:signed}: {reason}',
+    'a.shift.cash_payout': 'Виплата з каси {amount:money}: {reason}',
+    'a.settings.refunds_changed': 'Повернення чеків: власник повертає чеки, старші за {before} → {after} дн.',
+    'a.auth.login': 'Вхід у систему',
+    'a.auth.logout': 'Вихід із системи',
+    'a.shift.opened': 'Зміну відкрито з розмінною сумою {openingFloat:money}',
+    'a.shift.closed': 'Зміну закрито: пораховано {countedCash:money}, очікувано {expectedCash:money}, різниця {variance:signed}',
+    'a.stock.restocked': 'Надходження «{product}»: +{quantity}',
+    'a.stock.corrected': 'Залишок «{product}» виправлено на {delta}: {reason}',
+    'a.promo.redeemed': 'Промокод {code} використано для {player:who}',
+    'a.promo.created': 'Промокод {code} створено',
+    'a.game_account.added': 'Клубний акаунт {platform} {login} додано',
+    'a.game_account.leased': 'Клубний акаунт {platform} {login} видано на {device}',
+    'a.game_account.delivered': 'Дані акаунта {platform} {login} передано на {device} (оренда №{lease})',
+    'a.game_account.released': 'Клубний акаунт {platform} {login} звільнено',
+    'a.event.created': 'Подію №{id} створено: {startUtc:dateTime}, {minutes} хв',
+    'a.event.team_registered': 'Подія №{eventId}: команду №{team} зареєстровано',
+    'a.event.result': 'Подія №{eventId}: результат матчу {round}.{slot} — {scoreA}:{scoreB}',
+    'a.event.started': 'Подію №{id} розпочато',
+    'a.event.finished': 'Подію №{id} завершено',
+    'a.order.placed': 'Замовлення бару №{id} з {device}: {total:money}',
+    'a.order.delivered': 'Замовлення бару №{id} видано на {device}: чек №{sale}, {total:money} ({method:method})',
+    'a.player.debt_paid': 'Борг сплачено: {amount:money} ({method:method}), залишок {debtLeft:money}',
+    'a.player.debt_recorded': 'Борг {amount:money} записано: сесію на {device} не сплачено',
+    'a.device.emergency_unlock': 'Аварійне розблокування PIN на {hostname}',
+  } as Record<string, string>,
+  msgKinds: {
+    minutes: '{minutes} хв', package: 'пакет «{package}» до {endUtc:time}', event: 'подія №{eventId} до {endUtc:time}',
+    balance: 'з балансу, приблизно до {endUtc:time}', open: 'без обмеження часу',
+  } as Record<string, string>,
+  msgPaid: { balance: 'з балансу', cash: 'готівкою на касі', card: 'карткою на касі', free: 'безкоштовно (без оплати)' } as Record<string, string>,
+
+  // ===== Phase 20: price before the start, reservations ahead, search, paging =====
+  quote: {
+    title: 'Ціна',
+    list: 'За тарифом',
+    discountTier: 'Знижка рівня {name} {percent}%',
+    discountPromo: 'Промокод {name}: −{percent}%',
+    promoBonus: 'Бонус промокоду',
+    happyHour: 'з них щаслива година',
+    toPay: 'До сплати',
+    fromBonus: 'З бонусів',
+    fromBalance: 'З балансу',
+    atDesk: 'На касі',
+    deposit: 'Депозит броні повертається на баланс',
+    balanceAfter: 'Баланс після: {balance} + {bonus} бонусів',
+    insufficient: 'Не вистачає грошей на балансі',
+    openNow: 'Без обмеження: зараз {price}/год, оплата в кінці',
+    balanceUntil: 'З балансу: приблизно до {time}',
+    endsAt: 'Кінець о {time}',
+    free: 'Безкоштовно: лише власник або менеджер, з причиною',
+    loading: 'Рахуємо ціну...',
+  },
+  overrun: {
+    title: 'ПК заброньовано далі',
+    text: 'Цей ПК заброньовано для {name} о {start}. Сесія може тривати лише до {end} ({minutes} хв).',
+    sell: 'Продати {minutes} хв',
+    extendUpTo: 'Продовжити на {minutes} хв',
+    none: 'До броні не лишилося часу. Оберіть інший ПК.',
+    override: 'Дозволити понад бронь (менеджер, з причиною)',
+    reason: 'Причина (запишеться в журнал дій)',
+    confirmOverride: 'Дозволити',
+    extendTitle: 'Продовжити сесію на {host}',
+  },
+  pickPlayer: {
+    label: 'Гравець',
+    placeholder: 'Нік або ім\'я (від 2 літер)',
+    guest: 'Гість (без акаунта)',
+    none: 'Нікого не знайдено',
+    tooShort: 'Введіть щонайменше 2 літери',
+    clear: 'Змінити гравця',
+    searching: 'Шукаємо...',
+    hint: 'Показано до 20 гравців. Уточніть пошук, якщо потрібного немає.',
+  },
+  receipts: {
+    title: 'Пошук чеків',
+    hint: 'Чеки будь-якої зміни. Чек закритої зміни повертає лише менеджер або власник; гроші йдуть з відкритої зміни.',
+    number: 'Номер чека',
+    from: 'Від',
+    to: 'До',
+    player: 'Гравець',
+    search: 'Знайти',
+    reset: 'Скинути',
+    more: 'Старіші чеки',
+    shift: 'Зміна №{id}',
+    shiftClosed: 'закрита',
+    noShift: 'без зміни',
+    otherShift: 'Чек зміни №{id}. Гроші повернуться з відкритої зміни; закрита зміна та її Z-звіт не зміняться.',
+    ownerOnly: 'Чек старший за {days} дн.: повертає лише власник.',
+    refundOfShift: 'повернення чека №{id} (зміна №{shift})',
+  },
+  sessionSearch: {
+    search: 'Гравець',
+    pc: 'ПК',
+    from: 'Від',
+    to: 'До',
+    page: 'Сторінка {page} з {pages}',
+    total: 'Знайдено: {n}',
+    prev: 'Назад',
+    next: 'Далі',
+    reset: 'Скинути',
+  },
+  refundSettings: {
+    title: 'Повернення чеків',
+    ownerAfterDays: 'Чек старший за стільки днів повертає лише власник',
+    hint: 'Менеджер повертає молодші чеки, також чеки закритих змін. Касир не повертає чеки.',
+    saved: 'Збережено',
+  },
   errors: {
+    session_into_reservation: 'Цей ПК заброньовано для {0} о {1}: сесія може тривати лише до {2} ({3} хв). Менеджер може дозволити це з причиною',
+    refund_needs_manager: 'Чек повертає лише менеджер або власник',
+    refund_closed_shift: 'Це чек закритої зміни №{0}. Його повертає лише менеджер або власник; гроші йдуть з відкритої зміни',
+    refund_needs_owner: 'Чек старший за {0} дн.: його повертає лише власник',
+    search_too_short: 'Введіть щонайменше {0} літери',
+    bad_refund_days: 'Кількість днів: від 1 до 3650',
     bad_promo: 'Перевірте промокод: {0}.',
     promo_code_exists: 'Промокод з таким текстом уже є.',
     promo_not_found: 'Такого промокоду немає.',
@@ -1288,7 +1486,7 @@ export const en: typeof uk = {
   },
 
   tariffs: {
-    title: '💰 Tariffs',
+    title: 'Tariffs',
     add: '+ Add tariff',
     empty: 'Create a tariff to start billing',
     name: 'Name',
@@ -1301,6 +1499,7 @@ export const en: typeof uk = {
     rulesHint: 'Club time. The first matching rule of the list applies; an end ≤ the start means "past midnight" (22:00–08:00). Days: the day the window starts.',
     noRules: 'No rules: the base price applies',
     addRule: '+ Rule',
+    rulePrice: 'Price',
     ruleName: 'Rule name',
     from: 'from',
     to: 'to',
@@ -1319,7 +1518,7 @@ export const en: typeof uk = {
   },
 
   packages: {
-    title: '🎟️ Packages',
+    title: 'Packages',
     add: '+ Add package',
     empty: 'No packages. A package is a fixed price for 3 h, 5 h, a morning or a night in a zone.',
     name: 'Name',
@@ -1337,6 +1536,7 @@ export const en: typeof uk = {
     inactive: 'Off sale',
     availableNow: 'Available now',
     notNow: 'Not now',
+    outsideHours: 'outside its hours',
     until: 'until {time}',
     newTitle: 'New package',
     editTitle: 'Package',
@@ -1347,7 +1547,7 @@ export const en: typeof uk = {
   },
 
   bonus: {
-    title: '🎁 Cashback on top-ups',
+    title: 'Cashback on top-ups',
     hint: 'Bonus is added to top-ups in cash or by card. Bonus pays only for PC time (never the bar) and is never paid out. A refund takes back the cashback of the refunded amount.',
     from: 'From, ₴',
     percent: '%',
@@ -1360,7 +1560,7 @@ export const en: typeof uk = {
   },
 
   loyalty: {
-    title: '🏅 Loyalty tiers',
+    title: 'Loyalty tiers',
     hint: 'The tier of a player depends on the real money spent at the club in the last {days} days (PC time, packages, bar, debt paid; not top-ups and not bonus). A tier gives a bonus on top-ups and a discount on PC time (not on the price of events).',
     ownerOnly: 'Only the owner can change the tiers.', off: 'Tiers are off',
     period: 'Period, days', name: 'Name', minSpend: 'From spend, ₴', bonus: 'Bonus on top-ups, %', discount: 'Discount on PC time, %', players: 'Players',
@@ -1372,7 +1572,7 @@ export const en: typeof uk = {
   session: {
     fromBalance: 'from the balance',
     fromBalanceHint: 'The player logged in on the PC: the time runs from the balance and ends when the money is used up',
-    startTitle: '🎮 New session — {host}',
+    startTitle: 'New session — {host}',
     modeTariff: 'Tariff',
     modePackage: 'Package',
     tariff: 'Tariff',
@@ -1387,14 +1587,14 @@ export const en: typeof uk = {
     cutoff: 'end of the window at {time}',
     start: 'Start',
     started: 'Session started ✓',
-    pause: '⏸️ Pause',
+    pause: 'Pause',
     resume: '▶️ Resume',
     paused: 'Paused',
     pausedToast: 'Session paused: the time stopped, the PC is locked',
     resumedToast: 'Session resumed ✓',
-    transfer: '🔀 Transfer',
+    transfer: 'Transfer',
     end: 'End',
-    extend30: '➕ Extend +30 min',
+    extend30: 'Extend +30 min',
     extended: 'Session extended by {minutes} min ✓',
     ended: 'Session ended ✓',
     endedDue: 'Session ended. Due at the desk: {amount} ₴',
@@ -1412,7 +1612,7 @@ export const en: typeof uk = {
   },
 
   transfer: {
-    title: '🔀 Move the session from {host}',
+    title: 'Move the session from {host}',
     target: 'Free PC',
     noFree: 'No free PC online',
     sameZone: 'same zone — no surcharge',
@@ -1429,14 +1629,14 @@ export const en: typeof uk = {
 
   player: {
     card: 'Card',
-    cardTitle: '👤 @{username}',
+    cardTitle: '@{username}',
     balance: 'Balance',
     bonus: 'Bonus',
     bonusHint: 'PC time only',
     history: 'History',
     noHistory: 'No operations yet',
-    topUp: '💳 Top up',
-    refund: '↩️ Refund',
+    topUp: 'Top up',
+    refund: 'Refund',
     adjust: '± Correction',
     topUpTitle: 'Top-up',
     refundTitle: 'Refund',
@@ -1458,7 +1658,7 @@ export const en: typeof uk = {
     col: { time: 'Time', type: 'Operation', amount: 'Amount', balance: 'Balance', bonus: 'Bonus', method: 'Payment', description: 'Description', who: 'Who' },
     debt: 'Debt',
     debtHint: 'unpaid PC time',
-    payDebt: '💵 Pay the debt',
+    payDebt: 'Pay the debt',
     payDebtTitle: 'Debt payment',
     payDebtHint: 'Cash or card at the desk (needs an open shift) or from the player\'s balance. Never more than the debt.',
     payDebtDone: 'Debt paid: {amount} ₴ ✓',
@@ -1504,7 +1704,7 @@ export const en: typeof uk = {
     emergency: 'Emergency PIN unlock',
     free: 'Free time',
     debt: 'Debts',
-    verify: '🔗 Verify the chain',
+    verify: 'Verify the chain',
     verifyHint: 'Each row stores the SHA-256 of the previous row and of its own content. A changed, removed or inserted row breaks the chain.',
     verifyOk: 'The chain is intact ✓ {rows} rows, last hash {hash}…, shift anchors checked: {anchors}',
     verifyBroken: 'The chain is BROKEN at row #{id}: {problem}',
@@ -1518,7 +1718,7 @@ export const en: typeof uk = {
   },
 
   shift: {
-    title: '🧾 Shift',
+    title: 'Shift',
     none: 'No shift is open',
     noneHint: 'Cash and card at the desk need an open shift. Payments from the balance work without one.',
     open: 'Open a shift',
@@ -1539,7 +1739,7 @@ export const en: typeof uk = {
     closeConfirm: 'Close shift #{id}? Counted cash: {amount} ₴. A closed shift cannot be changed.',
     result: 'Expected {expected} ₴, counted {counted} ₴, variance {variance} ₴',
     variance: 'Variance',
-    zreport: '📄 Z-report',
+    zreport: 'Z-report',
     payout: 'Cash payout',
     payoutTitle: 'Cash payout (collection, purchase)',
     payoutHint: 'Owner and manager only. Never more than the drawer should hold.',
@@ -1547,7 +1747,7 @@ export const en: typeof uk = {
     list: 'Shifts',
     col: { id: 'No.', opened: 'Opened', closed: 'Closed', by: 'Who', float: 'Float', counted: 'Counted', expected: 'Expected', variance: 'Variance' },
     openNow: 'open',
-    export: '⬇️ Ledger as CSV (for accounting)',
+    export: 'Ledger as CSV (for accounting)',
     exportHint: 'All money movements of a period (club dates), UTF-8 for Excel.',
     from: 'From',
     to: 'To',
@@ -1556,15 +1756,15 @@ export const en: typeof uk = {
   },
 
   pos: {
-    title: '🛒 Checkout / Bar',
+    title: 'Checkout / Bar',
     all: 'All',
     cart: 'Receipt',
     empty: 'Tap a product to add it to the receipt',
     player: 'Player (to pay from the balance)',
     pay: 'Pay',
-    payCash: '💵 Cash',
-    payCard: '💳 Card',
-    payBalance: '👤 Balance',
+    payCash: 'Cash',
+    payCard: 'Card',
+    payBalance: 'Balance',
     sold: 'Receipt #{id} — {amount} ₴ ✓',
     left: '{n} left',
     out: 'sold out',
@@ -1584,7 +1784,7 @@ export const en: typeof uk = {
   },
 
   stock: {
-    title: '📦 Stock and products',
+    title: 'Stock and products',
     add: '+ New product',
     edit: 'Edit',
     newTitle: 'New product',
@@ -1661,8 +1861,8 @@ export const en: typeof uk = {
     reconciled: 'The report matches the ledger ✓ ({rows} rows, #{first}–{last})',
     notReconciled: 'The report does NOT match the ledger!',
     anchor: 'Audit log at the close: row #{id}, hash {hash}',
-    csv: '⬇️ CSV (UA, Excel)',
-    csvEn: '⬇️ CSV (EN)',
+    csv: 'CSV (UA, Excel)',
+    csvEn: 'CSV (EN)',
     notAllowed: 'A cashier sees the Z-report of an own shift after the close.',
     other: 'Other rows',
     orders: 'Bar orders from the PCs (prepaid)', ordersHeld: 'Held from balances', ordersReleased: 'Released (delivered or cancelled)',
@@ -1732,15 +1932,15 @@ export const en: typeof uk = {
     playing: 'Playing now',
     revenueToday: 'Revenue today',
     week: '7 days: {amount}',
-    activeTitle: '🎮 Active sessions',
+    activeTitle: 'Active sessions',
     noActive: 'No active sessions',
     noActiveHint: 'Start a session on the PC map',
-    zones: '🗺️ Zones',
+    zones: 'Zones',
     zoneSummary: '{pcs} PCs · {free} free',
   },
 
   games: {
-    title: '🎮 Game catalog',
+    title: 'Game catalog',
     hint: 'During a session the lock screen of a PC shows the active games of its zone and starts only these. A tile is initials on a colour (no logos). A game with play history cannot be deleted: make it inactive.',
     add: '+ Add a game',
     empty: 'The catalog is empty. Add the first game.',
@@ -1774,9 +1974,9 @@ export const en: typeof uk = {
   },
 
   power: {
-    shutdown: { title: 'Shut down {host}?', hint: 'The PC shuts Windows down in 5 seconds (a command to the agent of the PC).', confirm: '⏻ Shut down', done: 'Shutdown sent to {host}', menu: '⏻ Shut down' },
-    reboot: { title: 'Reboot {host}?', hint: 'The PC restarts in 5 seconds (a command to the agent of the PC).', confirm: '🔄 Reboot', done: 'Reboot sent to {host}', menu: '🔄 Reboot' },
-    wake: { title: 'Start {host} (Wake-on-LAN)?', hint: 'The server sends a "magic packet" to the MAC address of the PC. The network card of the PC must support Wake-on-LAN (BIOS and Windows), and the packet must reach the network of the PC (see the setting Power:WakeBroadcast).', confirm: '⚡ Start', done: 'Wake-on-LAN sent to {host}', simulated: 'Wake-on-LAN for {host} simulated (demo: no packet is sent)', menu: '⚡ Start (WoL)' },
+    shutdown: { title: 'Shut down {host}?', hint: 'The PC shuts Windows down in 5 seconds (a command to the agent of the PC).', confirm: 'Shut down', done: 'Shutdown sent to {host}', menu: 'Shut down' },
+    reboot: { title: 'Reboot {host}?', hint: 'The PC restarts in 5 seconds (a command to the agent of the PC).', confirm: 'Reboot', done: 'Reboot sent to {host}', menu: 'Reboot' },
+    wake: { title: 'Start {host} (Wake-on-LAN)?', hint: 'The server sends a "magic packet" to the MAC address of the PC. The network card of the PC must support Wake-on-LAN (BIOS and Windows), and the packet must reach the network of the PC (see the setting Power:WakeBroadcast).', confirm: 'Start', done: 'Wake-on-LAN sent to {host}', simulated: 'Wake-on-LAN for {host} simulated (demo: no packet is sent)', menu: 'Start (WoL)' },
     sessionWarning: 'This PC has a running session ({who}). It goes on and is billed; end it first if needed.',
     wakeLater: 'You can start the PC again from the admin UI (Wake-on-LAN, MAC {mac}).',
     noWakeLater: 'The PC has not reported its MAC address yet: only its power button starts it again.',
@@ -1787,7 +1987,7 @@ export const en: typeof uk = {
   },
 
   processes: {
-    menu: '📋 Processes',
+    menu: 'Processes',
     open: 'Processes of the PC',
     title: 'Processes — {host}',
     hint: 'The list comes from the lock screen in the player\'s Windows session. Windows and club programs are protected: they cannot be ended.',
@@ -1796,14 +1996,14 @@ export const en: typeof uk = {
     sortCpu: 'By CPU',
     sortLabel: 'Sort',
     showSystem: 'Show system processes ({n})',
-    refresh: '🔄 Refresh',
+    refresh: 'Refresh',
     refreshing: 'Refreshing…',
     col: { name: 'Process', title: 'Window title', memory: 'Memory', cpu: 'CPU', started: 'Started', action: 'Action' },
-    end: '⏹ End',
+    end: 'End',
     endAria: 'End {name}',
-    lockedSystem: '🔒 System',
-    lockedClub: '🔒 Club',
-    lockedOther: '🔒',
+    lockedSystem: 'System',
+    lockedClub: 'Club',
+    lockedOther: '',
     protectedSystem: 'A process of Windows or of another session: protected',
     protectedClub: 'A club program: protected',
     summary: 'Player programs: {apps} · all processes: {total}',
@@ -1818,7 +2018,7 @@ export const en: typeof uk = {
     unknownHint: 'Windows does not give this for processes of other users',
     mb: 'MB',
     gb: 'GB',
-    tryAgain: '🔄 Try again',
+    tryAgain: 'Try again',
     error: {
       pc_offline: { title: 'The PC is offline', hint: 'The process list comes from the PC itself. Start the PC or check the network, then try again.' },
       pc_timeout: { title: 'The PC did not answer in time', hint: 'The PC may be very busy, or the network is slow. Try again.' },
@@ -1837,7 +2037,7 @@ export const en: typeof uk = {
       window: 'Window',
       started: 'Started',
       memory: 'Memory',
-      confirm: '⏹ End the process',
+      confirm: 'End the process',
       busy: 'Ending…',
     },
     result: {
@@ -1866,13 +2066,13 @@ export const en: typeof uk = {
     lockScreenSilent: 'The lock screen does not answer: check the PC',
     kioskSignInFailed: 'ClubUser does not sign in to Windows: 3 restarts in an hour did not help. Check the PC (sign in as ClubAdmin)',
     pendingCommands: 'Commands wait for the PC to confirm them',
-    start: '🎮 Start a session',
-    end: '⏹️ End the session',
-    lock: '🔒 Lock',
-    unlock: '🔓 Unlock',
-    restart: '🔄 Restart',
-    message: '💬 Message',
-    logoff: '🚪 Log off',
+    start: 'Start a session',
+    end: 'End the session',
+    lock: 'Lock',
+    unlock: 'Unlock',
+    restart: 'Restart',
+    message: 'Message',
+    logoff: 'Log off',
     messagePrompt: 'Message on the screen of {host}:',
     commandSent: 'Command "{type}" sent to {host}',
     confirmLogoff: 'Log off Windows on {host}? The open programs and games on this PC close without saving.',
@@ -1926,14 +2126,14 @@ export const en: typeof uk = {
     pinPrompt: 'New password or PIN for @{username} (min. 4 characters):',
     pinChanged: 'Player password changed ✓',
     created: 'Player @{username} created ✓',
-    newTitle: '👤 New player',
+    newTitle: 'New player',
     login: 'User name',
     name: 'Name',
     password: 'Password or PIN (min. 4) — for the sign-in on the lock screen',
   },
 
   lockouts: {
-    title: '🔐 Login lockouts on the PCs',
+    title: 'Login lockouts on the PCs',
     hint: 'After 5 failed tries a name is locked for 15 min on all PCs; after 10 tries on one PC the login of that PC is locked. Lockouts last until the server restarts.',
     empty: 'Nothing is locked now',
     account: 'Player',
@@ -1971,7 +2171,7 @@ export const en: typeof uk = {
   resv: {
     title: 'Reservations',
     today: 'Today', prev: 'Previous day', next: 'Next day', date: 'Date', time: 'Start', duration: 'Duration',
-    newBtn: '+ New reservation', newTitle: '📅 New reservation', editTitle: '📅 Reservation #{id}', detailsTitle: '📅 Reservation #{id}',
+    newBtn: '+ New reservation', newTitle: 'New reservation', editTitle: 'Reservation #{id}', detailsTitle: 'Reservation #{id}',
     requests: 'Requests from the website', requestsHint: 'A request does not hold a PC until it is confirmed. Confirm or decline it.',
     list: 'Reservations of the day', empty: 'No reservations on this day', showClosed: 'Show cancelled',
     anyPc: 'Any PC', anyPcOf: 'Any PC of zone {zone}', target: 'PC or zone',
@@ -1994,7 +2194,7 @@ export const en: typeof uk = {
     noShowDeposit: 'Deposit of a no-show', keep: 'Keep it for the club', return: 'Return it to the balance', settingsSaved: 'Reservation settings saved ✓',
     publicBooking: 'Online booking page without a login (/book)', publicHint: 'Guests send requests (name and phone); you confirm or decline them here. The page:',
     eraseAfterDays: 'Erase the name and the phone after, days after the slot', maxOpenPerPhone: 'Open requests per phone number',
-    reservedAt: '📅 {time}', reservedFor: 'Reserved for {name} at {time}',
+    reservedAt: '{time}', reservedFor: 'Reserved for {name} at {time}',
     heldWarning: 'This PC is held for a reservation: {name} at {time}. Start the session with "Check in".',
     overlapWarning: 'Note: this PC is reserved at {time} ({name}). The session ends at {end} and runs into the reservation.',
     overlapOpen: 'Note: this PC is reserved at {time} ({name}). End the open session before that time.',
@@ -2026,7 +2226,7 @@ export const en: typeof uk = {
     resultTitle: 'Result of match {round}.{n}', whoWon: 'Who won (the score is optional)', score: 'Score',
     resultHint: 'The winner goes to the next round. You can change the winner until the next match has a result.',
     clearResult: 'Clear the result', resultSaved: 'Result saved ✓',
-    newTitle: '🏆 New event', editTitle: '🏆 Event #{id}', name: 'Name', namePlaceholder: 'For example: Club Cup 5×5',
+    newTitle: 'New event', editTitle: 'Event #{id}', name: 'Name', namePlaceholder: 'For example: Club Cup 5×5',
     date: 'Date', start: 'Start', duration: 'Duration', pcs: 'PCs of the event', wholeZone: 'Whole zone', choosePcs: 'Choose PCs',
     pcsHint: 'PCs chosen: {n}. These PCs are booked for the event for its time: no reservation or other event on them.',
     teamSize: 'Players per team', capacityHint: 'Teams (or players) that fit: {n}', pcTime: 'PC time for the players',
@@ -2036,7 +2236,7 @@ export const en: typeof uk = {
     create: 'Create', created: 'Event created ✓', saved: 'Event changed ✓',
     teamName: 'Team name', search: 'Find a player', playerN: 'Player {n}', captain: 'captain', register: 'Register',
     registerFeeHint: 'Entry fee {amount} from every player, from the real balance.', feeTooLow: 'Real balance too low for the entry fee',
-    registered: 'Registered ✓', eventAt: '🏆 {start}–{end}', eventOn: 'Event «{name}»: {start}–{end}',
+    registered: 'Registered ✓', eventAt: '{start}–{end}', eventOn: 'Event «{name}»: {start}–{end}',
     heldWarning: 'This PC is booked for the event «{name}» at {time}. The event itself starts the sessions of its players.',
   },
 
@@ -2045,7 +2245,7 @@ export const en: typeof uk = {
     hint: 'The pool of club accounts of the platforms (Steam, Epic ...). When a player opens a game that needs a club account during a session, the PC gets a free account of that platform until the session ends.',
     poolTitle: 'Account pool and security',
     security: 'The login and the secret are stored encrypted. The server never shows them here: only the masked login and whether a secret is stored. Only the agent of the PC that has the account gets the secret, once per lease. Accounts with two-step verification (Steam Guard) cannot log in automatically. Check the terms of each platform before you use shared accounts.',
-    add: '+ New account', addTitle: '🔑 New club account', empty: 'No club accounts yet', showRemoved: 'Show removed ones',
+    add: '+ New account', addTitle: 'New club account', empty: 'No club accounts yet', showRemoved: 'Show removed ones',
     inUse: 'In use: {n} of {total}',
     col: { platform: 'Platform', login: 'Login', secret: 'Secret', state: 'State', pc: 'Used on', leases: 'Leases' },
     platforms: { steam: 'Steam', epic: 'Epic Games', battlenet: 'Battle.net', riot: 'Riot Client', ea: 'EA app', ubisoft: 'Ubisoft Connect', gog: 'GOG Galaxy', other: 'Other' },
@@ -2058,16 +2258,16 @@ export const en: typeof uk = {
     login: 'Login', secret: 'Secret (password)', newSecret: 'New secret (password)', added: 'Account added ✓', rotated: 'Secret changed ✓',
     secretHint: 'The secret is write-only: after you save it, no screen and no answer of the server shows it.',
     twoFactor: 'Do not add accounts with two-step verification: the client cannot log in without the code. The system does not bypass the protection of a platform.',
-    rotateTitle: '🔑 New secret for {login}', gamePlatform: 'Club account for the game', gamePlatformNone: 'Not needed (the player\'s own account)',
+    rotateTitle: 'New secret for {login}', gamePlatform: 'Club account for the game', gamePlatformNone: 'Not needed (the player\'s own account)',
     gamePlatformHint: 'When a player opens the game, the PC gets a free club account of this platform until the session ends (tab "Game accounts").',
   },
 
   zones: {
-    title: '🗺️ Zones',
+    title: 'Zones',
     add: '+ Add a zone',
     emptyHint: 'Zones group the PCs by place and price',
     summary: '{pcs} PCs · {packages} packages',
-    newTitle: '🗺️ New zone',
+    newTitle: 'New zone',
     name: 'Name',
     namePlaceholder: 'e.g. VIP, Standard, Consoles...',
     color: 'Colour',
@@ -2093,7 +2293,7 @@ export const en: typeof uk = {
   },
 
   staff: {
-    newTitle: '👤 New staff account',
+    newTitle: 'New staff account',
     username: 'User name',
     displayName: 'Display name',
     password: 'Password (min. 8)',
@@ -2111,7 +2311,7 @@ export const en: typeof uk = {
   },
 
   settings: {
-    pinTitle: '🔑 Staff PIN for the lock screen',
+    pinTitle: 'Staff PIN for the lock screen',
     pinHint: 'Ctrl+Shift+U on a PC and this PIN unlock the PC in an emergency, also when the server or the agent is down. The server keeps only a hash (PBKDF2); the PCs check the PIN locally. At least 8 characters, digits and letters are best.',
     pinState: 'State',
     pinSet: 'set {time}',
@@ -2124,30 +2324,30 @@ export const en: typeof uk = {
     pinSaved: 'Staff PIN saved ✓ The PCs get it within a few seconds',
     removeConfirm: 'Remove the PIN? Emergency unlock on the PCs becomes impossible.',
     pinRemoved: 'PIN removed',
-    enrollTitle: '🖥️ PC enrollment',
+    enrollTitle: 'PC enrollment',
     tokenSet: 'Enrollment token: set on the server (CMS_ENROLLMENT_TOKEN).',
     tokenNotSet: 'Enrollment token: not set.',
     pendingWait: 'PCs without the token wait for approval in the tab "Devices".',
     pendingRefused: 'PCs without the token are refused.',
     clientHint: 'Client: ClubClientSetup.exe -ServerUrl "http://server:5081" -EnrollmentToken "…"',
-    passwordTitle: '🔒 My password',
+    passwordTitle: 'My password',
     currentPassword: 'Current password',
     newPassword: 'New password (min. 8)',
     change: 'Change',
     passwordChanged: 'Password changed ✓',
-    currencyTitle: '💱 Club currency',
+    currencyTitle: 'Club currency',
     currencyHint: 'The currency changes only how amounts are shown and the CSV headers. The amounts in the database are not converted: after a change, check the prices of the tariffs, packages and bar. New ledger rows get the new symbol; older rows stay as they are.',
     currencyLabel: 'Currency',
     currencySave: 'Save the currency',
     currencySaved: 'Club currency changed: {name} ✓',
     currencyNames: { UAH: 'Ukrainian hryvnia', EUR: 'Euro', USD: 'US dollar', PLN: 'Polish złoty' } as Record<string, string>,
-    languageTitle: '🌐 Language of the lock screens',
+    languageTitle: 'Language of the lock screens',
     languageHint: 'Language of the lock screen (player login, timer, games) on all club PCs. The PCs get it within a few seconds; a PC that never reached the server shows Ukrainian. A player can switch the language on the lock screen for a while. The language of this admin UI is switched at the top.',
     languageLabel: 'Language',
     languageSave: 'Save the language',
     languageSaved: 'Lock screen language changed: {name} ✓',
     languageNames: { uk: 'Ukrainian', en: 'English' } as Record<string, string>,
-    themeTitle: '🎨 Club theme',
+    themeTitle: 'Club theme',
     themeHint: 'One theme for the whole club: the lock screens on the PCs, the booking page /book and this admin panel. Open pages and the PCs change to the new theme within a few seconds. Each staff member can switch their own admin panel between the dark and the light variant with the button at the top.',
     themeNames: { cyber: 'Cyber', 'pro-dark': 'Pro Dark', light: 'Light', arcade: 'Arcade' } as Record<string, string>,
     themeTexts: {
@@ -2190,7 +2390,7 @@ export const en: typeof uk = {
   },
 
   analytics: {
-    topGames: '🎮 Top games',
+    topGames: 'Top games',
     game: 'Game',
     gamePlays: 'plays: {n}',
     gameHours: '{hours} h',
@@ -2199,8 +2399,8 @@ export const en: typeof uk = {
     today: 'Today',
     d7: '7 days',
     d30: '30 days',
-    csv: '⬇️ CSV (UA, Excel)',
-    csvEn: '⬇️ CSV (EN)',
+    csv: 'CSV (UA, Excel)',
+    csvEn: 'CSV (EN)',
     failed: 'The analytics could not be loaded',
     periodLine: 'Period: {range} · club time {zone} · from the ledger, the sessions and the receipts',
     revenue: 'Revenue',
@@ -2274,7 +2474,7 @@ export const en: typeof uk = {
   },
 
   promo: {
-    title: '🎟️ Promo codes',
+    title: 'Promo codes',
     hint: 'A promo code gives a percent discount on the PC time of one session, or bonus money or bonus minutes on the bonus balance. The cashier types the code at the start of a player session. One account uses a code once.',
     add: 'New promo code', code: 'Code', kind: 'What it gives', value: 'Value', from: 'First day', to: 'Last day',
     maxUses: 'Most uses', zone: 'Zone', anyZone: 'All zones', note: 'Note', uses: 'Uses', state: 'State', create: 'Create',
@@ -2287,7 +2487,197 @@ export const en: typeof uk = {
     codeHint: 'The server checks the code at the start. A percent discount applies to the whole session; a bonus goes to the bonus balance.',
   },
 
+  msg: {
+    'l.session': 'Session on {host} ({minutes} min, {tariff}) — {amount:money}',
+    'l.package': 'Package “{package}” on {host} — {amount:money}',
+    'l.event_session': 'Event #{eventId} on {host} (until {until}) — {amount:money}',
+    'l.p.discount_tier': ' (tier {tier} discount {percent:pct}: −{discount:money})',
+    'l.p.discount_promo': ' (promo code {code}: −{percent:pct}, −{discount:money})',
+    'l.p.discount': ' (discount {percent:pct})',
+    'l.session_end': 'Session on {host} ({minutes} min) — {amount:money} from the balance',
+    'l.session_end_desk': 'Session on {host} ({minutes} min) — {amount:money} at the desk',
+    'l.session_end_debt': 'Session on {host} ({minutes} min) — {amount:money} as debt',
+    'l.extend': 'Session on {host} extended (+{minutes} min) — {amount:money}',
+    'l.transfer': 'Surcharge for the move {from} → {to} — {amount:money}',
+    'l.promo_percent': 'Promo code {code}: {percent:pct} off PC time',
+    'l.p.on_host': ' ({host})',
+    'l.p.minus': ' −{discount:money}',
+    'l.promo_minutes': 'Promo code {code}: {minutes} min as bonus (+{bonus:money})',
+    'l.promo_money': 'Promo code {code}: +{bonus:money} bonus',
+    'l.topup': 'Balance top-up +{amount:money}',
+    'l.cashback': 'Cashback {percent:pct} for the top-up of {amount:money}',
+    'l.tier_bonus': 'Tier {tier} bonus {percent:pct} for the top-up of {amount:money}',
+    'l.refund': 'Refund {amount:money} ({method:method}): {reason}',
+    'l.cashback_reversal': 'Cashback taken back for the refund of {amount:money}',
+    'l.adjust_balance': 'Balance correction {amount:signed}: {reason}',
+    'l.adjust_bonus': 'Bonus correction {amount:signed}: {reason}',
+    'l.debt_pay': 'Debt payment {amount:money} ({method:method})',
+    'l.debt_writeoff': 'Debt written off {amount:money}: {reason}',
+    'l.deposit_hold_pc': 'Deposit of reservation #{id} ({host}, {start}) — {amount:money}',
+    'l.deposit_hold_zone': 'Deposit of reservation #{id} (any PC of {zone}, {start}) — {amount:money}',
+    'l.deposit_returned_cancel': 'Deposit of reservation #{id} back on the balance: reservation cancelled — {amount:money}',
+    'l.deposit_applied': 'Deposit of reservation #{id} applied to the session — {amount:money}',
+    'l.deposit_kept': 'Deposit of reservation #{id} kept: the player did not come — {amount:money}',
+    'l.deposit_returned_noshow': 'Deposit of reservation #{id} back on the balance: the player did not come — {amount:money}',
+    'l.bar_sale': 'Bar, receipt #{sale}: {items} — {amount:money}',
+    'l.bar': 'Bar: {items} — {amount:money}',
+    'l.bar_refund': 'Refund of receipt #{sale} ({items}) — {amount:money}: {reason}',
+    'l.p.of_shift': ' · receipt of shift #{shift}',
+    'l.order_hold': 'Bar order #{order} from {host}: {items} — {amount:money} (held until the delivery)',
+    'l.order_delivered': 'Bar order #{order} delivered — {amount:money} released for the receipt',
+    'l.order_cancelled': 'Bar order #{order} cancelled — {amount:money} back on the balance',
+    'l.event_fee_hold': 'Entry fee: event #{eventId} ({start}) — {amount:money}',
+    'l.event_fee_withdrawn': 'Entry fee of event #{eventId} returned: the team withdrew — {amount:money}',
+    'l.event_fee_cancelled': 'Entry fee of event #{eventId} returned: the event was cancelled — {amount:money}',
+    'l.event_fee_kept': 'Entry fee of event #{eventId} — the event took place, {amount:money}',
+    'l.cash_payout': 'Cash payout {amount:money}: {reason}',
+    'a.session.started': 'Session on {host} for {player:who}: {kind:kind}',
+    'a.p.paid': ', {price:money} {method:paid}',
+    'a.p.discount': ', discount {percent:pct}',
+    'a.p.promo_bonus': ', promo code {promo} +{promoBonus:money} bonus',
+    'a.session.free_time': 'Free time on {host}, worth {value:money}',
+    'a.p.reason': ': {reason}',
+    'a.p.price_zero': ' (price 0)',
+    'a.session.extended': 'Session on {host} extended by {minutes} min, {cost:money} {method:paid}',
+    'a.session.ended': 'Session on {host} ended: {cost:money}',
+    'a.p.due': ', {due:money} due at the desk',
+    'a.p.debt': ', {debt:money} recorded as debt',
+    'a.session.transferred': 'Session moved from {from} to {to}',
+    'a.p.surcharge': ', surcharge {surcharge:money} {method:paid}',
+    'a.session.paused': 'Session on {host} paused',
+    'a.session.resumed': 'Session on {host} resumed after a {minutes} min pause',
+    'a.overrun.session': 'Session on {host} runs into reservation #{reservation} ({start}): until {end}, the hold begins {limit}. Allowed: {reason}',
+    'a.overrun.extension': 'Extension on {host} runs into reservation #{reservation} ({start}): until {end}, the hold begins {limit}. Allowed: {reason}',
+    'a.sale.refunded': 'Bar receipt #{sale} refunded: {total:money} ({method:method}): {reason}',
+    'a.p.other_shift': ' · receipt of shift #{shift}',
+    'a.reservation.created': 'Reservation #{id} created: {startUtc:dateTime}, {minutes} min',
+    'a.reservation.updated': 'Reservation #{id} moved: {startUtc:dateTime}, {minutes} min',
+    'a.reservation.confirmed': 'Reservation request #{id} confirmed: {startUtc:dateTime}, {minutes} min',
+    'a.reservation.declined': 'Reservation request #{id} declined',
+    'a.reservation.cancelled': 'Reservation #{id} cancelled',
+    'a.reservation.checked_in': 'Reservation #{id} checked in on {device}',
+    'a.reservation.no_show': 'Reservation #{id} cancelled: the player did not come within {graceMinutes} min',
+    'a.reservation.request_expired': 'Reservation request #{id} expired: nobody confirmed it',
+    'a.reservation.hold_overridden': 'Hold of reservation #{reservation} overridden on {device}: a session started',
+    'a.reservation.requested': 'Reservation request #{id} from the booking page: {zone}, {startUtc:dateTime}',
+    'a.player.registered': 'Player @{username} registered',
+    'a.player.topup': 'Balance top-up +{amount:money} ({method:method})',
+    'a.player.refund': 'Refund {amount:money} ({method:method}): {reason}',
+    'a.player.balance_adjusted': 'Balance correction {amount:signed}: {reason}',
+    'a.player.bonus_adjusted': 'Bonus correction {amount:signed}: {reason}',
+    'a.shift.cash_payout': 'Cash payout {amount:money}: {reason}',
+    'a.settings.refunds_changed': 'Receipt refunds: the owner refunds receipts older than {before} → {after} days',
+    'a.auth.login': 'Signed in',
+    'a.auth.logout': 'Signed out',
+    'a.shift.opened': 'Shift opened with a float of {openingFloat:money}',
+    'a.shift.closed': 'Shift closed: counted {countedCash:money}, expected {expectedCash:money}, variance {variance:signed}',
+    'a.stock.restocked': 'Delivery of “{product}”: +{quantity}',
+    'a.stock.corrected': 'Stock of “{product}” corrected by {delta}: {reason}',
+    'a.promo.redeemed': 'Promo code {code} used for {player:who}',
+    'a.promo.created': 'Promo code {code} created',
+    'a.game_account.added': 'Club account {platform} {login} added',
+    'a.game_account.leased': 'Club account {platform} {login} leased to {device}',
+    'a.game_account.delivered': 'Credentials of the account {platform} {login} handed to {device} (lease #{lease})',
+    'a.game_account.released': 'Club account {platform} {login} released',
+    'a.event.created': 'Event #{id} created: {startUtc:dateTime}, {minutes} min',
+    'a.event.team_registered': 'Event #{eventId}: team #{team} registered',
+    'a.event.result': 'Event #{eventId}: result of match {round}.{slot} — {scoreA}:{scoreB}',
+    'a.event.started': 'Event #{id} started',
+    'a.event.finished': 'Event #{id} finished',
+    'a.order.placed': 'Bar order #{id} from {device}: {total:money}',
+    'a.order.delivered': 'Bar order #{id} delivered to {device}: receipt #{sale}, {total:money} ({method:method})',
+    'a.player.debt_paid': 'Debt paid: {amount:money} ({method:method}), {debtLeft:money} left',
+    'a.player.debt_recorded': 'Debt {amount:money} recorded: the session on {device} was not paid',
+    'a.device.emergency_unlock': 'Emergency staff PIN unlock on {hostname}',
+  } as Record<string, string>,
+  msgKinds: {
+    minutes: '{minutes} min', package: 'package “{package}” until {endUtc:time}', event: 'event #{eventId} until {endUtc:time}',
+    balance: 'from the balance, until about {endUtc:time}', open: 'open-ended',
+  } as Record<string, string>,
+  msgPaid: { balance: 'from the balance', cash: 'in cash at the desk', card: 'by card at the desk', free: 'free (no payment)' } as Record<string, string>,
+
+  quote: {
+    title: 'Price',
+    list: 'By the tariff',
+    discountTier: 'Tier {name} discount {percent}%',
+    discountPromo: 'Promo code {name}: −{percent}%',
+    promoBonus: 'Bonus of the promo code',
+    happyHour: 'of it happy hour',
+    toPay: 'To pay',
+    fromBonus: 'From the bonus',
+    fromBalance: 'From the balance',
+    atDesk: 'At the desk',
+    deposit: 'The reservation deposit goes back onto the balance',
+    balanceAfter: 'Balance after: {balance} + {bonus} bonus',
+    insufficient: 'Not enough money on the balance',
+    openNow: 'Open-ended: now {price}/h, paid at the end',
+    balanceUntil: 'From the balance: until about {time}',
+    endsAt: 'Ends at {time}',
+    free: 'Free: owner or manager only, with a reason',
+    loading: 'Calculating the price...',
+  },
+  overrun: {
+    title: 'The PC is reserved later',
+    text: 'This PC is reserved for {name} at {start}. The session may run only until {end} ({minutes} min).',
+    sell: 'Sell {minutes} min',
+    extendUpTo: 'Extend by {minutes} min',
+    none: 'No time is left before the reservation. Choose another PC.',
+    override: 'Allow past the reservation (manager, with a reason)',
+    reason: 'Reason (goes into the audit log)',
+    confirmOverride: 'Allow',
+    extendTitle: 'Extend the session on {host}',
+  },
+  pickPlayer: {
+    label: 'Player',
+    placeholder: 'Nickname or name (2 letters or more)',
+    guest: 'Guest (no account)',
+    none: 'Nobody found',
+    tooShort: 'Type at least 2 letters',
+    clear: 'Change the player',
+    searching: 'Searching...',
+    hint: 'At most 20 players are shown. Type more if the player is not in the list.',
+  },
+  receipts: {
+    title: 'Receipt search',
+    hint: 'Receipts of any shift. Only a manager or the owner refunds a receipt of a closed shift; the money goes out of the open shift.',
+    number: 'Receipt number',
+    from: 'From',
+    to: 'To',
+    player: 'Player',
+    search: 'Search',
+    reset: 'Reset',
+    more: 'Older receipts',
+    shift: 'Shift #{id}',
+    shiftClosed: 'closed',
+    noShift: 'no shift',
+    otherShift: 'Receipt of shift #{id}. The money goes back out of the open shift; the closed shift and its Z-report do not change.',
+    ownerOnly: 'The receipt is older than {days} days: only the owner refunds it.',
+    refundOfShift: 'refund of receipt #{id} (shift #{shift})',
+  },
+  sessionSearch: {
+    search: 'Player',
+    pc: 'PC',
+    from: 'From',
+    to: 'To',
+    page: 'Page {page} of {pages}',
+    total: 'Found: {n}',
+    prev: 'Back',
+    next: 'Next',
+    reset: 'Reset',
+  },
+  refundSettings: {
+    title: 'Receipt refunds',
+    ownerAfterDays: 'Only the owner refunds a receipt older than this many days',
+    hint: 'A manager refunds the younger receipts, also receipts of closed shifts. A cashier does not refund receipts.',
+    saved: 'Saved',
+  },
   errors: {
+    session_into_reservation: 'This PC is reserved for {0} at {1}: the session may run only until {2} ({3} min). A manager can allow it with a reason',
+    refund_needs_manager: 'Only a manager or the owner refunds a receipt',
+    refund_closed_shift: 'This receipt belongs to the closed shift #{0}. Only a manager or the owner refunds it; the money goes out of the open shift',
+    refund_needs_owner: 'The receipt is older than {0} days: only the owner refunds it',
+    search_too_short: 'Type at least {0} letters',
+    bad_refund_days: 'Days: 1 to 3650',
     bad_promo: 'Check the promo code: {0}.',
     promo_code_exists: 'A promo code with this text already exists.',
     promo_not_found: 'This promo code does not exist.',
@@ -2549,15 +2939,30 @@ export function fmt(text: string, values: Record<string, string | number>): stri
   return text.replace(/\{(\w+)\}/g, (_, key) => (key in values ? String(values[key]) : `{${key}}`));
 }
 
-export const money = (n: number | null | undefined) => (n ?? 0).toFixed(2);
-/** Amount with the club currency symbol: "150.00 ₴", "12.50 €". */
-export const cash = (n: number | null | undefined) => `${money(n)} ${t.currency}`;
+/**
+ * The one money format of the UI, in both languages (UX review open 9): two decimals after a point and groups of three
+ * digits with a narrow no-break space: "113 323.00", "3 145.00", "−15.00". For the value of an input field use toFixed(2).
+ */
+export const money = (n: number | null | undefined) => {
+  const value = n ?? 0;
+  const [whole, cents] = Math.abs(value).toFixed(2).split('.');
+  return `${value < 0 && Number(Math.abs(value).toFixed(2)) > 0 ? '−' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F')}.${cents}`;
+};
+/** Amount with the club currency symbol after a no-break space: "150.00 ₴", "1 250.00 €". */
+export const cash = (n: number | null | undefined) => `${money(n)}\u00A0${t.currency}`;
+/** Amount with its sign and the currency: "+30.00 ₴", "−12.50 ₴". */
+export const signedCash = (n: number | null | undefined) => `${(n ?? 0) > 0 ? '+' : ''}${cash(n)}`;
 
+// ===== Club time (UX review open 6): every table shows club times, the same on every computer =====
+/** Date and time in the club time zone (the browser zone until /api/auth/me tells the club zone). */
 export const dateTime = (iso: string, seconds = false) => {
   const d = new Date(iso);
-  return `${d.toLocaleDateString(locale)} ${d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })}`;
+  return `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: clubZoneId() })} ${d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), timeZone: clubZoneId() })}`;
 };
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+/** HH:mm in the club time zone. */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: clubZoneId() });
+/** The date in the club time zone. */
+export const dateOnly = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: clubZoneId() });
 
 // ===== Club time zone (from /api/auth/me): reservations, orders and lockouts show club times =====
 let clubZone: string | undefined;
@@ -2570,12 +2975,11 @@ export function setClubZone(zone: string | null | undefined) {
     clubZone = undefined;
   }
 }
-export const clubZoneId = () => clubZone;
-/** HH:mm in the club time zone. */
-export const clubClock = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: clubZone });
-/** Date and HH:mm in the club time zone. */
-export const clubDateTime = (iso: string) =>
-  `${new Date(iso).toLocaleDateString(locale, { timeZone: clubZone })} ${clubClock(iso)}`;
+export function clubZoneId() { return clubZone; }
+/** HH:mm in the club time zone (the same as clock). */
+export const clubClock = clock;
+/** Date and HH:mm in the club time zone (the same as dateTime). */
+export const clubDateTime = (iso: string) => dateTime(iso);
 /** Today's date in the club time zone as YYYY-MM-DD. */
 export const clubToday = (offsetDays = 0) => {
   const d = new Date(Date.now() + offsetDays * 86400000);
@@ -2605,4 +3009,52 @@ export function daysLabel(days: number[]): string {
     i = j;
   }
   return parts.join(', ');
+}
+
+// ===== Texts that the server stores as a key and arguments (UX review open 5; Cms.Server/Auth/TextMessage.cs) =====
+type MessageArgs = Record<string, unknown>;
+
+function formatArg(value: unknown, format: string | undefined, args: MessageArgs): string {
+  switch (format) {
+    case 'money': return cash(Number(value));
+    case 'signed': return signedCash(Number(value));
+    case 'method': return methodLabel(value == null ? null : String(value));
+    case 'who': return value ? '@' + String(value) : t.guest;
+    case 'pct': return `${Number(value).toLocaleString('en', { maximumFractionDigits: 2 })}%`;
+    case 'paid': return t.msgPaid[String(value)] ?? '';
+    case 'kind': return fillMessage(t.msgKinds[String(value)] ?? '', args) ?? '';
+    case 'time': return value ? clock(String(value)) : '';
+    case 'dateTime': return value ? dateTime(String(value)) : '';
+    default: return value == null ? '' : String(value);
+  }
+}
+
+/** The template with its arguments; null when an argument is missing. */
+function fillMessage(template: string, args: MessageArgs): string | null {
+  let missing = false;
+  const text = template.replace(/\{(\w+)(?::(\w+))?\}/g, (_, name: string, format?: string) => {
+    if (!(name in args)) { missing = true; return ''; }
+    return formatArg(args[name], format, args);
+  });
+  return missing ? null : text;
+}
+
+/**
+ * The text of a row in the language of the UI: the key "base+part+part" with its arguments (a JSON object; without
+ * them, the details of an audit row). Null when this UI has no text for the key or an argument is missing: then show the
+ * text that the server stored (rows of older versions have no key).
+ */
+export function messageText(key: string | null | undefined, argsJson?: string | null, detailsJson?: string | null): string | null {
+  if (!key) return null;
+  let args: MessageArgs = {};
+  try {
+    const parsed = JSON.parse(argsJson ?? detailsJson ?? '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed as MessageArgs;
+  } catch {
+    return null;
+  }
+  const templates = key.split('+').map(k => t.msg[k]);
+  if (templates.some(x => !x)) return null;
+  const parts = templates.map(x => fillMessage(x, args));
+  return parts.some(x => x === null) ? null : parts.join('');
 }

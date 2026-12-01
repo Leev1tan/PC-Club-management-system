@@ -1,9 +1,11 @@
 'use client';
 import { pressable } from './pressable';
 import { useEffect, useMemo, useState } from 'react';
-import { api, errorText, getJson, postJson } from './api';
-import { Package, Quote, Tariff, TransferQuote, clockTime } from './billing';
-import { fmt, methodLabel, money, t } from './i18n';
+import { api, apiError, errorText, getJson, postJson } from './api';
+import { ApiError, Package, StartQuote, Tariff, TransferQuote, clockTime } from './billing';
+import { cash, fmt, methodLabel, money, t } from './i18n';
+import { Icon } from './icons';
+import { PickedPlayer, PlayerPicker } from './player-picker';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 type PlayerLite = { id: string; username: string; displayName: string; balance: number; bonusPoints: number; debt?: number };
@@ -37,9 +39,97 @@ const durations = [
   { min: 180, label: `3 ${t.hoursShort}` }, { min: 300, label: `5 ${t.hoursShort}` }, { min: null as number | null, label: t.session.open },
 ];
 
+/** The price of a start before the start: the same numbers as the start (server quote, UX review open 1). */
+export function QuoteBox({ quote, loading }: { quote: StartQuote | null; loading: boolean }) {
+  if (!quote) return loading ? <div className="cost-box" aria-busy="true">{t.quote.loading}</div> : null;
+  const line = (label: string, value: string, cls = '') => (
+    <div className={`quote-line ${cls}`}><span>{label}</span><span>{value}</span></div>
+  );
+  const discountLabel = quote.discountKind === 'promo'
+    ? fmt(t.quote.discountPromo, { name: quote.discountName ?? '', percent: quote.discountPercent })
+    : fmt(t.quote.discountTier, { name: quote.discountName ?? '', percent: quote.discountPercent });
+  const player = quote.balanceAfter !== null;
+  return (
+    <div className="cost-box quote-box" role="status" aria-live="polite">
+      <div className="quote-title"><Icon name="price" /> {t.quote.title}</div>
+      {(quote.kind === 'open' || quote.kind === 'balance') && quote.pricePerHourNow !== null && (
+        <div className="quote-note">{fmt(t.quote.openNow, { price: cash(quote.pricePerHourNow) })}</div>
+      )}
+      {quote.kind === 'balance' && quote.endUtc && <div className="quote-note">{fmt(t.quote.balanceUntil, { time: clockTime(quote.endUtc) })}</div>}
+      {quote.listPrice > 0 && line(t.quote.list, cash(quote.listPrice))}
+      {quote.discount > 0 && line(discountLabel, `−${cash(quote.discount)}`, 'money-minus')}
+      {quote.promoBonus > 0 && line(`${t.quote.promoBonus} ${quote.promoCode ?? ''}`, `+${cash(quote.promoBonus)}`)}
+      {quote.deposit > 0 && line(t.quote.deposit, `+${cash(quote.deposit)}`)}
+      {(quote.kind !== 'open' && quote.kind !== 'balance') && line(t.quote.toPay, quote.free ? t.pay.free : cash(quote.price), 'quote-total')}
+      {(quote.happyHourAmount ?? 0) > 0 && line(`· ${t.quote.happyHour}`, cash(quote.happyHourAmount))}
+      {quote.fromBonus > 0 && line(t.quote.fromBonus, cash(quote.fromBonus))}
+      {quote.fromBalance > 0 && line(t.quote.fromBalance, cash(quote.fromBalance))}
+      {quote.atDesk > 0 && line(`${t.quote.atDesk} (${methodLabel(quote.paymentMethod)})`, cash(quote.atDesk))}
+      {quote.slices.length > 1 && (
+        <div className="quote-slices">
+          {quote.slices.map((s, i) => (
+            <span key={i}>{clockTime(s.startUtc)}–{clockTime(s.endUtc)} · {s.ruleName ?? t.tariffs.base} · {cash(s.pricePerHour)}/{t.hoursShort} = {cash(s.amount)}</span>
+          ))}
+        </div>
+      )}
+      {quote.endUtc && quote.kind !== 'balance' && <div className="quote-note">{fmt(t.quote.endsAt, { time: clockTime(quote.endUtc) })}</div>}
+      {player && !quote.insufficient && (
+        <div className="quote-note">{fmt(t.quote.balanceAfter, { balance: cash(quote.balanceAfter), bonus: cash(quote.bonusAfter) })}</div>
+      )}
+      {quote.insufficient && <div className="auth-error" role="alert">{t.quote.insufficient}</div>}
+    </div>
+  );
+}
+
+/**
+ * A later reservation of the PC (409 session_into_reservation, UX review open 3): the latest end and the most minutes,
+ * a button that sells them, and for a manager the override with a reason (audited by the server).
+ */
+export function OverrunBox({ error, onSell, sellLabel, canOverride, override, setOverride, reason, setReason }: {
+  error: ApiError; onSell: (minutes: number) => void; sellLabel: string; canOverride: boolean;
+  override: boolean; setOverride: (on: boolean) => void; reason: string; setReason: (text: string) => void;
+}) {
+  const [name, start, end, minutesText] = error.args;
+  const minutes = Number(minutesText) || 0;
+  return (
+    <div className="resv-hold-box" role="alert">
+      <div><strong>{t.overrun.title}.</strong> {fmt(t.overrun.text, { name: name ?? '', start: start ?? '', end: end ?? '', minutes })}</div>
+      {minutes > 0
+        ? <button type="button" className="btn btn-sm btn-primary" style={{ marginTop: 6 }} onClick={() => onSell(minutes)}>{fmt(sellLabel, { minutes })}</button>
+        : <div className="auth-sub">{t.overrun.none}</div>}
+      {canOverride && (
+        <>
+          <label className="check-row"><input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} /> {t.overrun.override}</label>
+          {override && <input className="form-input" placeholder={t.overrun.reason} aria-label={t.overrun.reason} value={reason} onChange={e => setReason(e.target.value)} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Asks the server for the price whenever the request changes (300 ms after the last change). */
+export function useQuote(path: string | null, body: unknown): { quote: StartQuote | null; error: ApiError | null; loading: boolean } {
+  const [state, setState] = useState<{ quote: StartQuote | null; error: ApiError | null; loading: boolean }>({ quote: null, error: null, loading: false });
+  const key = path ? path + JSON.stringify(body) : null;
+  useEffect(() => {
+    if (!path) { setState({ quote: null, error: null, loading: false }); return; }
+    let live = true;
+    setState(s => ({ ...s, loading: true }));
+    const timer = setTimeout(async () => {
+      const res = await postJson(path, body);
+      if (!live) return;
+      if (res.ok) setState({ quote: await res.json() as StartQuote, error: null, loading: false });
+      else setState({ quote: null, error: await apiError(res), loading: false });
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return state;
+}
+
 /** Start a session on a free PC: tariff time (prepaid or open-ended) or a package of the PC's zone. */
-export function StartSessionDialog({ device, tariffs, players, toast, onClose, onDone, canGiveFree = false, reservation = null, canOverride = false }: {
-  device: { id: string; hostname: string; zoneId: string | null }; tariffs: Tariff[]; players: PlayerLite[];
+export function StartSessionDialog({ device, tariffs, toast, onClose, onDone, canGiveFree = false, reservation = null, canOverride = false }: {
+  device: { id: string; hostname: string; zoneId: string | null }; tariffs: Tariff[];
   toast: ToastFn; onClose: () => void; onDone: () => void; canGiveFree?: boolean;
   /** The reservation that holds the PC (a start needs the override of a manager). */
   reservation?: { name: string; startLocal: string; startUtc?: string; held: boolean; isEvent?: boolean } | null; canOverride?: boolean;
@@ -54,14 +144,14 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
   const [duration, setDuration] = useState<number | null>(60);
   const [packages, setPackages] = useState<Package[] | null>(null);
   const [packageId, setPackageId] = useState('');
-  const [playerId, setPlayerId] = useState('');
+  const [player, setPlayer] = useState<PickedPlayer | null>(null);
   const [method, setMethod] = useState<Method>('cash');
   const [useBonus, setUseBonus] = useState(true);
-  const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
   const [promo, setPromo] = useState('');
-  const player = players.find(p => p.id === playerId) ?? null;
+  const [overrun, setOverrun] = useState(false);
+  const [overrunReason, setOverrunReason] = useState('');
 
   useEffect(() => {
     getJson<Package[]>(`/api/packages?deviceId=${device.id}&activeOnly=true`).then(list => {
@@ -72,45 +162,40 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
 
   useEffect(() => { setMethod(player ? 'balance' : 'cash'); }, [player]);
 
-  useEffect(() => {
-    if (mode !== 'tariff' || !duration || !tariffId) { setQuote(null); return; }
-    let live = true;
-    postJson('/api/tariffs/quote', { minutes: duration, tariffId }).then(async res => {
-      if (live) setQuote(res.ok ? await res.json() : null);
-    });
-    return () => { live = false; };
-  }, [mode, duration, tariffId]);
-
-  const pkg = packages?.find(p => p.id === packageId) ?? null;
-  const price = mode === 'package' ? pkg?.price ?? 0 : quote?.total ?? 0;
   const prepaid = mode === 'package' || duration !== null;
   const free = prepaid && method === 'free';
-  // A promo code can lower the price or add bonus: the server decides then
   const promoCode = player && !free && promo.trim() ? promo.trim() : null;
-  const affordable = !player || method !== 'balance' || !!promoCode || player.balance + (useBonus ? player.bonusPoints : 0) >= price;
+  const body = mode === 'package'
+    ? { deviceId: device.id, userId: player?.id ?? null, packageId, paymentMethod: method, useBonus, reason: free ? reason : null,
+        overrideReservation: (held && override) || overrun, overrideReason: overrun ? overrunReason : null, promoCode }
+    : { deviceId: device.id, tariffId, userId: player?.id ?? null, durationMinutes: duration, paymentMethod: prepaid ? method : null, useBonus,
+        reason: free ? reason : null, overrideReservation: (held && override) || overrun, overrideReason: overrun ? overrunReason : null, promoCode };
+  const ready = mode === 'package' ? !!packageId : !!tariffId;
+  const { quote, error, loading } = useQuote(ready ? '/api/sessions/quote' : null, body);
+  const overrunError = error?.code === 'session_into_reservation' ? error : null;
+  // The box stays while a manager allows the overrun and types the reason (the quote then answers with a price)
+  const [overrunInfo, setOverrunInfo] = useState<ApiError | null>(null);
+  useEffect(() => {
+    if (overrunError) setOverrunInfo(overrunError);
+    else if (!overrun && (quote || error)) setOverrunInfo(null);
+  }, [overrunError, overrun, quote, error]);
   const debtBlocks = !prepaid && (player?.debt ?? 0) > 0;
-  // A later reservation of this PC (not held yet): warn when the new session runs into it
-  const upcoming = reservation && !reservation.held && reservation.startUtc ? reservation : null;
-  const endMs = mode === 'package' ? (pkg?.endsAtIfStartedNow ? Date.parse(pkg.endsAtIfStartedNow) : null) : duration ? Date.now() + duration * 60000 : null;
-  const overlaps = !!upcoming && (endMs === null || endMs > Date.parse(upcoming.startUtc!));
+  const custom = duration !== null && !durations.some(d => d.min === duration);
 
   const start = async () => {
     setBusy(true);
-    const body = mode === 'package'
-      ? { deviceId: device.id, userId: playerId || null, packageId, paymentMethod: method, useBonus, reason: free ? reason : null, overrideReservation: held && override, promoCode }
-      : { deviceId: device.id, tariffId, userId: playerId || null, durationMinutes: duration, paymentMethod: prepaid ? method : null, useBonus, reason: free ? reason : null, overrideReservation: held && override, promoCode };
     const res = await postJson('/api/sessions', body);
     setBusy(false);
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
     // The paid amount: it shows a promo discount or a bonus payment at once
     const started = await res.json().catch(() => null) as { totalCost?: number; isPrepaid?: boolean } | null;
-    toast(t.session.started + (started?.isPrepaid && typeof started.totalCost === 'number' ? ` · ${money(started.totalCost)} ${t.currency}` : ''), 'success');
+    toast(t.session.started + (started?.isPrepaid && typeof started.totalCost === 'number' ? ` · ${cash(started.totalCost)}` : ''), 'success');
     onDone();
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <div className="modal-title">{fmt(t.session.startTitle, { host: device.hostname })}</div>
         {held && (
           <div className="resv-hold-box">
@@ -121,7 +206,7 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
         <div className="filter-bar">
           <button className={`filter-chip ${mode === 'tariff' ? 'active' : ''}`} onClick={() => setMode('tariff')}>{t.session.modeTariff}</button>
           <button className={`filter-chip ${mode === 'package' ? 'active' : ''}`} onClick={() => setMode('package')}>
-            {t.session.modePackage} {packages && `(${packages.filter(p => p.availableNow).length})`}
+            {t.session.modePackage} {packages && `(${packages.length})`}
           </button>
         </div>
 
@@ -131,7 +216,7 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
               <label className="form-label" htmlFor="start-tariff">{t.session.tariff}</label>
               <select id="start-tariff" className="form-select" value={tariffId} onChange={e => setTariffId(e.target.value)}>
                 {zoneTariffs.map(x => (
-                  <option key={x.id} value={x.id}>{x.name} — {t.session.current.toLowerCase()} {money(x.priceNow)} {t.perHour}{x.ruleNow ? ` (${x.ruleNow})` : ''}</option>
+                  <option key={x.id} value={x.id}>{x.name} — {t.session.current.toLowerCase()} {cash(x.priceNow)}/{t.hoursShort}{x.ruleNow ? ` (${x.ruleNow})` : ''}</option>
                 ))}
               </select>
             </div>
@@ -143,6 +228,11 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
                     <div className="quick-select-label">{d.label}</div>
                   </div>
                 ))}
+                {custom && (
+                  <div className="quick-select-item selected" {...pressable(() => undefined, true)}>
+                    <div className="quick-select-label">{duration} {t.minutesShort}</div>
+                  </div>
+                )}
               </div>
               {duration === null && <div className="auth-sub">{t.session.openHint}</div>}
             </div>
@@ -158,9 +248,9 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
                       aria-disabled={!p.availableNow}>
                       <div className="quick-select-label">{p.name}</div>
                       <div className="quick-select-sub">
-                        {money(p.price)} {t.currency} · {p.availableNow && p.endsAtIfStartedNow
+                        {cash(p.price)} · {p.availableNow && p.endsAtIfStartedNow
                           ? fmt(t.session.endsAt, { time: clockTime(p.endsAtIfStartedNow) })
-                          : p.windowStart ? `${p.windowStart}–${p.windowEnd}` : t.packages.notNow}
+                          : <>{t.packages.outsideHours}{p.windowStart ? ` (${p.windowStart}–${p.windowEnd})` : ''}</>}
                       </div>
                     </div>
                   ))}
@@ -169,15 +259,7 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
           </div>
         )}
 
-        <div className="form-group">
-          <label className="form-label" htmlFor="start-player">{t.session.player}</label>
-          <select id="start-player" className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)}>
-            <option value="">{t.guest}</option>
-            {players.map(u => (
-              <option key={u.id} value={u.id}>{u.displayName} (@{u.username}) — {money(u.balance)} {t.currency} + {money(u.bonusPoints)} {t.player.bonus.toLowerCase()}{(u.debt ?? 0) > 0 ? ` · ${t.player.debtShort} ${money(u.debt)}` : ''}</option>
-            ))}
-          </select>
-        </div>
+        <PlayerPicker value={player} onChange={setPlayer} label={t.session.player} />
 
         {player && !free && (
           <div className="form-group">
@@ -199,35 +281,58 @@ export function StartSessionDialog({ device, tariffs, players, toast, onClose, o
             {free && (
               <>
                 <div className="auth-sub">{t.pay.freeHint}</div>
-                <input className="form-input" placeholder={t.pay.freeReason} value={reason} onChange={e => setReason(e.target.value)} />
+                <input className="form-input" placeholder={t.pay.freeReason} aria-label={t.pay.freeReason} value={reason} onChange={e => setReason(e.target.value)} />
               </>
             )}
           </div>
         )}
-        {overlaps && upcoming && (
-          <div className="auth-error">{fmt(endMs === null ? t.resv.overlapOpen : t.resv.overlapWarning,
-            { name: upcoming.name, time: upcoming.startLocal, end: endMs === null ? '' : clockTime(new Date(endMs).toISOString()) })}</div>
-        )}
         {debtBlocks && <div className="auth-error">{fmt(t.session.playerDebt, { amount: money(player?.debt) })}</div>}
-
-        {prepaid && price > 0 && (
-          <div className="cost-box">
-            💰 {t.session.cost}: <strong>{money(price)} {t.currency}</strong>
-            {mode === 'tariff' && quote && quote.slices.length > 1 && (
-              <div className="quote-slices">
-                {quote.slices.map((s, i) => (
-                  <span key={i}>{clockTime(s.startUtc)}–{clockTime(s.endUtc)} · {s.ruleName ?? t.tariffs.base} · {money(s.pricePerHour)} {t.perHour} = {money(s.amount)} {t.currency}</span>
-                ))}
-              </div>
-            )}
-            {mode === 'package' && pkg?.endsAtIfStartedNow && <div className="quote-slices"><span>{fmt(t.session.endsAt, { time: clockTime(pkg.endsAtIfStartedNow) })}</span></div>}
-            {!affordable && <div className="auth-error">{t.errors.insufficient_balance.replace(/\{\d\}/g, '…')}</div>}
-          </div>
+        {overrunInfo && (
+          <OverrunBox error={overrunInfo} sellLabel={t.overrun.sell} canOverride={canOverride}
+            onSell={m => { setMode('tariff'); setDuration(m); setOverrun(false); }}
+            override={overrun} setOverride={setOverrun} reason={overrunReason} setReason={setOverrunReason} />
         )}
+        {error && !overrunError && !(held && !override && (error.code === 'pc_reserved' || error.code === 'pc_event')) && <div className="auth-error" role="alert">{error.text}</div>}
+        <QuoteBox quote={quote} loading={loading} />
 
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>{t.cancel}</button>
-          <button className="btn btn-primary" disabled={busy || (mode === 'package' ? !packageId : !tariffId) || !affordable || debtBlocks || (free && reason.trim().length < 3) || (held && !override)} onClick={start}>{t.session.start}</button>
+          <button className="btn btn-primary" disabled={busy || !ready || !quote || quote.insufficient || debtBlocks || (free && reason.trim().length < 3)
+            || (held && !override) || (overrun && overrunReason.trim().length < 3)} onClick={start}>{t.session.start}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * An extension that runs into a later reservation of the PC (409 session_into_reservation, UX review open 3): extend by
+ * the minutes that are left, or a manager allows the requested minutes with a reason (audited by the server).
+ */
+export function ExtendConflictDialog({ sessionId, host, minutes, error, toast, canOverride, onClose, onDone }: {
+  sessionId: string; host: string; minutes: number; error: ApiError; toast: ToastFn; canOverride: boolean; onClose: () => void; onDone: () => void;
+}) {
+  const [override, setOverride] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const extend = async (by: number, allow: boolean) => {
+    setBusy(true);
+    const res = await postJson(`/api/sessions/${sessionId}/extend`, { minutes: by, overrideReservation: allow, overrideReason: allow ? reason : null });
+    setBusy(false);
+    if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
+    toast(fmt(t.session.extended, { minutes: by }), 'success');
+    onDone();
+  };
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <div className="modal-title">{fmt(t.overrun.extendTitle, { host })}</div>
+        <OverrunBox error={error} sellLabel={t.overrun.extendUpTo} canOverride={canOverride} onSell={m => extend(m, false)}
+          override={override} setOverride={setOverride} reason={reason} setReason={setReason} />
+        <div className="modal-actions">
+          <button className="btn" onClick={onClose}>{t.cancel}</button>
+          {override && <button className="btn btn-primary" disabled={busy || reason.trim().length < 3} onClick={() => extend(minutes, true)}>
+            {t.overrun.confirmOverride} (+{minutes} {t.minutesShort})</button>}
         </div>
       </div>
     </div>
@@ -293,7 +398,7 @@ export function TransferDialog({ session, devices, players, toast, onClose, onDo
         {quoteError && <div className="auth-error">{quoteError}</div>}
         {quote && (
           <div className="cost-box">
-            {quote.surcharge > 0 ? <>💰 <strong>{fmt(t.transfer.surcharge, { amount: money(quote.surcharge) })}</strong></> : <strong>{t.transfer.noSurcharge}</strong>}
+            {quote.surcharge > 0 ? <><Icon name="price" /> <strong>{fmt(t.transfer.surcharge, { amount: money(quote.surcharge) })}</strong></> : <strong>{t.transfer.noSurcharge}</strong>}
             <div className="quote-slices"><span>{basis}</span><span>{t.transfer.noRefund}</span></div>
           </div>
         )}
@@ -336,16 +441,16 @@ export function EndSessionDialog({ session, players, toast, onClose, onDone }: {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">⏹️ {fmt(t.session.endTitle, { host: session.deviceHostname ?? '' })}</div>
+        <div className="modal-title"><Icon name="stop" /> {fmt(t.session.endTitle, { host: session.deviceHostname ?? '' })}</div>
         {session.isPrepaid ? <div className="auth-sub">{t.session.endPrepaid}</div> : (
           <>
-            <div className="cost-box">💰 {fmt(t.session.endOpenCost, { amount: money(session.currentCost ?? 0) })}</div>
+            <div className="cost-box"><Icon name="price" /> {fmt(t.session.endOpenCost, { amount: money(session.currentCost ?? 0) })}</div>
             <div className="form-group">
               <label className="form-label">{t.pay.method}</label>
               <MethodPicker value={method} onChange={setMethod} player={!!player} />
               {player && method === 'balance' && (
                 <>
-                  <div className="auth-sub">{t.session.endOpenPlayer} ({money(player.balance)} {t.currency} + {money(player.bonusPoints)} {t.player.bonus.toLowerCase()})</div>
+                  <div className="auth-sub">{t.session.endOpenPlayer} ({cash(player.balance)} + {money(player.bonusPoints)} {t.player.bonus.toLowerCase()})</div>
                   <label className="check-row"><input type="checkbox" checked={useBonus} onChange={e => setUseBonus(e.target.checked)} /> {t.pay.useBonus}</label>
                   <label className="form-label">{t.session.deskMethod}</label>
                   <div className="quick-select-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>

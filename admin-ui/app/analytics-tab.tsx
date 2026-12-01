@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { API, getJson } from './api';
 import { cash, dateTime, daysLabel, fmt, locale, methodLabel, money, t } from './i18n';
 import { MethodSums } from './pos';
+import { Icon, IconName } from './icons';
 
 // Owner analytics (GET /api/analytics, Owner and Manager): KPI tiles, revenue per day or hour (PC time and
 // bar stacked), revenue by payment method, occupancy per zone, the weekday x hour heatmap, top bar
@@ -47,10 +48,11 @@ const METHOD_COLORS: Record<string, string> = { cash: 'var(--chart-cash)', card:
 const RAMP = Array.from({ length: 10 }, (_, i) => `var(--ramp-${i})`);
 const rampColor = (percent: number) => RAMP[Math.min(RAMP.length - 1, Math.floor(percent / 10))];
 
-/** Amount with grouped digits in the UI language: 514 771,96 / 514,771.96. */
+/** A number (hours) with grouped digits in the UI language. */
 const amount = (n: number | null | undefined, digits = 2) =>
   (n ?? 0).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const cur = (n: number | null | undefined, digits = 2) => `${amount(n, digits)} ${t.currency}`;
+/** Money: the one format of the UI (i18n.ts cash, UX review open 9); the second argument of earlier versions is ignored. */
+const cur = (n: number | null | undefined, _digits = 2) => cash(n);
 const pct = (n: number | null | undefined) => (n == null ? t.none : `${n.toLocaleString(locale, { maximumFractionDigits: 1 })}%`);
 const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString(locale, { maximumFractionDigits: n >= 10000 ? 0 : 1 })}k` : String(Math.round(n)));
 
@@ -268,11 +270,11 @@ function Heatmap({ a }: { a: Analytics }) {
   );
 }
 
-function Tile({ icon, label, value, sub, glow }: { icon: string; label: string; value: string; sub?: string; glow: string }) {
+function Tile({ icon, label, value, sub, glow }: { icon: IconName; label: string; value: string; sub?: string; glow: string }) {
   return (
     <div className="stat-card">
       <div className="stat-card-header">
-        <div className="stat-card-icon" style={{ background: glow }}>{icon}</div>
+        <div className="stat-card-icon" style={{ background: glow }}><Icon name={icon} /></div>
         <span className="stat-card-label">{label}</span>
       </div>
       <div className="stat-card-value">{value}</div>
@@ -323,20 +325,20 @@ export function AnalyticsTab() {
         <>
           <div className="auth-sub">{fmt(t.analytics.periodLine, { range, zone: a.timeZone })}</div>
           <div className="stats-grid analytics-tiles">
-            <Tile icon="💰" glow="var(--ok-soft)" label={t.analytics.revenue} value={cur(a.revenue.total, 0)} sub={t.analytics.revenueHint} />
-            <Tile icon="🎮" glow="var(--info-soft)" label={t.analytics.time} value={cur(a.revenue.time, 0)}
+            <Tile icon="price" glow="var(--ok-soft)" label={t.analytics.revenue} value={cur(a.revenue.total, 0)} sub={t.analytics.revenueHint} />
+            <Tile icon="games" glow="var(--info-soft)" label={t.analytics.time} value={cur(a.revenue.time, 0)}
               sub={fmt(t.analytics.sessions, { n: a.averageTicket.sessions })} />
-            <Tile icon="🥤" glow="var(--warn-soft)" label={t.analytics.bar} value={cur(a.revenue.bar, 0)}
+            <Tile icon="orders" glow="var(--warn-soft)" label={t.analytics.bar} value={cur(a.revenue.bar, 0)}
               sub={fmt(t.analytics.receipts, { n: a.bar.receipts })} />
-            <Tile icon="🧾" glow="var(--accent-soft)" label={t.analytics.avgTicket} value={a.averageTicket.session != null ? cur(a.averageTicket.session) : t.none}
+            <Tile icon="shift" glow="var(--accent-soft)" label={t.analytics.avgTicket} value={a.averageTicket.session != null ? cur(a.averageTicket.session) : t.none}
               sub={fmt(t.analytics.avgReceipt, { amount: a.averageTicket.receipt != null ? cur(a.averageTicket.receipt) : t.none })} />
-            <Tile icon="🖥️" glow="var(--info-soft)" label={t.analytics.occupancy} value={pct(a.occupancy.percent)}
+            <Tile icon="devices" glow="var(--info-soft)" label={t.analytics.occupancy} value={pct(a.occupancy.percent)}
               sub={fmt(t.analytics.occupancyHint, { busy: amount(a.occupancy.busyHours, 0), capacity: amount(a.occupancy.capacityHours, 0) })} />
-            <Tile icon="↩️" glow="var(--warn-soft)" label={t.analytics.refunds} value={cur(a.refunds.total, 0)}
+            <Tile icon="refresh" glow="var(--warn-soft)" label={t.analytics.refunds} value={cur(a.refunds.total, 0)}
               sub={fmt(t.analytics.refundsHint, { bar: cur(a.refunds.bar, 0), balance: cur(a.refunds.balance, 0) })} />
-            <Tile icon="🎁" glow="var(--accent-soft)" label={t.analytics.bonus} value={cur(a.bonus.issued, 0)}
+            <Tile icon="gift" glow="var(--accent-soft)" label={t.analytics.bonus} value={cur(a.bonus.issued, 0)}
               sub={fmt(t.analytics.bonusHint, { spent: cur(a.bonus.spent, 0) })} />
-            <Tile icon="💳" glow="var(--ok-soft)" label={t.analytics.topUps} value={cur(a.topUps.total, 0)}
+            <Tile icon="card" glow="var(--ok-soft)" label={t.analytics.topUps} value={cur(a.topUps.total, 0)}
               sub={fmt(t.analytics.cashDesk, { cash: cur(a.cash.net, 0), card: cur(a.card.net, 0) })} />
           </div>
 

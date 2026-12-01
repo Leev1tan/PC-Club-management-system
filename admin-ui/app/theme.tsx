@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { API } from './api';
 import { t } from './i18n';
+import { Icon } from './icons';
 
 // The club theme (Owner setting, GET /api/public/theme) on this page: <html data-theme data-mode> select a token block of
 // app/themes.css. The provider asks the server on start, every 10 s and when the window gets the focus, so an Owner change
@@ -155,7 +156,7 @@ export const useClubTheme = () => useContext(Ctx);
 export function ClubLogo({ alt }: { alt: string }) {
   const { logoUrl } = useClubTheme();
   const [broken, setBroken] = useState<string | null>(null);
-  if (!logoUrl || broken === logoUrl) return <span aria-hidden="true">🎮</span>;
+  if (!logoUrl || broken === logoUrl) return <Icon name="games" />;
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="club-logo" src={logoUrl} alt={alt} onError={() => setBroken(logoUrl)} />;
 }
@@ -167,7 +168,7 @@ export function ModeToggle() {
   const label = next === 'light' ? t.theme.toLight : t.theme.toDark;
   return (
     <button type="button" className="btn btn-sm mode-toggle" aria-label={label} title={label} onClick={() => setStaffMode(next)}>
-      <span aria-hidden="true">{mode === 'dark' ? '☀️' : '🌙'}</span>
+      <Icon name={mode === 'dark' ? 'sun' : 'moon'} />
     </button>
   );
 }

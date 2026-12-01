@@ -3,7 +3,7 @@ import { pressable } from './pressable';
 import { useCallback, useEffect, useState } from 'react';
 import { Permissions, errorText, getJson, postJson } from './api';
 import { BillingSettings, LedgerCheck, LedgerEntry, cashbackFor } from './billing';
-import { dateTime, fmt, ledgerTypeLabel, methodLabel, money, t } from './i18n';
+import { cash, dateTime, fmt, ledgerTypeLabel, messageText, methodLabel, money, t } from './i18n';
 import { PlayerTier } from './loyalty';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -64,18 +64,18 @@ export function PlayerCard({ player, can, toast, initialForm, onClose, onChanged
         <div className="stats-grid" style={{ marginBottom: 12 }}>
           <div className="stat-card">
             <div className="stat-card-label">{t.player.balance}</div>
-            <div className="stat-card-value" style={{ color: 'var(--ok)' }}>{money(me.balance)} {t.currency}</div>
+            <div className="stat-card-value" style={{ color: 'var(--ok)' }}>{cash(me.balance)}</div>
           </div>
           <div className="stat-card">
             <div className="stat-card-label">{t.player.bonus}</div>
-            <div className="stat-card-value" style={{ color: 'var(--warn)' }}>{money(me.bonusPoints)} {t.currency}</div>
+            <div className="stat-card-value" style={{ color: 'var(--warn)' }}>{cash(me.bonusPoints)}</div>
             <div className="stat-card-sub">{t.player.bonusHint}</div>
           </div>
           <PlayerTier playerId={me.id} refresh={rows.length + (rows[0]?.id ?? 0)} />
           {(me.debt ?? 0) > 0 && (
             <div className="stat-card debt-card">
               <div className="stat-card-label">{t.player.debt}</div>
-              <div className="stat-card-value" style={{ color: 'var(--danger)' }}>{money(me.debt)} {t.currency}</div>
+              <div className="stat-card-value" style={{ color: 'var(--danger)' }}>{cash(me.debt)}</div>
               <div className="stat-card-sub">{t.player.debtHint}</div>
             </div>
           )}
@@ -118,12 +118,12 @@ export function PlayerCard({ player, can, toast, initialForm, onClose, onChanged
                     {r.balanceDelta !== 0 && <div className={r.balanceDelta > 0 ? 'money-plus' : 'money-minus'}>{signed(r.balanceDelta)} {t.currency}</div>}
                     {r.bonusDelta !== 0 && <div className={r.bonusDelta > 0 ? 'money-plus' : 'money-minus'}>{signed(r.bonusDelta)} {t.player.bonus.toLowerCase()}</div>}
                     {(r.debtDelta ?? 0) !== 0 && <div className={(r.debtDelta ?? 0) > 0 ? 'money-minus' : 'money-plus'}>{signed(r.debtDelta ?? 0)} {t.player.debtShort}</div>}
-                    {r.balanceDelta === 0 && r.bonusDelta === 0 && !r.debtDelta && <div>{money(r.amount)} {t.currency}</div>}
+                    {r.balanceDelta === 0 && r.bonusDelta === 0 && !r.debtDelta && <div>{cash(r.amount)}</div>}
                   </td>
                   <td>{r.balanceAfter !== null ? money(r.balanceAfter) : t.none}</td>
                   <td>{r.bonusAfter !== null ? money(r.bonusAfter) : t.none}</td>
                   <td>{methodLabel(r.method === 'none' ? null : r.method)}</td>
-                  <td>{r.description}{r.reason && r.description?.includes(r.reason) !== true && <div className="audit-details">{r.reason}</div>}</td>
+                  <td>{messageText(r.messageKey, r.messageArgs) ?? r.description}{r.reason && r.description?.includes(r.reason) !== true && <div className="audit-details">{r.reason}</div>}</td>
                   <td className="user-chip">{r.actorUsername ?? t.none}</td>
                 </tr>
               ))}
@@ -181,7 +181,7 @@ function TopUpForm({ player, settings, toast, onCancel, onDone }: {
       {bonus > 0 && <div className="auth-sub" style={{ color: 'var(--warn)' }}>{fmt(t.bonus.preview, { bonus: money(bonus) })}</div>}
       <div className="modal-actions">
         <button className="btn btn-sm" onClick={onCancel}>{t.cancel}</button>
-        <button className="btn btn-success btn-sm" disabled={busy || value <= 0} onClick={submit}>{t.player.topUp} {money(value)} {t.currency}</button>
+        <button className="btn btn-success btn-sm" disabled={busy || value <= 0} onClick={submit}>{t.player.topUp} {cash(value)}</button>
       </div>
     </div>
   );
@@ -267,7 +267,7 @@ function AdjustForm({ player, toast, onCancel, onDone }: { player: Player; toast
 function DebtForm({ player, writeOff, toast, onCancel, onDone }: {
   player: Player; writeOff: boolean; toast: ToastFn; onCancel: () => void; onDone: (message: string) => void;
 }) {
-  const [amount, setAmount] = useState(money(player.debt ?? 0));
+  const [amount, setAmount] = useState((player.debt ?? 0).toFixed(2));
   const [method, setMethod] = useState<'cash' | 'card' | 'balance'>('cash');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);

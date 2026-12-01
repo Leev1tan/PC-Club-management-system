@@ -25,11 +25,26 @@ export type TransferQuote = {
   targetTariffId: string | null; targetTariffName: string | null; targetPackageId: string | null; targetPackageName: string | null;
   surcharge: number; remainingMinutes: number; basis: 'none' | 'tariff' | 'package' | 'segments';
 };
+/** The price of a start or a check-in before it (POST /api/sessions/quote, /api/reservations/{id}/check-in-quote). */
+export type StartQuote = {
+  deviceId: string; hostname: string; kind: 'minutes' | 'package' | 'open' | 'balance' | 'event';
+  tariffId: string | null; tariffName: string | null; packageId: string | null; packageName: string | null;
+  minutes: number | null; endUtc: string | null; pricePerHourNow: number | null;
+  listPrice: number; discount: number; discountPercent: number; discountKind: 'tier' | 'promo' | null; discountName: string | null;
+  promoCode: string | null; promoBonus: number; happyHourAmount: number | null; price: number; paymentMethod: string | null; free: boolean;
+  fromBonus: number; fromBalance: number; atDesk: number; insufficient: boolean; deposit: number;
+  balanceBefore: number | null; bonusBefore: number | null; balanceAfter: number | null; bonusAfter: number | null;
+  slices: QuoteSlice[];
+};
+/** An error answer of the API: the code and its arguments (session_into_reservation: name, start, latest end, minutes, id). */
+export type ApiError = { code: string | null; args: string[]; text: string };
+
 export type LedgerEntry = {
   id: number; createdUtc: string; userId: string | null; type: string; method: string; amount: number;
   balanceDelta: number; bonusDelta: number; deskAmount: number; balanceAfter: number | null; bonusAfter: number | null;
   sessionId: string | null; packageId: string | null; deviceId: string | null; description: string | null; reason: string | null;
   actorUsername: string | null; shiftId?: number | null; saleId?: number | null; debtDelta?: number; debtAfter?: number | null;
+  messageKey?: string | null; messageArgs?: string | null;
 };
 export type LedgerCheck = {
   balance: number; ledgerBalance: number; bonus: number; ledgerBonus: number; ok: boolean; brokenRowId: number | null; debt?: number; ledgerDebt?: number;

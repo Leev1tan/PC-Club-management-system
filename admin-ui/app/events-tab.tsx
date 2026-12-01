@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, errorText, getJson, postJson } from './api';
 import { cash, clubToday, fmt, t } from './i18n';
+import { Icon } from './icons';
+import { PickedPlayer, PlayerPicker } from './player-picker';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
-type PlayerLite = { id: string; username: string; displayName: string; balance: number; bonusPoints: number };
 type Zone = { id: string; name: string; color: string };
 type DeviceLite = { id: string; hostname: string; zoneId: string | null; enrollment?: string };
 
@@ -38,8 +39,8 @@ const priceLabel = (e: EventSummary) => e.priceMode === 'free' ? t.events.free :
  * Events and tournaments (spec area 9): front desk registers teams and enters match results; Owner and Manager create
  * events, start, finish or cancel them and make the bracket. Club times come from the server as strings.
  */
-export function EventsTab({ players, zones, devices, toast, management, onChanged }: {
-  players: PlayerLite[]; zones: Zone[]; devices: DeviceLite[]; toast: ToastFn; management: boolean; onChanged: () => void;
+export function EventsTab({ zones, devices, toast, management, onChanged }: {
+  zones: Zone[]; devices: DeviceLite[]; toast: ToastFn; management: boolean; onChanged: () => void;
 }) {
   const [list, setList] = useState<EventSummary[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -72,7 +73,7 @@ export function EventsTab({ players, zones, devices, toast, management, onChange
 
       {list && ordered.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">🏆</div>
+          <div className="empty-state-icon"><Icon name="events" /></div>
           <div className="empty-state-title">{t.events.empty}</div>
         </div>
       ) : (
@@ -88,7 +89,7 @@ export function EventsTab({ players, zones, devices, toast, management, onChange
                 <span>{e.zoneName ? fmt(t.events.zonePcs, { zone: e.zoneName, n: e.pcs }) : fmt(t.events.pcsCount, { n: e.pcs })}</span>
                 <span>{e.teamSize === 1 ? fmt(t.events.playersOf, { n: e.teams, max: e.maxTeams }) : fmt(t.events.teamsOf, { n: e.teams, max: e.maxTeams, size: e.teamSize })}</span>
                 <span>{priceLabel(e)}{e.entryFee > 0 ? ` · ${fmt(t.events.feeShort, { amount: cash(e.entryFee) })}` : ''}</span>
-                {e.winnerName && <span>🥇 <span className="event-data">{e.winnerName}</span></span>}
+                {e.winnerName && <span><Icon name="winner" /> <span className="event-data">{e.winnerName}</span></span>}
               </span>
             </button>
           ))}
@@ -96,7 +97,7 @@ export function EventsTab({ players, zones, devices, toast, management, onChange
       )}
 
       {selected != null && (
-        <EventPanel key={selected} id={selected} players={players} devices={devices} toast={toast} management={management}
+        <EventPanel key={selected} id={selected} devices={devices} toast={toast} management={management}
           onEdit={ev => setForm({ event: ev })} onChanged={() => { load(); onChanged(); }} onClose={() => setSelected(null)} />
       )}
       {form && <EventForm initial={form.event} zones={zones} devices={devices} toast={toast} onClose={() => setForm(null)}
@@ -105,8 +106,8 @@ export function EventsTab({ players, zones, devices, toast, management, onChange
   );
 }
 
-function EventPanel({ id, players, devices, toast, management, onEdit, onChanged, onClose }: {
-  id: number; players: PlayerLite[]; devices: DeviceLite[]; toast: ToastFn; management: boolean;
+function EventPanel({ id, devices, toast, management, onEdit, onChanged, onClose }: {
+  id: number; devices: DeviceLite[]; toast: ToastFn; management: boolean;
   onEdit: (e: EventSummary) => void; onChanged: () => void; onClose: () => void;
 }) {
   const [d, setD] = useState<EventDetail | null>(null);
@@ -143,7 +144,7 @@ function EventPanel({ id, players, devices, toast, management, onEdit, onChanged
   return (
     <div className="section-card event-panel">
       <div className="section-card-header">
-        <span className="section-card-title">🏆 {fmt(t.events.detailTitle, { id: e.id })}</span>
+        <span className="section-card-title"><Icon name="events" /> {fmt(t.events.detailTitle, { id: e.id })}</span>
         <button className="btn btn-sm" onClick={onClose}>{t.close}</button>
       </div>
       <div className="event-name event-name-big">{e.name}</div>
@@ -155,7 +156,7 @@ function EventPanel({ id, players, devices, toast, management, onEdit, onChanged
         <span>{e.teamSize === 1 ? t.events.solo : fmt(t.events.teamOf, { n: e.teamSize })}</span>
       </div>
       {e.status === 'cancelled' && e.cancelReason && <div className="form-hint">{t.events.cancelReason}: <span className="event-data">{e.cancelReason}</span></div>}
-      {e.winnerName && <div className="event-winner">🥇 {t.events.winner}: <span className="event-data">{e.winnerName}</span></div>}
+      {e.winnerName && <div className="event-winner"><Icon name="winner" /> {t.events.winner}: <span className="event-data">{e.winnerName}</span></div>}
 
       <div className="event-actions">
         {e.status === 'scheduled' && <button className="btn btn-primary btn-sm" disabled={busy || d.pcs.length - d.teams.filter(x => x.status === 'active').length * e.teamSize < e.teamSize}
@@ -252,7 +253,7 @@ function EventPanel({ id, players, devices, toast, management, onEdit, onChanged
         </div>
       )}
 
-      {register && <RegisterDialog detail={d} players={players} toast={toast} onClose={() => setRegister(false)}
+      {register && <RegisterDialog detail={d} toast={toast} onClose={() => setRegister(false)}
         onDone={next => { setRegister(false); setD(next); toast(t.events.registered, 'success'); onChanged(); }} />}
       {match && <ResultDialog id={id} match={match} teamName={teamName} toast={toast} onClose={() => setMatch(null)}
         onDone={next => { setMatch(null); setD(next); toast(t.events.resultSaved, 'success'); }} />}
@@ -382,29 +383,24 @@ function EventForm({ initial, zones, devices, toast, onClose, onDone }: {
   );
 }
 
-function RegisterDialog({ detail, players, toast, onClose, onDone }: {
-  detail: EventDetail; players: PlayerLite[]; toast: ToastFn; onClose: () => void; onDone: (d: EventDetail) => void;
+function RegisterDialog({ detail, toast, onClose, onDone }: {
+  detail: EventDetail; toast: ToastFn; onClose: () => void; onDone: (d: EventDetail) => void;
 }) {
   const e = detail.event;
   const taken = useMemo(() => new Set(detail.teams.filter(x => x.status === 'active').flatMap(x => x.players).map(p => p.userId)), [detail]);
   const [name, setName] = useState('');
-  const [picked, setPicked] = useState<string[]>(Array(e.teamSize).fill(''));
+  // One search box per player (the server search, UX review open 4); a registered or a chosen player cannot be chosen again
+  const [picked, setPicked] = useState<(PickedPlayer | null)[]>(Array(e.teamSize).fill(null));
   const [captain, setCaptain] = useState(0);
-  const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
-  const options = players.filter(p => !taken.has(p.id))
-    .filter(p => !filter.trim() || `${p.username} ${p.displayName}`.toLowerCase().includes(filter.trim().toLowerCase()))
-    .sort((a, b) => a.username.localeCompare(b.username));
-  const chosen = picked.filter(Boolean);
+  const ids = picked.map(p => p?.id ?? '');
+  const chosen = ids.filter(Boolean);
   const valid = chosen.length === e.teamSize && new Set(chosen).size === chosen.length && (e.teamSize === 1 || name.trim().length > 0);
-  const short = (id: string) => {
-    const p = players.find(x => x.id === id);
-    return p && e.entryFee > 0 && p.balance < e.entryFee;
-  };
+  const short = (p: PickedPlayer) => e.entryFee > 0 && p.balance < e.entryFee;
 
   const save = async () => {
     setBusy(true);
-    const res = await postJson(`/api/events/${e.id}/teams`, { name: name.trim() || null, playerIds: picked, captainId: picked[captain] || null });
+    const res = await postJson(`/api/events/${e.id}/teams`, { name: name.trim() || null, playerIds: ids, captainId: ids[captain] || null });
     setBusy(false);
     if (!res.ok) { toast(await failed(res), 'error'); return; }
     onDone(await res.json());
@@ -421,21 +417,13 @@ function RegisterDialog({ detail, players, toast, onClose, onDone }: {
             <input className="form-input" maxLength={40} value={name} onChange={x => setName(x.target.value)} />
           </div>
         )}
-        <div className="form-group">
-          <label className="form-label">{t.events.search}</label>
-          <input className="form-input" value={filter} onChange={x => setFilter(x.target.value)} />
-        </div>
         {picked.map((value, i) => (
-          <div key={i} className="form-group event-player-row">
-            <label className="form-label">{fmt(t.events.playerN, { n: i + 1 })}</label>
-            <select className="form-select" value={value} onChange={x => setPicked(picked.map((v, k) => k === i ? x.target.value : v))}>
-              <option value="">—</option>
-              {[...(value ? players.filter(p => p.id === value) : []), ...options.filter(p => p.id !== value)].map(p => (
-                <option key={p.id} value={p.id} disabled={picked.includes(p.id) && p.id !== value}>
-                  @{p.username} · {cash(p.balance)}
-                </option>
-              ))}
-            </select>
+          <div key={i} className="event-player-row">
+            <PlayerPicker value={value} guest={false} label={fmt(t.events.playerN, { n: i + 1 })}
+              onChange={p => {
+                if (p && (taken.has(p.id) || ids.some((id, k) => k !== i && id === p.id))) { toast(fmt(t.errors.event_player_registered, { 0: p.username }), 'error'); return; }
+                setPicked(picked.map((v, k) => k === i ? p : v));
+              }} />
             {e.teamSize > 1 && <label className="check-row"><input type="radio" name="captain" checked={captain === i} onChange={() => setCaptain(i)} /> {t.events.captain}</label>}
             {value && short(value) && <div className="form-hint" style={{ color: 'var(--danger)' }}>{t.events.feeTooLow}</div>}
           </div>

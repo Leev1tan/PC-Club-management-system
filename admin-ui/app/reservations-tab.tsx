@@ -1,11 +1,13 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText, getJson, postJson } from './api';
+import { ApiError } from './billing';
 import { cash, clubToday, fmt, methodLabel, t } from './i18n';
+import { PickedPlayer, PlayerPicker } from './player-picker';
+import { OverrunBox, QuoteBox, useQuote } from './session-dialogs';
 import { Reservation, ReservationDay, ReservationSettings, addDays, durationsMinutes, pcOf, whoOf } from './reservations';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
-type PlayerLite = { id: string; username: string; displayName: string; balance: number; bonusPoints: number };
 
 const HOUR = 56;     // px per hour on the timeline
 const LABEL = 118;   // px of the PC name column
@@ -16,8 +18,8 @@ const badgeOf = (r: Reservation) => r.held ? 'badge-amber' : r.status === 'confi
   : r.status === 'requested' ? 'badge-amber' : 'badge-red';
 
 /** Reservations (front desk): a day timeline (rows = PCs by zone, click a free place to book), the list, requests and the settings. */
-export function ReservationsTab({ players, toast, management, onChanged }: {
-  players: PlayerLite[]; toast: ToastFn; management: boolean; onChanged: () => void;
+export function ReservationsTab({ toast, management, onChanged }: {
+  toast: ToastFn; management: boolean; onChanged: () => void;
 }) {
   const [date, setDate] = useState(() => clubToday());
   const [day, setDay] = useState<ReservationDay | null>(null);
@@ -84,10 +86,10 @@ export function ReservationsTab({ players, toast, management, onChanged }: {
 
       {management && <SettingsCard toast={toast} onSaved={load} />}
 
-      {form && day && <ReservationForm day={day} players={players} initial={form} toast={toast} onClose={() => setForm(null)} onDone={() => { setForm(null); done(); }} />}
+      {form && day && <ReservationForm day={day} initial={form} toast={toast} onClose={() => setForm(null)} onDone={() => { setForm(null); done(); }} />}
       {details && <ReservationDetails r={details} onClose={() => setDetails(null)} onAct={act}
         onEdit={() => { setForm({ reservation: details }); setDetails(null); }} onCheckIn={() => { setCheckIn(details); setDetails(null); }} />}
-      {checkIn && <CheckInDialog reservation={checkIn} players={players} toast={toast} onClose={() => setCheckIn(null)} onDone={() => { setCheckIn(null); done(); }} />}
+      {checkIn && <CheckInDialog reservation={checkIn} toast={toast} canOverride={management} onClose={() => setCheckIn(null)} onDone={() => { setCheckIn(null); done(); }} />}
     </>
   );
 }
@@ -215,8 +217,8 @@ function ReservationDetails({ r, onClose, onAct, onEdit, onCheckIn }: {
   );
 }
 
-function ReservationForm({ day, players, initial, toast, onClose, onDone }: {
-  day: ReservationDay; players: PlayerLite[]; initial: { reservation?: Reservation; pc?: string; zone?: string; time?: string };
+function ReservationForm({ day, initial, toast, onClose, onDone }: {
+  day: ReservationDay; initial: { reservation?: Reservation; pc?: string; zone?: string; time?: string };
   toast: ToastFn; onClose: () => void; onDone: () => void;
 }) {
   const r = initial.reservation;
@@ -225,12 +227,11 @@ function ReservationForm({ day, players, initial, toast, onClose, onDone }: {
   const [time, setTime] = useState(r?.startLocal ?? initial.time ?? '18:00');
   const [minutes, setMinutes] = useState(r?.durationMinutes ?? 120);
   const [who, setWho] = useState<'player' | 'guest'>(r && !r.userId ? 'guest' : 'player');
-  const [playerId, setPlayerId] = useState(r?.userId ?? '');
+  const [player, setPlayer] = useState<PickedPlayer | null>(null);
   const [guest, setGuest] = useState(r?.guestName ?? '');
   const [deposit, setDeposit] = useState('0');
   const [note, setNote] = useState(r?.note ?? '');
   const [busy, setBusy] = useState(false);
-  const player = players.find(p => p.id === playerId);
 
   const save = async () => {
     const [kind, id] = target.split(':');
@@ -240,7 +241,7 @@ function ReservationForm({ day, players, initial, toast, onClose, onDone }: {
       ? await postJson(`/api/reservations/${r.id}`, { ...place, date, time, durationMinutes: minutes, note: note || null }, 'PUT')
       : await postJson('/api/reservations', {
           ...place, date, time, durationMinutes: minutes, note: note || null,
-          userId: who === 'player' ? playerId : null, guestName: who === 'guest' ? guest : null,
+          userId: who === 'player' ? player?.id ?? null : null, guestName: who === 'guest' ? guest : null,
           deposit: who === 'player' ? Number(deposit) || 0 : 0,
         });
     setBusy(false);
@@ -249,7 +250,7 @@ function ReservationForm({ day, players, initial, toast, onClose, onDone }: {
     onDone();
   };
 
-  const valid = target && date && /^\d\d:\d\d$/.test(time) && (r || (who === 'player' ? !!playerId : guest.trim().length > 0));
+  const valid = target && date && /^\d\d:\d\d$/.test(time) && (r || (who === 'player' ? !!player : guest.trim().length > 0));
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
@@ -290,12 +291,7 @@ function ReservationForm({ day, players, initial, toast, onClose, onDone }: {
             </div>
             {who === 'player' ? (
               <>
-                <div className="form-group">
-                  <select className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)} aria-label={t.resv.player}>
-                    <option value="">—</option>
-                    {players.map(u => <option key={u.id} value={u.id}>{u.displayName} (@{u.username}) — {cash(u.balance)}</option>)}
-                  </select>
-                </div>
+                <PlayerPicker value={player} onChange={setPlayer} label={t.resv.player} guest={false} />
                 <div className="form-group">
                   <label className="form-label">{t.resv.deposit}</label>
                   <input className="form-input" type="number" min={0} max={player?.balance ?? 10000} step={10} value={deposit} onChange={e => setDeposit(e.target.value)} />
@@ -323,9 +319,12 @@ function ReservationForm({ day, players, initial, toast, onClose, onDone }: {
   );
 }
 
-/** Check-in: starts the session of the reservation (a held deposit pays it). Also used from the PC map. */
-export function CheckInDialog({ reservation, reservationId, players, toast, onClose, onDone }: {
-  reservation?: Reservation; reservationId?: number; players: PlayerLite[]; toast: ToastFn; onClose: () => void; onDone: () => void;
+/**
+ * Check-in: starts the session of the reservation (a held deposit pays it). Also used from the PC map. The price, the
+ * deposit and the balance after come from the server before the check-in (the same rules as the check-in itself).
+ */
+export function CheckInDialog({ reservation, reservationId, toast, onClose, onDone, canOverride = false }: {
+  reservation?: Reservation; reservationId?: number; toast: ToastFn; onClose: () => void; onDone: () => void; canOverride?: boolean;
 }) {
   const [r, setR] = useState<Reservation | null>(reservation ?? null);
   const [mode, setMode] = useState<'minutes' | 'open' | 'balance'>('minutes');
@@ -333,25 +332,37 @@ export function CheckInDialog({ reservation, reservationId, players, toast, onCl
   const [method, setMethod] = useState<'balance' | 'cash' | 'card'>('cash');
   const [useBonus, setUseBonus] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [overrun, setOverrun] = useState(false);
+  const [overrunReason, setOverrunReason] = useState('');
 
   useEffect(() => {
     if (r || !reservationId) return;
     getJson<Reservation>(`/api/reservations/${reservationId}`).then(x => { if (x) { setR(x); setMinutes(x.durationMinutes); } });
   }, [r, reservationId]);
   useEffect(() => { if (r) setMethod(r.userId ? 'balance' : 'cash'); }, [r]);
-  const player = useMemo(() => players.find(p => p.id === r?.userId), [players, r]);
+
+  const body = {
+    mode, minutes: mode === 'minutes' ? minutes : null, paymentMethod: mode === 'balance' ? 'balance' : method, useBonus,
+    overrideReservation: overrun, overrideReason: overrun ? overrunReason : null,
+  };
+  const { quote, error, loading } = useQuote(r ? `/api/reservations/${r.id}/check-in-quote` : null, body);
+  const overrunError = error?.code === 'session_into_reservation' ? error : null;
+  const [overrunInfo, setOverrunInfo] = useState<ApiError | null>(null);
+  useEffect(() => {
+    if (overrunError) setOverrunInfo(overrunError);
+    else if (!overrun && (quote || error)) setOverrunInfo(null);
+  }, [overrunError, overrun, quote, error]);
 
   if (!r) return null;
   const go = async () => {
     setBusy(true);
-    const res = await postJson(`/api/reservations/${r.id}/check-in`, {
-      mode, minutes: mode === 'minutes' ? minutes : null, paymentMethod: mode === 'balance' ? 'balance' : method, useBonus,
-    });
+    const res = await postJson(`/api/reservations/${r.id}/check-in`, body);
     setBusy(false);
     if (!res.ok) { toast(await failed(res), 'error'); return; }
     toast(t.resv.checkedIn, 'success');
     onDone();
   };
+  const durations = durationsMinutes.includes(minutes) ? durationsMinutes : [...durationsMinutes, minutes].sort((a, b) => a - b);
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
@@ -365,13 +376,13 @@ export function CheckInDialog({ reservation, reservationId, players, toast, onCl
         </div>
         {mode === 'minutes' && (
           <div className="form-group">
-            <label className="form-label">{t.resv.duration}</label>
-            <select className="form-select" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
-              {durationsMinutes.map(m => <option key={m} value={m}>{durationLabel(m)}</option>)}
+            <label className="form-label" htmlFor="checkin-minutes">{t.resv.duration}</label>
+            <select id="checkin-minutes" className="form-select" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
+              {durations.map(m => <option key={m} value={m}>{durationLabel(m)}</option>)}
             </select>
           </div>
         )}
-        {mode !== 'balance' && mode === 'minutes' && (
+        {mode === 'minutes' && (
           <div className="form-group">
             <label className="form-label">{t.pay.method}</label>
             <div className="filter-bar">
@@ -379,13 +390,20 @@ export function CheckInDialog({ reservation, reservationId, players, toast, onCl
                 <button key={m} className={`filter-chip ${method === m ? 'active' : ''}`} onClick={() => setMethod(m)}>{methodLabel(m)}</button>
               ))}
             </div>
-            {player && method === 'balance' && <label className="check-row"><input type="checkbox" checked={useBonus} onChange={e => setUseBonus(e.target.checked)} /> {t.pay.useBonus}</label>}
+            {r.userId && method === 'balance' && <label className="check-row"><input type="checkbox" checked={useBonus} onChange={e => setUseBonus(e.target.checked)} /> {t.pay.useBonus}</label>}
           </div>
         )}
         {mode === 'open' && <div className="auth-sub">{t.session.openHint}</div>}
+        {overrunInfo && (
+          <OverrunBox error={overrunInfo} sellLabel={t.overrun.sell} canOverride={canOverride}
+            onSell={m => { setMode('minutes'); setMinutes(m); setOverrun(false); }}
+            override={overrun} setOverride={setOverrun} reason={overrunReason} setReason={setOverrunReason} />
+        )}
+        {error && !overrunError && <div className="auth-error" role="alert">{error.text}</div>}
+        <QuoteBox quote={quote} loading={loading} />
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>{t.cancel}</button>
-          <button className="btn btn-success" disabled={busy} onClick={go}>{t.resv.checkIn}</button>
+          <button className="btn btn-success" disabled={busy || !quote || quote.insufficient || (overrun && overrunReason.trim().length < 3)} onClick={go}>{t.resv.checkIn}</button>
         </div>
       </div>
     </div>

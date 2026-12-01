@@ -1,24 +1,26 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Permissions, errorText, getJson, postJson } from './api';
-import { clock, fmt, methodLabel, money, t } from './i18n';
+import { Permissions, api, errorText, getJson, postJson } from './api';
+import { cash, clock, clubToday, dateTime, fmt, methodLabel, money, t } from './i18n';
+import { PickedPlayer, PlayerPicker } from './player-picker';
 import { CurrentShift, Product, Sale } from './pos';
 import { OpenShiftForm } from './shift-tab';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
-type PlayerLite = { id: string; username: string; displayName: string; balance: number; bonusPoints: number };
 
 /**
  * Bar checkout (front desk): tap products into the receipt, then pay in cash, by card (both need an
  * open shift) or from a player's real balance. Receipts of the shift below; Owner and Manager refund.
+ * The receipt search finds receipts of any shift (UX review open 2).
  */
-export function PosTab({ can, players, toast, onChanged }: { can: Permissions; players: PlayerLite[]; toast: ToastFn; onChanged: () => void }) {
+export function PosTab({ can, toast, onChanged }: { can: Permissions; toast: ToastFn; onChanged: () => void }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [current, setCurrent] = useState<CurrentShift | null>(null);
   const [receipts, setReceipts] = useState<Sale[]>([]);
   const [category, setCategory] = useState<string | null>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [playerId, setPlayerId] = useState('');
+  const [player, setPlayer] = useState<PickedPlayer | null>(null);
   const [busy, setBusy] = useState(false);
   const [refundTarget, setRefundTarget] = useState<Sale | null>(null);
 
@@ -35,7 +37,6 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
   const shown = category ? products.filter(p => p.category === category) : products;
   const lines = Object.entries(cart).map(([id, quantity]) => ({ product: products.find(p => p.id === id)!, quantity })).filter(l => l.product);
   const total = lines.reduce((sum, l) => sum + l.product.price * l.quantity, 0);
-  const player = players.find(p => p.id === playerId) ?? null;
   const shiftOpen = !!current?.shift;
   const deskBlocked = !!current?.requireOpenShift && !shiftOpen;
   const lowCount = products.filter(p => p.lowStock).length;
@@ -51,13 +52,14 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
   const pay = async (method: 'cash' | 'card' | 'balance') => {
     setBusy(true);
     const res = await postJson('/api/sales', {
-      items: lines.map(l => ({ productId: l.product.id, quantity: l.quantity })), paymentMethod: method, userId: method === 'balance' ? playerId : null,
+      items: lines.map(l => ({ productId: l.product.id, quantity: l.quantity })), paymentMethod: method, userId: method === 'balance' ? player?.id ?? null : null,
     });
     setBusy(false);
     if (!res.ok) { toast(await errorText(res), 'error'); load(); return; }
     const sale: Sale = await res.json();
     toast(fmt(t.pos.sold, { id: sale.id, amount: money(sale.total) }), 'success');
     setCart({});
+    if (method === 'balance' && player) setPlayer({ ...player, balance: player.balance - sale.total });
     load();
     onChanged();
   };
@@ -67,7 +69,7 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
       <div className="page-header">
         <span className="page-title">{t.pos.title}</span>
         <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {lowCount > 0 && <span className="badge badge-amber">⚠ {fmt(t.stock.lowCount, { n: lowCount })}</span>}
+          {lowCount > 0 && <span className="badge badge-amber"><Icon name="warning" /> {fmt(t.stock.lowCount, { n: lowCount })}</span>}
           {current?.shift
             ? <span className="badge badge-green">{fmt(t.shift.current, { id: current.shift.id })} · {fmt(t.shift.since, { time: clock(current.shift.openedUtc), who: current.shift.openedBy ?? t.none })}</span>
             : <span className="badge badge-red">{t.shift.none}</span>}
@@ -96,7 +98,7 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
               return (
                 <button key={p.id} type="button" className={`product-tile ${p.lowStock ? 'low' : ''} ${out ? 'out' : ''}`} disabled={out} onClick={() => add(p)}>
                   <span className="product-name">{p.name}</span>
-                  <span className="product-price">{money(p.price)} {t.currency}</span>
+                  <span className="product-price">{cash(p.price)}</span>
                   <span className="product-stock">
                     {!p.trackStock ? ' ' : p.stockQuantity === 0 ? t.pos.out : `${fmt(t.pos.left, { n: p.stockQuantity })}${p.lowStock ? ` · ${t.pos.low}` : ''}`}
                   </span>
@@ -108,7 +110,7 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
         </div>
 
         <div className="section-card pos-cart">
-          <div className="section-card-title">🧾 {t.pos.cart}</div>
+          <div className="section-card-title"><Icon name="shift" /> {t.pos.cart}</div>
           {lines.length === 0 ? <div className="auth-sub">{t.pos.empty}</div> : (
             <div className="cart-lines">
               {lines.map(l => (
@@ -122,15 +124,9 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
               ))}
             </div>
           )}
-          <div className="cart-total">{t.total}: <strong>{money(total)} {t.currency}</strong></div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="pos-player">{t.pos.player}</label>
-            <select id="pos-player" className="form-select" value={playerId} onChange={e => setPlayerId(e.target.value)}>
-              <option value="">{t.guest}</option>
-              {players.map(u => <option key={u.id} value={u.id}>{u.displayName} (@{u.username}) — {money(u.balance)} {t.currency}</option>)}
-            </select>
-            {player && <div className="auth-sub">{t.pos.noBonus}</div>}
-          </div>
+          <div className="cart-total">{t.total}: <strong>{cash(total)}</strong></div>
+          <PlayerPicker value={player} onChange={setPlayer} label={t.pos.player} />
+          {player && <div className="auth-sub">{t.pos.noBonus}</div>}
           {deskBlocked && <div className="auth-error">{t.pos.noShift}</div>}
           <div className="pay-buttons">
             <button className="btn btn-success pay-button" disabled={busy || lines.length === 0 || deskBlocked} onClick={() => pay('cash')}>{t.pos.payCash}</button>
@@ -143,7 +139,7 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
       <div className="section-card">
         <div className="section-card-header">
           <span className="section-card-title">{t.pos.receipts}</span>
-          <button className="btn btn-sm" onClick={load}>↻</button>
+          <button className="btn btn-sm" onClick={load} title={t.refresh} aria-label={t.refresh}><Icon name="refresh" /></button>
         </div>
         <div className="table-wrapper">
           <table className="data-table receipts-table">
@@ -159,10 +155,11 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
                   <td>{clock(s.createdUtc)}</td>
                   <td>
                     {s.items.map(i => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ''}`).join(', ')}
-                    {s.kind === 'refund' && <div className="audit-details">{fmt(t.pos.refundOf, { id: s.refundOfSaleId ?? '' })}: {s.reason}</div>}
+                    {s.kind === 'refund' && <div className="audit-details">{s.refundOfShiftId != null && s.refundOfShiftId !== s.shiftId
+                      ? fmt(t.receipts.refundOfShift, { id: s.refundOfSaleId ?? '', shift: s.refundOfShiftId }) : fmt(t.pos.refundOf, { id: s.refundOfSaleId ?? '' })}: {s.reason}</div>}
                   </td>
                   <td>{methodLabel(s.method)}{s.username && <div className="user-chip">@{s.username}</div>}</td>
-                  <td className={s.kind === 'refund' ? 'money-minus' : ''} style={{ fontWeight: 600 }}>{s.kind === 'refund' ? '−' : ''}{money(s.total)} {t.currency}</td>
+                  <td className={s.kind === 'refund' ? 'money-minus' : ''} style={{ fontWeight: 600 }}>{s.kind === 'refund' ? '−' : ''}{cash(s.total)}</td>
                   <td className="user-chip">{s.actorUsername ?? t.none}</td>
                   <td>
                     {s.kind === 'sale' && (s.refundedBySaleId
@@ -176,15 +173,114 @@ export function PosTab({ can, players, toast, onChanged }: { can: Permissions; p
         </div>
       </div>
 
+      <ReceiptSearch can={can} openShiftId={current?.shift?.id ?? null} onRefund={setRefundTarget} reloadKey={receipts} />
+
       {refundTarget && (
-        <RefundDialog sale={refundTarget} toast={toast} onClose={() => setRefundTarget(null)}
+        <RefundDialog sale={refundTarget} openShiftId={current?.shift?.id ?? null} toast={toast} onClose={() => setRefundTarget(null)}
           onDone={() => { setRefundTarget(null); load(); onChanged(); }} />
       )}
     </>
   );
 }
 
-function RefundDialog({ sale, toast, onClose, onDone }: { sale: Sale; toast: ToastFn; onClose: () => void; onDone: () => void }) {
+/**
+ * The receipt search (UX review open 2): the number, the club dates and the player; receipts of every shift, newest
+ * first. A manager or the owner refunds a receipt of a closed shift from here; the money goes out of the open shift.
+ */
+function ReceiptSearch({ can, openShiftId, onRefund, reloadKey }: { can: Permissions; openShiftId: number | null; onRefund: (s: Sale) => void; reloadKey: unknown }) {
+  const [number, setNumber] = useState('');
+  const [from, setFrom] = useState(clubToday(-7));
+  const [to, setTo] = useState(clubToday());
+  const [player, setPlayer] = useState<PickedPlayer | null>(null);
+  const [rows, setRows] = useState<Sale[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const search = useCallback(async (beforeId?: number) => {
+    setBusy(true);
+    const q = new URLSearchParams({ take: '30' });
+    if (number.trim()) q.set('number', number.trim());
+    else {
+      if (from) q.set('from', from);
+      if (to) q.set('to', to);
+    }
+    if (player) q.set('userId', player.id);
+    if (beforeId) q.set('beforeId', String(beforeId));
+    const res = await api(`/api/sales/search?${q}`);
+    setBusy(false);
+    if (!res.ok) { setError(await errorText(res)); return; }
+    setError('');
+    const page = await res.json() as { items: Sale[]; more: boolean };
+    setRows(prev => beforeId && prev ? [...prev, ...page.items] : page.items);
+    setMore(page.more);
+  }, [number, from, to, player]);
+  // A refund in the receipts of the shift above also refreshes the found receipts
+  useEffect(() => { if (rows) search(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [reloadKey]);
+
+  return (
+    <div className="section-card">
+      <div className="section-card-header"><span className="section-card-title"><Icon name="search" /> {t.receipts.title}</span></div>
+      <div className="auth-sub">{t.receipts.hint}</div>
+      <form className="receipt-search" onSubmit={e => { e.preventDefault(); search(); }}>
+        <div className="form-group">
+          <label className="form-label" htmlFor="rs-number">{t.receipts.number}</label>
+          <input id="rs-number" className="form-input" inputMode="numeric" value={number} onChange={e => setNumber(e.target.value.replace(/\D/g, ''))} />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="rs-from">{t.receipts.from}</label>
+          <input id="rs-from" className="form-input" type="date" value={from} disabled={!!number.trim()} onChange={e => setFrom(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="rs-to">{t.receipts.to}</label>
+          <input id="rs-to" className="form-input" type="date" value={to} disabled={!!number.trim()} onChange={e => setTo(e.target.value)} />
+        </div>
+        <div className="receipt-search-player"><PlayerPicker value={player} onChange={setPlayer} label={t.receipts.player} guest={false} /></div>
+        <div className="receipt-search-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>{t.receipts.search}</button>
+          <button type="button" className="btn" onClick={() => { setNumber(''); setPlayer(null); setFrom(clubToday(-7)); setTo(clubToday()); setRows(null); }}>{t.receipts.reset}</button>
+        </div>
+      </form>
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      {rows && (
+        <div className="table-wrapper">
+          <table className="data-table receipts-table">
+            <thead><tr>
+              <th>{t.pos.col.id}</th><th>{t.pos.col.time}</th><th>{t.pos.col.items}</th><th>{t.pos.col.method}</th><th>{t.pos.col.total}</th><th>{t.pos.col.who}</th><th></th>
+            </tr></thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>{t.pos.noReceipts}</td></tr>
+              ) : rows.map(s => (
+                <tr key={s.id}>
+                  <td>#{s.id}<div className="user-chip">{s.shiftId != null ? fmt(t.receipts.shift, { id: s.shiftId }) : t.receipts.noShift}
+                    {s.shiftId != null && s.shiftId !== openShiftId && s.shiftClosed ? ` · ${t.receipts.shiftClosed}` : ''}</div></td>
+                  <td>{dateTime(s.createdUtc)}</td>
+                  <td>
+                    {s.items.map(i => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ''}`).join(', ')}
+                    {s.kind === 'refund' && <div className="audit-details">{s.refundOfShiftId != null && s.refundOfShiftId !== s.shiftId
+                      ? fmt(t.receipts.refundOfShift, { id: s.refundOfSaleId ?? '', shift: s.refundOfShiftId }) : fmt(t.pos.refundOf, { id: s.refundOfSaleId ?? '' })}: {s.reason}</div>}
+                  </td>
+                  <td>{methodLabel(s.method)}{s.username && <div className="user-chip">@{s.username}</div>}</td>
+                  <td className={s.kind === 'refund' ? 'money-minus' : ''} style={{ fontWeight: 600 }}>{s.kind === 'refund' ? '−' : ''}{cash(s.total)}</td>
+                  <td className="user-chip">{s.actorUsername ?? t.none}</td>
+                  <td>
+                    {s.kind === 'sale' && (s.refundedBySaleId
+                      ? <span className="badge badge-amber">{t.pos.refunded}</span>
+                      : can.management && <button className="btn btn-danger btn-sm" onClick={() => onRefund(s)}>{t.pos.refund}</button>)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows && more && <button className="btn btn-sm" disabled={busy} onClick={() => search(rows[rows.length - 1]?.id)}>{t.receipts.more}</button>}
+    </div>
+  );
+}
+
+function RefundDialog({ sale, openShiftId, toast, onClose, onDone }: { sale: Sale; openShiftId: number | null; toast: ToastFn; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('');
   const [returnToStock, setReturnToStock] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -201,11 +297,12 @@ function RefundDialog({ sale, toast, onClose, onDone }: { sale: Sale; toast: Toa
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">↩️ {fmt(t.pos.refundTitle, { id: sale.id })}</div>
+        <div className="modal-title"><Icon name="refresh" /> {fmt(t.pos.refundTitle, { id: sale.id })}</div>
         <div className="cost-box">
-          {sale.items.map(i => `${i.name} ×${i.quantity}`).join(', ')} — <strong>{money(sale.total)} {t.currency}</strong> · {methodLabel(sale.method)}
+          {sale.items.map(i => `${i.name} ×${i.quantity}`).join(', ')} — <strong>{cash(sale.total)}</strong> · {methodLabel(sale.method)} · {dateTime(sale.createdUtc)}
         </div>
         <div className="auth-sub">{t.pos.refundHint}</div>
+        {sale.shiftId !== openShiftId && <div className="resv-hold-box">{fmt(t.receipts.otherShift, { id: sale.shiftId ?? '—' })}</div>}
         <input className="form-input" placeholder={t.reason} value={reason} onChange={e => setReason(e.target.value)} autoFocus />
         <label className="check-row"><input type="checkbox" checked={returnToStock} onChange={e => setReturnToStock(e.target.checked)} /> {t.pos.returnToStock}</label>
         <div className="modal-actions">

@@ -4,7 +4,8 @@ import { PromoCodesSection } from './promo-codes';
 import { useCallback, useEffect, useState } from 'react';
 import { Permissions, api, errorText, getJson, postJson } from './api';
 import { BillingSettings, BonusTier, Package, Tariff, TariffRule } from './billing';
-import { daysLabel, fmt, money, t } from './i18n';
+import { cash, clock, daysLabel, fmt, money, t } from './i18n';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 type Zone = { id: string; name: string; color: string; sortOrder: number };
@@ -125,7 +126,7 @@ export function TariffsTab({ can, zones, devices, tariffs, toast, onChanged, onA
                   <tr key={p.id} style={p.isActive ? undefined : { opacity: 0.5 }}>
                     <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.name}</td>
                     <td>{p.zoneName ?? t.none}</td>
-                    <td style={{ fontWeight: 600, color: 'var(--ok)' }}>{money(p.price)} {t.currency}</td>
+                    <td style={{ fontWeight: 600, color: 'var(--ok)' }}>{cash(p.price)}</td>
                     <td>{p.durationMinutes ? `${p.durationMinutes / 60 >= 1 && p.durationMinutes % 60 === 0 ? `${p.durationMinutes / 60} ${t.hoursShort}` : `${p.durationMinutes} ${t.minutesShort}`}` : t.none}</td>
                     <td>{p.windowStart && p.windowEnd ? `${p.windowStart}–${p.windowEnd}` : t.packages.anyTime}</td>
                     <td>{daysLabel(p.days)}</td>
@@ -168,7 +169,6 @@ export function TariffsTab({ can, zones, devices, tariffs, toast, onChanged, onA
   );
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
 
 function TariffRow({ tariff, open, onToggle, canEdit, onEdit, onDelete }: {
   tariff: Tariff; open: boolean; onToggle: () => void; canEdit: boolean; onEdit: () => void; onDelete: () => void;
@@ -186,7 +186,7 @@ function TariffRow({ tariff, open, onToggle, canEdit, onEdit, onDelete }: {
           <button className="btn btn-sm" onClick={onToggle}>{tariff.rules.length} {open ? '▲' : '▼'}</button>
         </td>
         <td>{tariff.billingStepMinutes}</td>
-        <td>{tariff.minimumCharge > 0 ? `${money(tariff.minimumCharge)} ${t.currency}` : t.none}</td>
+        <td>{tariff.minimumCharge > 0 ? `${cash(tariff.minimumCharge)}` : t.none}</td>
         <td>
           {canEdit && (
             <div style={{ display: 'flex', gap: 4 }}>
@@ -273,7 +273,7 @@ function TariffEditor({ tariff, zones, toast, onClose, onSaved }: {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal modal-wide" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">💰 {tariff ? `${t.tariffs.editTitle}: ${tariff.name}` : t.tariffs.newTitle}</div>
+        <div className="modal-title"><Icon name="tariffs" /> {tariff ? `${t.tariffs.editTitle}: ${tariff.name}` : t.tariffs.newTitle}</div>
         <div className="form-grid">
           <div className="form-group">
             <label className="form-label">{t.tariffs.name}</label>
@@ -315,14 +315,18 @@ function TariffEditor({ tariff, zones, toast, onClose, onSaved }: {
         {rules.length === 0 && <div className="user-chip">{t.tariffs.noRules}</div>}
         {rules.map((r, i) => (
           <div key={i} className="rule-row">
-            <input className="form-input" placeholder={t.tariffs.ruleName} value={r.name} onChange={e => setRule(i, { name: e.target.value })} />
+            <input className="form-input" placeholder={t.tariffs.ruleName} aria-label={t.tariffs.ruleName} value={r.name} onChange={e => setRule(i, { name: e.target.value })} />
             <DayPicker days={r.days} onChange={days => setRule(i, { days })} />
             <span className="rule-times">
               {t.tariffs.from} <input className="form-input" value={r.start} placeholder="HH:mm" onChange={e => setRule(i, { start: e.target.value })} />
               {t.tariffs.to} <input className="form-input" value={r.end} placeholder="HH:mm" onChange={e => setRule(i, { end: e.target.value })} />
             </span>
-            <input className="form-input" type="number" min="0" step="5" value={r.pricePerHour} title={t.perHour}
-              onChange={e => setRule(i, { pricePerHour: e.target.value === '' ? 0 : Number(e.target.value) })} />
+            <label className="rule-price">
+              <span>{t.tariffs.rulePrice}</span>
+              <input className="form-input" type="number" min="0" step="5" value={r.pricePerHour}
+                onChange={e => setRule(i, { pricePerHour: e.target.value === '' ? 0 : Number(e.target.value) })} />
+              <span>{t.perHour}</span>
+            </label>
             <label className="check-row" title={t.happy.hint}>
               <input type="checkbox" checked={!!r.happyHour} onChange={e => setRule(i, { happyHour: e.target.checked })} /> {t.happy.badge}
             </label>
@@ -380,7 +384,7 @@ function PackageEditor({ pkg, zones, toast, onClose, onSaved }: {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">🎟️ {pkg ? `${t.packages.editTitle}: ${pkg.name}` : t.packages.newTitle}</div>
+        <div className="modal-title"><Icon name="ticket" /> {pkg ? `${t.packages.editTitle}: ${pkg.name}` : t.packages.newTitle}</div>
         <div className="form-group">
           <label className="form-label">{t.packages.name}</label>
           <input className="form-input" placeholder={t.zones.packagePlaceholder} value={name} onChange={e => setName(e.target.value)} />

@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { API, Permissions, errorText, getJson, postJson } from './api';
-import { dateTime, fmt, lang, money, t } from './i18n';
+import { cash, dateTime, fmt, lang, money, t } from './i18n';
 import { CurrentShift, Shift, signedMoney } from './pos';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 
@@ -129,11 +130,11 @@ export function ShiftTab({ can, toast, onChanged }: { can: Permissions; toast: T
           <div className="stats-grid" style={{ marginBottom: 12 }}>
             <div className="stat-card">
               <div className="stat-card-label">{t.shift.floatShort}</div>
-              <div className="stat-card-value">{money(shift.openingFloat)} {t.currency}</div>
+              <div className="stat-card-value">{cash(shift.openingFloat)}</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-label">{t.shift.expected}</div>
-              <div className="stat-card-value" style={{ color: 'var(--ok)' }}>{current?.expectedCash != null ? `${money(current.expectedCash)} ${t.currency}` : '🙈'}</div>
+              <div className="stat-card-value" style={{ color: 'var(--ok)' }}>{current?.expectedCash != null ? `${cash(current.expectedCash)}` : <Icon name="hidden" />}</div>
               {current?.blind && <div className="stat-card-sub">{t.shift.blind}</div>}
             </div>
           </div>
@@ -164,7 +165,7 @@ export function ShiftTab({ can, toast, onChanged }: { can: Permissions; toast: T
       <div className="section-card">
         <div className="section-card-header">
           <span className="section-card-title">{t.shift.list}</span>
-          <button className="btn btn-sm" onClick={load}>↻</button>
+          <button className="btn btn-sm" onClick={load} title={t.refresh} aria-label={t.refresh}><Icon name="refresh" /></button>
         </div>
         <div className="table-wrapper">
           <table className="data-table shifts-table">

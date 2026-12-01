@@ -63,8 +63,14 @@ export const postJson = (path: string, body?: unknown, method = 'POST') =>
 
 export async function errorText(res: Response): Promise<string> {
   if (res.status === 403) {
-    // The public demo refuses some changes with its own 403 (Demo/DemoEndpoints.cs): say so, not "no permission"
+    // The public demo refuses some changes with its own 403 (Demo/DemoEndpoints.cs): say so, not "no permission".
+    // A 403 with a code says why (a receipt of a closed shift, an old receipt): show that text.
     const body = await res.text().catch(() => '');
+    try {
+      const json = JSON.parse(body);
+      const translated = json?.code ? errorMessage(json.code, json.args) : null;
+      if (translated) return translated;
+    } catch { /* not JSON */ }
     return /public demo/i.test(body) ? t.common.demoBlocked : t.common.forbidden;
   }
   if (res.status === 429) return t.common.tooMany;
@@ -88,4 +94,17 @@ export async function getJson<T>(path: string): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+/** The code, the arguments and the text of an error answer (the text as errorText gives it). */
+export async function apiError(res: Response): Promise<{ code: string | null; args: string[]; text: string }> {
+  const body = await res.clone().text().catch(() => '');
+  let code: string | null = null;
+  let args: string[] = [];
+  try {
+    const json = JSON.parse(body);
+    code = typeof json?.code === 'string' ? json.code : null;
+    args = Array.isArray(json?.args) ? json.args.map(String) : [];
+  } catch { /* not JSON */ }
+  return { code, args, text: await errorText(res) };
 }

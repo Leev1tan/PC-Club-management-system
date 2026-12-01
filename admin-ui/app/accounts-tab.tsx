@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorText, getJson, postJson } from './api';
 import { clubDateTime, fmt, t } from './i18n';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 type Lease = { id: number; deviceId: string; hostname: string; sessionId: string; username: string | null; game: string | null; startedUtc: string; delivered: boolean };
@@ -62,7 +63,7 @@ export function AccountsTab({ toast, management }: { toast: ToastFn; management:
 
       {list && shown.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">🔑</div>
+          <div className="empty-state-icon"><Icon name="key" /></div>
           <div className="empty-state-title">{t.accounts.empty}</div>
         </div>
       ) : (

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { postJson } from './api';
 import { clubClock, clubDateTime, clubZoneId, fmt, locale, t } from './i18n';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 
@@ -176,14 +177,14 @@ export function ProcessesDialog({ target, toast, onClose }: { target: ProcessTar
         <div aria-live="polite">
           {loading && !list && !state && (
             <div className="empty-state" aria-busy="true">
-              <div className="empty-state-icon proc-busy">🖥️</div>
+              <div className="empty-state-icon proc-busy"><Icon name="devices" /></div>
               <div className="empty-state-title">{t.processes.loading}</div>
             </div>
           )}
 
           {state && !loading && (
             <div className="empty-state" role="alert">
-              <div className="empty-state-icon">{problem?.code === 'pc_offline' ? '📴' : problem?.code === 'agent_outdated' ? '⬆️' : problem?.code === 'pc_timeout' ? '⏱️' : '⚠️'}</div>
+              <div className="empty-state-icon"><Icon name={problem?.code === 'pc_offline' ? 'offline' : problem?.code === 'agent_outdated' ? 'upgrade' : problem?.code === 'pc_timeout' ? 'sessions' : 'warning'} /></div>
               <div className="empty-state-title">{state.title}</div>
               <div className="empty-state-sub">{fmt(state.hint, { error: problem?.error ?? '' })}</div>
               <button className="btn btn-sm proc-retry" onClick={load}>{t.processes.tryAgain}</button>
@@ -191,14 +192,14 @@ export function ProcessesDialog({ target, toast, onClose }: { target: ProcessTar
           )}
           {state && loading && (
             <div className="empty-state" aria-busy="true">
-              <div className="empty-state-icon proc-busy">🖥️</div>
+              <div className="empty-state-icon proc-busy"><Icon name="devices" /></div>
               <div className="empty-state-title">{t.processes.loading}</div>
             </div>
           )}
 
           {list && !state && rows.length === 0 && (
             <div className="empty-state">
-              <div className="empty-state-icon">{q ? '🔍' : '✅'}</div>
+              <div className="empty-state-icon"><Icon name={q ? 'search' : 'check'} /></div>
               <div className="empty-state-title">{q ? fmt(t.processes.emptySearch, { q: query.trim() }) : t.processes.emptyApps}</div>
               {!q && !showSystem && <div className="empty-state-sub">{t.processes.emptyAppsHint}</div>}
             </div>
@@ -222,7 +223,7 @@ export function ProcessesDialog({ target, toast, onClose }: { target: ProcessTar
                       <td className="proc-action">
                         {p.protected
                           ? <span className="proc-lock" title={p.kind === 'club' ? t.processes.protectedClub : t.processes.protectedSystem}>
-                              {p.kind === 'club' ? t.processes.lockedClub : p.kind === 'system' ? t.processes.lockedSystem : t.processes.lockedOther}
+                              <Icon name="lock" /> {p.kind === 'club' ? t.processes.lockedClub : p.kind === 'system' ? t.processes.lockedSystem : t.processes.lockedOther}
                             </span>
                           : <button className="btn btn-danger btn-sm" disabled={killing || loading} onClick={() => setConfirm(p)}
                               aria-label={fmt(t.processes.endAria, { name: p.name })}>{t.processes.end}</button>}
@@ -244,7 +245,7 @@ export function ProcessesDialog({ target, toast, onClose }: { target: ProcessTar
         <div className="modal-overlay proc-confirm-overlay" onClick={e => { e.stopPropagation(); if (!killing) setConfirm(null); }}>
           <div className="modal proc-confirm" role="alertdialog" aria-modal="true" aria-labelledby="proc-confirm-title" aria-describedby="proc-confirm-warning" onClick={e => e.stopPropagation()}>
             <div className="modal-title" id="proc-confirm-title">{fmt(t.processes.confirm.title, { name: confirm.name, host: target.hostname })}</div>
-            <div className="power-warning" id="proc-confirm-warning" role="alert">⚠ {t.processes.confirm.warning}</div>
+            <div className="power-warning" id="proc-confirm-warning" role="alert"><Icon name="warning" /> {t.processes.confirm.warning}</div>
             {target.sessionOf && <p className="auth-sub">{fmt(t.processes.confirm.session, { who: target.sessionOf })}</p>}
             <dl className="power-facts">
               <dt>{t.processes.confirm.pid}</dt><dd className="mono">{confirm.pid}</dd>

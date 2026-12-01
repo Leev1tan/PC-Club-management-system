@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { API, Me, api, getJson } from '../api';
 import { dateTime, fmt, lang, methodLabel, money, setCurrency, t } from '../i18n';
 import { MethodSums, ZReport, signedMoney } from '../pos';
+import { Icon } from '../icons';
 
 /**
  * Printable Z-report of a shift (zreport.html?id=N): every section of the server report, the variance,
@@ -52,7 +53,7 @@ export default function ZReportPage() {
   return (
     <div className="zreport">
       <div className="z-actions no-print">
-        <button className="btn btn-primary" onClick={() => window.print()}>🖨️ {t.print}</button>
+        <button className="btn btn-primary" onClick={() => window.print()}><Icon name="print" /> {t.print}</button>
         <a className="btn" href={`${API}/api/shifts/${id}/report.csv?lang=uk&sep=semicolon`} download>{t.z.csv}</a>
         <a className="btn" href={`${API}/api/shifts/${id}/report.csv?lang=en&sep=comma`} download>{t.z.csvEn}</a>
         <a className="btn" href="/">{t.back}</a>

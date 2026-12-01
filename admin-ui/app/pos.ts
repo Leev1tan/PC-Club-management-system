@@ -1,3 +1,4 @@
+import { money } from './i18n';
 // Types of the bar, stock, shift and Z-report API (Cms.Server phase 4) used by the admin UI.
 
 export type Product = {
@@ -8,6 +9,8 @@ export type SaleItem = { productId: string; name: string; category: string; unit
 export type Sale = {
   id: number; createdUtc: string; kind: 'sale' | 'refund'; refundOfSaleId: number | null; refundedBySaleId: number | null; shiftId: number | null;
   userId: string | null; username: string | null; method: string; total: number; reason: string | null; actorUsername: string | null; items: SaleItem[];
+  /** The shift of the receipt is closed (or none): a refund needs a manager or the owner; refundOfShiftId: the shift of the refunded receipt. */
+  shiftClosed?: boolean; refundOfShiftId?: number | null;
 };
 export type StockMovement = {
   id: number; createdUtc: string; productId: string; productName: string; type: string; delta: number; quantityAfter: number;
@@ -52,4 +55,4 @@ export type AuditVerify = {
 };
 
 /** Signed amount with a plus sign: +10.00 / -15.00 / 0.00. */
-export const signedMoney = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
+export const signedMoney = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${money(n)}` : money(n));

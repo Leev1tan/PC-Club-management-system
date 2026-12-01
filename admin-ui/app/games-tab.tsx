@@ -4,6 +4,7 @@ import { api, errorText, getJson, postJson } from './api';
 import { fmt, t } from './i18n';
 import { accountPlatforms, platformName } from './accounts-tab';
 import { GAME_PALETTE } from './palettes';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 type Zone = { id: string; name: string; color: string };
@@ -62,7 +63,7 @@ export function GamesTab({ zones, toast }: { zones: Zone[]; toast: ToastFn }) {
 
       {games.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">🎮</div>
+          <div className="empty-state-icon"><Icon name="games" /></div>
           <div className="empty-state-title">{t.games.empty}</div>
         </div>
       ) : (
@@ -76,7 +77,7 @@ export function GamesTab({ zones, toast }: { zones: Zone[]; toast: ToastFn }) {
               {games.map(g => (
                 <tr key={g.id} className={g.isActive ? '' : 'row-muted'}>
                   <td><GameTile game={g} /></td>
-                  <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{g.name}<div className="user-chip">{g.category}{g.accountPlatform ? ` · 🔑 ${platformName(g.accountPlatform)}` : ''}</div></td>
+                  <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{g.name}<div className="user-chip">{g.category}{g.accountPlatform ? ` · ${platformName(g.accountPlatform)}` : ''}</div></td>
                   <td><span className="badge badge-blue">{t.games.kinds[g.kind]}</span><div className="game-launch" title={launchText(g)}>{launchText(g)}</div></td>
                   <td>{zoneNames(g)}</td>
                   <td>{g.sortOrder}</td>

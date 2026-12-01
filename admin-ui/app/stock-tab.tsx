@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Permissions, errorText, getJson, postJson } from './api';
-import { dateTime, fmt, money, t } from './i18n';
+import { cash, dateTime, fmt, money, t } from './i18n';
 import { Product, StockCheck, StockMovement } from './pos';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 type Dialog = { kind: 'edit'; product: Product | null } | { kind: 'restock' | 'correct'; product: Product } | null;
@@ -45,7 +46,7 @@ export function StockTab({ can, toast }: { can: Permissions; toast: ToastFn }) {
       {!can.management && <div className="auth-sub">{t.stock.readOnly}</div>}
       {low.length > 0 && (
         <div className="section-card low-stock-box">
-          ⚠ <strong>{t.stock.low}:</strong> {low.map(p => `${p.name} (${p.stockQuantity})`).join(', ')}
+          <Icon name="warning" /> <strong>{t.stock.low}:</strong> {low.map(p => `${p.name} (${p.stockQuantity})`).join(', ')}
         </div>
       )}
 
@@ -59,7 +60,7 @@ export function StockTab({ can, toast }: { can: Permissions; toast: ToastFn }) {
               <tr key={p.id} className={p.isActive ? '' : 'row-muted'}>
                 <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.name}</td>
                 <td>{p.category}</td>
-                <td>{money(p.price)} {t.currency}</td>
+                <td>{cash(p.price)}</td>
                 <td>{p.isActive ? t.yes : <span className="badge badge-red">{t.no}</span>}</td>
                 <td>
                   {p.trackStock
@@ -83,7 +84,7 @@ export function StockTab({ can, toast }: { can: Permissions; toast: ToastFn }) {
       <div className="section-card" style={{ marginTop: 16 }}>
         <div className="section-card-header">
           <span className="section-card-title">{t.stock.log}</span>
-          <button className="btn btn-sm" onClick={load}>↻</button>
+          <button className="btn btn-sm" onClick={load} title={t.refresh} aria-label={t.refresh}><Icon name="refresh" /></button>
         </div>
         <div className="table-wrapper">
           <table className="data-table">
@@ -100,7 +101,7 @@ export function StockTab({ can, toast }: { can: Permissions; toast: ToastFn }) {
                   <td className={m.delta < 0 ? 'money-minus' : 'money-plus'}>{m.delta > 0 ? `+${m.delta}` : m.delta}</td>
                   <td>{m.quantityAfter}</td>
                   <td className="user-chip">{m.actorUsername ?? t.none}</td>
-                  <td>{m.reason}{m.saleId ? ` #${m.saleId}` : ''}{m.unitCost != null ? ` · ${money(m.unitCost)} ${t.currency}` : ''}</td>
+                  <td>{m.reason}{m.saleId ? ` #${m.saleId}` : ''}{m.unitCost != null ? ` · ${cash(m.unitCost)}` : ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -187,7 +188,7 @@ function RestockDialog({ product, toast, onClose, onDone }: { product: Product; 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">📦 {fmt(t.stock.restockTitle, { name: product.name })}</div>
+        <div className="modal-title"><Icon name="stock" /> {fmt(t.stock.restockTitle, { name: product.name })}</div>
         <div className="auth-sub">{t.stock.stock}: {product.stockQuantity}</div>
         <div className="form-grid">
           <div className="form-group"><label className="form-label">{t.stock.quantity}</label>
@@ -222,7 +223,7 @@ function CorrectionDialog({ product, toast, onClose, onDone }: { product: Produc
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">🔎 {fmt(t.stock.correctTitle, { name: product.name })}</div>
+        <div className="modal-title"><Icon name="search" /> {fmt(t.stock.correctTitle, { name: product.name })}</div>
         <div className="auth-sub">{t.stock.correctHint}</div>
         <div className="form-group"><label className="form-label">{t.stock.counted} ({t.stock.stock}: {product.stockQuantity})</label>
           <input className="form-input" type="number" min="0" value={counted} onChange={e => setCounted(e.target.value)} autoFocus /></div>

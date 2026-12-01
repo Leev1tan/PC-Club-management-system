@@ -2,14 +2,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LangSwitch } from '../auth';
 import { api, isOffline, postJson } from '../api';
-import { cash, clubClock, clubDateTime, fmt, lang, ledgerTypeLabel, setClubZone, setCurrency, t } from '../i18n';
+import { cash, clubClock, clubDateTime, fmt, lang, ledgerTypeLabel, messageText, setClubZone, setCurrency, t } from '../i18n';
 import { ClubThemeProvider, useClubTheme } from '../theme';
 
 // The self-service page of players (/player): sign-in with the lock-screen user name and PIN, then the own account,
 // read only. The server sends only the data of the signed-in account (the id comes from the player cookie).
 type Status = { enabled: boolean; demo: boolean; sessionMinutes: number; currency: string; currencySymbol: string; demoUsername: string | null; demoPin: string | null };
 type Session = { pc: string; package: string | null; tariff: string | null; startUtc: string; endUtc: string | null; prepaid: boolean; paused: boolean; discountPercent: number };
-type Line = { id: number; createdUtc: string; type: string; amount: number; balanceDelta: number; bonusDelta: number; debtDelta: number; balanceAfter: number | null; description: string | null };
+type Line = {
+  id: number; createdUtc: string; type: string; amount: number; balanceDelta: number; bonusDelta: number; debtDelta: number; balanceAfter: number | null;
+  description: string | null; messageKey?: string | null; messageArgs?: string | null;
+};
 type Reservation = { id: number; status: string; startUtc: string; endUtc: string; pc: string | null; zone: string | null; deposit: number };
 type Me = {
   username: string; displayName: string; balance: number; bonus: number; debt: number; tier: string | null; currency: string; timeZone: string;
@@ -191,7 +194,7 @@ function Account({ me, minutes, onSignOut }: { me: Me; minutes: number; onSignOu
                 <span className="portal-sub">
                   {clubDateTime(l.createdUtc)}{l.balanceAfter != null && ` · ${fmt(t.portal.after, { amount: cash(l.balanceAfter) })}`}
                 </span>
-                {l.description && <span className="portal-sub">{l.description}</span>}
+                {(l.messageKey || l.description) && <span className="portal-sub">{messageText(l.messageKey, l.messageArgs) ?? l.description}</span>}
               </li>
             ))}
           </ul>

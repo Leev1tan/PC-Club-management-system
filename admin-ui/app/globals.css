@@ -1176,7 +1176,7 @@ body::after {
 
 .rule-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1.3fr) auto minmax(190px, 1fr) 90px auto;
+  grid-template-columns: minmax(140px, 1.3fr) auto minmax(190px, 1fr) auto auto;
   gap: 6px;
   align-items: center;
   margin-bottom: 6px;
@@ -2050,4 +2050,78 @@ body::after {
   border-bottom: 1px solid var(--danger);
   background: var(--danger-soft);
   text-align: center;
+}
+
+/* ===== Player search box of the dialogs (player-picker.tsx) ===== */
+.picker { position: relative; }
+.picker-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 120;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) calc(15% * var(--glow-strength)), transparent);
+}
+.picker-option {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.picker-option.active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text-primary); }
+.picker-option-sub { color: var(--text-muted); white-space: nowrap; }
+.picker-chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.picker-chosen-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* ===== SVG icons (icons.tsx): in the line of the text, the colour of the text ===== */
+.icon { display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
+.stat-card-icon .icon, .empty-state-icon .icon { vertical-align: middle; }
+
+/* ===== Receipt search of the checkout (pos-tab.tsx) ===== */
+.receipt-search { display: grid; grid-template-columns: 140px 160px 160px minmax(220px, 1fr) auto; gap: 8px 12px; align-items: end; margin: 8px 0; }
+.receipt-search .form-group { margin-bottom: 0; }
+.receipt-search-actions { display: flex; gap: 8px; padding-bottom: 2px; }
+@media (max-width: 900px) {
+  .receipt-search { grid-template-columns: 1fr 1fr; }
+  .receipt-search-player, .receipt-search-actions { grid-column: 1 / -1; }
+}
+
+/* ===== Sessions tab: the search and the pages (sessions-tab.tsx) ===== */
+.session-search { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(120px, 180px) 160px 160px auto; gap: 8px 12px; align-items: end; margin-bottom: 12px; }
+.session-search .form-group { margin-bottom: 0; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 900px) { .session-search { grid-template-columns: 1fr 1fr; } }
+
+/* The price of a tariff rule: a label, the field and the unit (UX review open 10) */
+.rule-price { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.rule-price .form-input { width: 68px; padding: 6px 6px; }
+
+/* ===== Price before the start and the check-in (session-dialogs.tsx QuoteBox) ===== */
+.quote-box { display: flex; flex-direction: column; gap: 4px; }
+.quote-title { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-primary); margin-bottom: 2px; }
+.quote-line { display: flex; justify-content: space-between; gap: 12px; }
+.quote-line > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quote-total { font-weight: 700; color: var(--text-primary); border-top: 1px solid var(--border); padding-top: 4px; margin-top: 2px; }
+.quote-note { font-size: 12px; color: var(--text-secondary); }
+.receipt-search .form-input, .session-search .form-input { width: 100%; min-width: 0; }
+@media (max-width: 600px) {
+  .receipt-search, .session-search { grid-template-columns: minmax(0, 1fr); }
 }

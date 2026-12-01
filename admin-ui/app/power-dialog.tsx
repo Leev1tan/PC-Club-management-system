@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { errorText, postJson } from './api';
 import { fmt, t } from './i18n';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 export type PowerAction = 'shutdown' | 'reboot' | 'wake';
@@ -37,7 +38,7 @@ export function PowerDialog({ target, action, toast, onClose, onDone }: {
         <div className="modal-title" id="power-title">{fmt(texts.title, { host: target.hostname })}</div>
         <p className="auth-sub">{texts.hint}</p>
         {action !== 'wake' && target.sessionOf && (
-          <div className="power-warning" role="alert">⚠ {fmt(t.power.sessionWarning, { who: target.sessionOf })}</div>
+          <div className="power-warning" role="alert"><Icon name="warning" /> {fmt(t.power.sessionWarning, { who: target.sessionOf })}</div>
         )}
         {action === 'shutdown' && (
           <p className="auth-sub">{target.macAddress ? fmt(t.power.wakeLater, { mac: target.macAddress }) : t.power.noWakeLater}</p>

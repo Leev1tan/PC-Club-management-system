@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LangSwitch } from '../auth';
 import { errorText, getJson, postJson } from '../api';
-import { fmt, lang, locale, t } from '../i18n';
+import { fmt, lang, locale, money, t } from '../i18n';
 import { ClubThemeProvider, useClubTheme } from '../theme';
 
 // The public booking page (no login). It shows only the free capacity of a zone per start time, never other bookings.
@@ -109,7 +109,7 @@ function BookContent() {
                   <button type="button" key={z.id} className={`book-chip ${zone === z.id ? 'active' : ''}`} style={{ borderColor: zone === z.id ? z.color : undefined }}
                     aria-pressed={zone === z.id} onClick={() => { setZone(z.id); setTime(''); }}>
                     <span className="zone-dot" style={{ background: z.color }} /> {z.name}
-                    <span className="book-chip-sub">{fmt(t.book.pcs, { n: z.pcs })}{z.pricePerHourNow != null ? ` · ${fmt(t.book.priceNow, { price: z.pricePerHourNow.toFixed(0), currency: info.currencySymbol ?? '' })}` : ''}</span>
+                    <span className="book-chip-sub">{fmt(t.book.pcs, { n: z.pcs })}{z.pricePerHourNow != null ? ` · ${fmt(t.book.priceNow, { price: money(z.pricePerHourNow), currency: info.currencySymbol ?? '' })}` : ''}</span>
                   </button>
                 ))}
               </div>

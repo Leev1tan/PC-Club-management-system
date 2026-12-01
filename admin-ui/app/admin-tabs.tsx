@@ -2,24 +2,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Me, api, errorText, getJson, postJson } from './api';
 import { roleLabel } from './auth';
-import { currency, fmt, locale, t } from './i18n';
+import { currency, dateTime, fmt, locale, messageText, t } from './i18n';
 import { AuditVerify } from './pos';
 import { DEFAULT_MODE, THEMES, ThemeId, isHex, useClubTheme } from './theme';
 import { ACCENT_PICKER_START } from './palettes';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 
-const fmtDateTime = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString(locale)} ${d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
-};
+// Club time, with seconds (the shared formatter of all tables)
+const fmtDateTime = (iso: string) => dateTime(iso, true);
 const failed = async (res: Response) => `${t.common.errorPrefix}: ${await errorText(res)}`;
 
 // ===== Audit log (Owner, Manager; read-only) =====
 type AuditEntry = {
   id: number; createdUtc: string; actorUsername: string | null; actorRole: string | null; action: string;
   targetType: string | null; targetId: string | null; summary: string | null; detailsJson: string | null; ip: string | null;
-  hash?: string | null; prevHash?: string | null;
+  hash?: string | null; prevHash?: string | null; messageKey?: string | null; messageArgs?: string | null;
 };
 
 const auditFilters = (): { prefix: string; label: string }[] => [
@@ -29,16 +28,16 @@ const auditFilters = (): { prefix: string; label: string }[] => [
   { prefix: 'session.free_time', label: t.audit.free },
   { prefix: 'shift.', label: t.audit.shifts },
   { prefix: 'sale.', label: t.audit.bar },
-  { prefix: 'stock.', label: '📦 ' + t.nav.stock },
-  { prefix: 'product.', label: '🛒 ' + t.audit.products },
+  { prefix: 'stock.', label: t.nav.stock },
+  { prefix: 'product.', label: t.audit.products },
   { prefix: 'player.debt', label: t.audit.debt },
   { prefix: 'player.', label: t.auditPage.balances },
   { prefix: 'session.', label: t.auditPage.sessions },
-  { prefix: 'reservation.', label: '📅 ' + t.resv.title },
-  { prefix: 'order.', label: '🥤 ' + t.nav.orders },
-  { prefix: 'event.', label: '🏆 ' + t.nav.events },
+  { prefix: 'reservation.', label: t.resv.title },
+  { prefix: 'order.', label: t.nav.orders },
+  { prefix: 'event.', label: t.nav.events },
   { prefix: 'promo.', label: t.promo.title },
-  { prefix: 'game_account.', label: '🔑 ' + t.nav.accounts },
+  { prefix: 'game_account.', label: t.nav.accounts },
   { prefix: 'tariff.', label: t.auditPage.tariffs },
   { prefix: 'package.', label: t.audit.packages },
   { prefix: 'billing.', label: t.audit.billing },
@@ -115,7 +114,7 @@ export function AuditTab({ owner = false }: { owner?: boolean }) {
         ))}
         <input className="form-input" style={{ width: 180, padding: '4px 10px' }} placeholder={t.auditPage.actor}
           aria-label={t.auditPage.actor} value={actorInput} onChange={e => setActorInput(e.target.value)} />
-        <button className="btn btn-sm" onClick={() => load()} title={t.refresh}>↻</button>
+        <button className="btn btn-sm" onClick={() => load()} title={t.refresh} aria-label={t.refresh}><Icon name="refresh" /></button>
       </div>
       <div className="table-wrapper">
         <table className="data-table">
@@ -132,7 +131,7 @@ export function AuditTab({ owner = false }: { owner?: boolean }) {
                 <td>{e.actorUsername ? <>{e.actorUsername}<br /><span className="user-chip">{roleLabel(e.actorRole ?? '')}</span></> : <span className="user-chip">{t.none}</span>}</td>
                 <td><span className={`badge ${alertActions.has(e.action) ? 'badge-red' : 'badge-blue'}`}>{e.action}</span></td>
                 <td>
-                  {e.summary}
+                  {messageText(e.messageKey, e.messageArgs, e.detailsJson) ?? e.summary}
                   {e.detailsJson && <div className="audit-details">{e.detailsJson}</div>}
                   {e.hash && <div className="audit-hash" title={`${t.audit.hash}: ${e.hash}\nprev: ${e.prevHash ?? ''}`}>#{e.id} · {e.hash.slice(0, 12)}…</div>}
                 </td>
@@ -238,6 +237,8 @@ type Settings = {
   staffPinConfigured: boolean; staffPinUpdatedUtc: string | null; enrollmentTokenConfigured: boolean; allowPendingRegistration: boolean;
   currency?: CurrencyView | null; currencies?: CurrencyView[];
   language?: string; languages?: string[];
+  /** A receipt older than this many days needs the owner for a refund. */
+  refundOwnerAfterDays?: number;
 };
 
 // ===== Club theme (Owner): one theme for the admin UI, /book and the lock screens; accent colour; logo =====
@@ -412,6 +413,29 @@ function CurrencySettings({ settings, toast, onCurrency }: { settings: Settings 
   );
 }
 
+/** Receipt refunds (UX review open 2): a receipt older than this many days needs the owner (a manager refunds the younger ones). */
+function RefundSettings({ settings, toast, onSaved }: { settings: Settings | null; toast: ToastFn; onSaved: () => void }) {
+  const [days, setDays] = useState(String(settings?.refundOwnerAfterDays ?? 30));
+  useEffect(() => { if (settings?.refundOwnerAfterDays) setDays(String(settings.refundOwnerAfterDays)); }, [settings?.refundOwnerAfterDays]);
+  const save = async () => {
+    const res = await postJson('/api/settings/refunds', { ownerAfterDays: Number(days) }, 'PUT');
+    if (!res.ok) { toast(await failed(res), 'error'); return; }
+    toast(t.refundSettings.saved, 'success');
+    onSaved();
+  };
+  return (
+    <div className="section-card">
+      <div className="section-card-header"><span className="section-card-title">{t.refundSettings.title}</span></div>
+      <p className="auth-sub">{t.refundSettings.hint}</p>
+      <form className="staff-form" onSubmit={e => { e.preventDefault(); save(); }}>
+        <label className="form-label" htmlFor="refund-days" style={{ alignSelf: 'center', margin: 0 }}>{t.refundSettings.ownerAfterDays}</label>
+        <input id="refund-days" className="form-input" type="number" min={1} max={3650} value={days} onChange={e => setDays(e.target.value)} />
+        <button className="btn btn-primary" type="submit" disabled={!settings || Number(days) === settings.refundOwnerAfterDays}>{t.save}</button>
+      </form>
+    </div>
+  );
+}
+
 export function SettingsTab({ toast, onCurrency }: { toast: ToastFn; onCurrency: (code: string) => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [pin, setPin] = useState('');
@@ -449,6 +473,7 @@ export function SettingsTab({ toast, onCurrency }: { toast: ToastFn; onCurrency:
       <ClubThemeSettings toast={toast} />
       <CurrencySettings settings={settings} toast={toast} onCurrency={code => { onCurrency(code); load(); }} />
       <LockScreenLanguage settings={settings} toast={toast} onSaved={load} />
+      <RefundSettings settings={settings} toast={toast} onSaved={load} />
 
       <div className="section-card">
         <div className="section-card-header"><span className="section-card-title">{t.settings.pinTitle}</span></div>

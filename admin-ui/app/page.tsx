@@ -1,14 +1,14 @@
 'use client';
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AuthStatus, Me, api, errorText, getJson, isOffline, permissions, postJson, setUnauthorizedHandler } from './api';
+import { AuthStatus, Me, api, apiError, errorText, getJson, isOffline, permissions, postJson, setUnauthorizedHandler } from './api';
 import { LangSwitch, LoginScreen, SetupScreen, roleLabel } from './auth';
 import { AnalyticsTab } from './analytics-tab';
 import { AuditTab, SettingsTab, StaffTab } from './admin-tabs';
-import { Tariff } from './billing';
-import { cash, fmt as fmtText, lang, locale, methodLabel, money, setClubZone, setCurrency, t } from './i18n';
+import { ApiError, Tariff } from './billing';
+import { cash, clock, dateOnly, dateTime, fmt as fmtText, lang, locale, methodLabel, money, setClubZone, setCurrency, t } from './i18n';
 import { PlayerCard } from './player-card';
 import { PosTab } from './pos-tab';
-import { EndSessionDialog, StartSessionDialog, TransferDialog } from './session-dialogs';
+import { EndSessionDialog, ExtendConflictDialog, StartSessionDialog, TransferDialog } from './session-dialogs';
 import { ZONE_COLORS } from './palettes';
 import { pressable } from './pressable';
 import { ClubLogo, ClubThemeProvider, ModeToggle } from './theme';
@@ -21,10 +21,12 @@ import { PcReservation } from './reservations';
 import { OrderQueue, OrdersTab, orderChime } from './orders-tab';
 import { PowerAction, PowerDialog, PowerTarget } from './power-dialog';
 import { ProcessesDialog, ProcessTarget } from './processes-dialog';
+import { SessionsTab } from './sessions-tab';
 import { ShiftTab } from './shift-tab';
 import { StockTab } from './stock-tab';
 import { TariffsTab } from './tariffs-tab';
 import { HappyHourStrip } from './happy-hour';
+import { Icon, IconName } from './icons';
 
 // ===== Types =====
 type Zone = { id: string; name: string; color: string; sortOrder: number };
@@ -64,31 +66,32 @@ type Tab = 'dashboard' | 'map' | 'devices' | 'sessions' | 'reservations' | 'even
 type Need = 'any' | 'frontDesk' | 'management' | 'owner';
 
 // Each tab is shown only to the roles that may use it (the server checks every request again)
-const allTabs: { id: Tab; label: string; icon: string; section?: string; need: Need }[] = [
-  { id: 'dashboard', label: t.nav.dashboard, icon: '📊', section: t.nav.sectionMain, need: 'frontDesk' },
-  { id: 'map', label: t.nav.map, icon: '🗺️', need: 'any' },
-  { id: 'sessions', label: t.nav.sessions, icon: '⏱️', need: 'frontDesk' },
-  { id: 'reservations', label: t.nav.reservations, icon: '📅', need: 'frontDesk' },
-  { id: 'events', label: t.nav.events, icon: '🏆', need: 'frontDesk' },
-  { id: 'pos', label: t.nav.pos, icon: '🛒', section: t.nav.sectionDesk, need: 'frontDesk' },
-  { id: 'orders', label: t.nav.orders, icon: '🥤', need: 'frontDesk' },
-  { id: 'shift', label: t.nav.shift, icon: '🧾', need: 'frontDesk' },
-  { id: 'stock', label: t.nav.stock, icon: '📦', need: 'frontDesk' },
-  { id: 'devices', label: t.nav.devices, icon: '🖥️', section: t.nav.sectionManage, need: 'any' },
-  { id: 'users', label: t.nav.users, icon: '👥', need: 'frontDesk' },
-  { id: 'tariffs', label: t.nav.tariffs, icon: '💰', need: 'frontDesk' },
-  { id: 'games', label: t.nav.games, icon: '🎮', need: 'management' },
-  { id: 'accounts', label: t.nav.accounts, icon: '🔑', need: 'frontDesk' },
-  { id: 'analytics', label: t.analytics.title, icon: '📈', section: t.nav.sectionAnalytics, need: 'management' },
-  { id: 'audit', label: t.nav.audit, icon: '📜', need: 'management' },
-  { id: 'staff', label: t.nav.staff, icon: '🧑‍💼', section: t.nav.sectionAdmin, need: 'owner' },
-  { id: 'settings', label: t.nav.settings, icon: '⚙️', need: 'owner' },
+const allTabs: { id: Tab; label: string; icon: IconName; section?: string; need: Need }[] = [
+  { id: 'dashboard', label: t.nav.dashboard, icon: 'dashboard', section: t.nav.sectionMain, need: 'frontDesk' },
+  { id: 'map', label: t.nav.map, icon: 'map', need: 'any' },
+  { id: 'sessions', label: t.nav.sessions, icon: 'sessions', need: 'frontDesk' },
+  { id: 'reservations', label: t.nav.reservations, icon: 'reservations', need: 'frontDesk' },
+  { id: 'events', label: t.nav.events, icon: 'events', need: 'frontDesk' },
+  { id: 'pos', label: t.nav.pos, icon: 'pos', section: t.nav.sectionDesk, need: 'frontDesk' },
+  { id: 'orders', label: t.nav.orders, icon: 'orders', need: 'frontDesk' },
+  { id: 'shift', label: t.nav.shift, icon: 'shift', need: 'frontDesk' },
+  { id: 'stock', label: t.nav.stock, icon: 'stock', need: 'frontDesk' },
+  { id: 'devices', label: t.nav.devices, icon: 'devices', section: t.nav.sectionManage, need: 'any' },
+  { id: 'users', label: t.nav.users, icon: 'users', need: 'frontDesk' },
+  { id: 'tariffs', label: t.nav.tariffs, icon: 'tariffs', need: 'frontDesk' },
+  { id: 'games', label: t.nav.games, icon: 'games', need: 'management' },
+  { id: 'accounts', label: t.nav.accounts, icon: 'accounts', need: 'frontDesk' },
+  { id: 'analytics', label: t.analytics.title, icon: 'analytics', section: t.nav.sectionAnalytics, need: 'management' },
+  { id: 'audit', label: t.nav.audit, icon: 'audit', need: 'management' },
+  { id: 'staff', label: t.nav.staff, icon: 'staff', section: t.nav.sectionAdmin, need: 'owner' },
+  { id: 'settings', label: t.nav.settings, icon: 'settings', need: 'owner' },
 ];
 
 // ===== Helpers =====
-const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
-const fmtDateTime = (iso: string) => `${fmtDate(iso)} ${fmtTime(iso)}`;
+// Times in the tables: club time, one shared formatter (i18n.ts: dateTime, clock, dateOnly)
+const fmtTime = clock;
+const fmtDate = dateOnly;
+const fmtDateTime = (iso: string) => dateTime(iso);
 
 /** Remaining time; a paused session keeps the time it had at the pause. */
 function timeRemaining(endUtc: string | null, pausedUtc?: string | null): string {
@@ -161,7 +164,7 @@ function Gate() {
     // No text: the static page is rendered in Ukrainian, the browser may show English (no mismatch)
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text-muted)' }}>
-        <div style={{ fontSize: 40, animation: 'pulse 1.5s infinite' }} aria-busy="true">🎮</div>
+        <div style={{ fontSize: 40, animation: 'pulse 1.5s infinite' }} aria-busy="true"><Icon name="games" /></div>
       </div>
     );
   }
@@ -187,7 +190,6 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [offline, setOffline] = useState(false); // the last refresh did not reach the server
   const [zoneFilter, setZoneFilter] = useState<string | null>(null);
   const [, setCurrencyRev] = useState(0); // a new club currency renders every screen again
-  const [sessionFilter, setSessionFilter] = useState<'all' | 'active' | 'ended'>('all');
 
   // Modal state
   const [zoneModal, setZoneModal] = useState(false);
@@ -280,9 +282,9 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     if (type === 'logoff' && !window.confirm(fmtText(t.map.confirmLogoff, { host }))) return;
     const res = await postJson(`/api/devices/${deviceId}/commands`, { type, payload: payload || null });
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
-    // The command in the words of the menu (not the API code "lock"), without its icon
+    // The command in the words of the menu (not the API code "lock")
     const label = ({ lock: t.map.lock, unlock: t.map.unlock, logoff: t.map.logoff, message: t.map.message } as Record<string, string>)[type];
-    toast(fmtText(t.map.commandSent, { type: label ? label.replace(/^\S+\s+/, '') : type, host }), 'success');
+    toast(fmtText(t.map.commandSent, { type: label ?? type, host }), 'success');
     fetchAll();
     setTimeout(fetchAll, 2500); // the agent usually confirms within 1-2 s
   };
@@ -313,10 +315,14 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     if (text && text.trim()) sendCommand(deviceId, 'message', { text: text.trim() });
   };
 
-  const extendSession = async (sessionId: string, minutes: number) => {
+  // +30 min: a later reservation of the PC refuses it (server); the dialog then offers the minutes that are left
+  const [extendConflict, setExtendConflict] = useState<{ sessionId: string; host: string; minutes: number; error: ApiError } | null>(null);
+  const extendSession = async (sessionId: string, minutes: number, host = '') => {
     const res = await postJson(`/api/sessions/${sessionId}/extend`, { minutes });
-    if (res.ok) { toast(fmtText(t.session.extended, { minutes }), 'success'); fetchAll(); }
-    else toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error');
+    if (res.ok) { toast(fmtText(t.session.extended, { minutes }), 'success'); fetchAll(); return; }
+    const error = await apiError(res);
+    if (error.code === 'session_into_reservation') { setExtendConflict({ sessionId, host, minutes, error }); return; }
+    toast(`${t.common.errorPrefix}: ${error.text}`, 'error');
   };
 
   const pauseOrResume = async (sessionId: string, paused: boolean) => {
@@ -403,7 +409,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     : <span className="badge badge-blue">{s.tariffName || '—'}</span>;
   // A session from the balance (player login) ends when the balance is used up: its planned end
   const sessionLeft = (s: Session) => s.pausedUtc
-    ? <span style={{ color: 'var(--warn)' }}>⏸ {t.session.paused} · {timeRemaining(s.endUtc ?? s.balanceEndUtc ?? null, s.pausedUtc)}</span>
+    ? <span style={{ color: 'var(--warn)' }}><Icon name="pause" /> {t.session.paused} · {timeRemaining(s.endUtc ?? s.balanceEndUtc ?? null, s.pausedUtc)}</span>
     : <span style={{ color: 'var(--info)' }}>{timeRemaining(s.endUtc ?? s.balanceEndUtc ?? null)}
         {s.limitToBalance && <span className="badge badge-green" style={{ marginLeft: 6 }} title={t.session.fromBalanceHint}>{t.session.fromBalance}</span>}</span>;
   const sessionCost = (s: Session) => s.status === 'active' && !s.isPrepaid
@@ -412,8 +418,8 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const sessionActions = (s: Session) => (
     <div style={{ display: 'flex', gap: 4 }}>
       <button className="btn btn-sm" title={s.pausedUtc ? t.session.resume : t.session.pause} aria-label={s.pausedUtc ? t.session.resume : t.session.pause}
-        onClick={() => pauseOrResume(s.id, !!s.pausedUtc)}>{s.pausedUtc ? '▶️' : '⏸️'}</button>
-      <button className="btn btn-sm" title={t.session.transfer} aria-label={t.session.transfer} onClick={() => transferSession(s.id)}>🔀</button>
+        onClick={() => pauseOrResume(s.id, !!s.pausedUtc)}><Icon name={s.pausedUtc ? 'play' : 'pause'} /></button>
+      <button className="btn btn-sm" title={t.session.transfer} aria-label={t.session.transfer} onClick={() => transferSession(s.id)}><Icon name="transfer" /></button>
       <button className="btn btn-danger btn-sm" onClick={() => endSession(s.id)}>{t.session.end}</button>
     </div>
   );
@@ -426,14 +432,14 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       case 'dashboard': return DashboardTab();
       case 'map': return MapTab();
       case 'devices': return DevicesTab();
-      case 'sessions': return SessionsTab();
-      case 'reservations': return <ReservationsTab players={playersByName} toast={toast} management={can.management} onChanged={fetchAll} />;
-      case 'events': return <EventsTab players={playersByName} zones={zones} devices={devices} toast={toast} management={can.management} onChanged={fetchAll} />;
+      case 'sessions': return <SessionsTab<Session> tick={sessions} label={sessionLabel} left={sessionLeft} cost={sessionCost} actions={sessionActions} />;
+      case 'reservations': return <ReservationsTab toast={toast} management={can.management} onChanged={fetchAll} />;
+      case 'events': return <EventsTab zones={zones} devices={devices} toast={toast} management={can.management} onChanged={fetchAll} />;
       case 'orders': return <OrdersTab toast={toast} management={can.management} onChanged={fetchAll} />;
       case 'users': return <>{can.management && <LoginLockouts toast={toast} />}{UsersTab()}</>;
       case 'tariffs': return <TariffsTab can={can} zones={zones} devices={devices} tariffs={tariffs} toast={toast}
         onChanged={fetchAll} onAddZone={() => setZoneModal(true)} onDeleteZone={deleteZone} />;
-      case 'pos': return <PosTab can={can} players={playersByName} toast={toast} onChanged={fetchAll} />;
+      case 'pos': return <PosTab can={can} toast={toast} onChanged={fetchAll} />;
       case 'shift': return <ShiftTab can={can} toast={toast} onChanged={fetchAll} />;
       case 'stock': return <StockTab can={can} toast={toast} />;
       case 'games': return <GamesTab zones={zones} toast={toast} />;
@@ -452,7 +458,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <div className="stats-grid">
           <div className="stat-card">
             <div className="stat-card-header">
-              <div className="stat-card-icon" style={{ background: 'var(--accent-soft)' }}>🖥️</div>
+              <div className="stat-card-icon" style={{ background: 'var(--accent-soft)' }}><Icon name="devices" /></div>
               <span className="stat-card-label">{t.dashboard.totalPcs}</span>
             </div>
             <div className="stat-card-value">{devices.length}</div>
@@ -460,7 +466,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
           <div className="stat-card">
             <div className="stat-card-header">
-              <div className="stat-card-icon" style={{ background: 'var(--ok-soft)' }}>✅</div>
+              <div className="stat-card-icon" style={{ background: 'var(--ok-soft)' }}><Icon name="free" /></div>
               <span className="stat-card-label">{t.dashboard.free}</span>
             </div>
             <div className="stat-card-value">{freeDevices.length}</div>
@@ -468,7 +474,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
           <div className="stat-card">
             <div className="stat-card-header">
-              <div className="stat-card-icon" style={{ background: 'var(--info-soft)' }}>🎮</div>
+              <div className="stat-card-icon" style={{ background: 'var(--info-soft)' }}><Icon name="games" /></div>
               <span className="stat-card-label">{t.dashboard.active}</span>
             </div>
             <div className="stat-card-value">{activeSessions.length}</div>
@@ -476,7 +482,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
           <div className="stat-card">
             <div className="stat-card-header">
-              <div className="stat-card-icon" style={{ background: 'var(--warn-soft)' }}>💰</div>
+              <div className="stat-card-icon" style={{ background: 'var(--warn-soft)' }}><Icon name="price" /></div>
               <span className="stat-card-label">{t.dashboard.revenueToday}</span>
             </div>
             <div className="stat-card-value">{revenue ? cash(revenue.today) : t.none}</div>
@@ -491,7 +497,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
           {activeSessions.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">😴</div>
+              <div className="empty-state-icon"><Icon name="sleep" /></div>
               <div className="empty-state-title">{t.dashboard.noActive}</div>
               <div className="empty-state-sub">{t.dashboard.noActiveHint}</div>
             </div>
@@ -581,7 +587,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
         {filtered.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon">🖥️</div>
+            <div className="empty-state-icon"><Icon name="devices" /></div>
             <div className="empty-state-title">{t.map.empty}</div>
             <div className="empty-state-sub">{t.map.emptyHint}</div>
           </div>
@@ -596,8 +602,8 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                   <span className={`dot ${d.sessionPausedUtc ? 'amber' : d.occupancyStatus === 'free' ? 'green' : d.occupancyStatus === 'occupied' ? 'blue' : 'red'}`} />
                   {d.sessionPausedUtc ? t.session.paused : d.occupancyStatus === 'free' ? t.map.free : d.occupancyStatus === 'occupied' ? t.map.busy : t.map.offline}
                 </div>
-                {d.sessionEndUtc && <div className="pc-card-timer">{d.sessionPausedUtc ? '⏸ ' : ''}{timeRemaining(d.sessionEndUtc, d.sessionPausedUtc)}</div>}
-                {d.sessionLabel && <div className="pc-card-zone" title={d.sessionLabel}>{d.sessionIsPackage ? '🎟️ ' : ''}{d.sessionLabel}</div>}
+                {d.sessionEndUtc && <div className="pc-card-timer">{d.sessionPausedUtc ? <><Icon name="pause" /> </> : ''}{timeRemaining(d.sessionEndUtc, d.sessionPausedUtc)}</div>}
+                {d.sessionLabel && <div className="pc-card-zone" title={d.sessionLabel}>{d.sessionIsPackage ? <><Icon name="ticket" /> </> : ''}{d.sessionLabel}</div>}
                 {d.reservation && (
                   <div className={`pc-card-resv ${d.reservation.held ? 'held' : ''}`} title={fmtText(t.resv.reservedFor, { name: d.reservation.name, time: d.reservation.startLocal })}>
                     {fmtText(t.resv.reservedAt, { time: d.reservation.startLocal })}{d.reservation.held ? ` · ${d.reservation.name}` : ''}
@@ -611,22 +617,22 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                 {d.currentGame && (
                   <div className="pc-card-game" title={`${t.map.currentGame}: ${d.currentGame}`}>
                     <span className="game-dot" style={{ background: d.currentGameColor || 'var(--accent)' }} aria-hidden="true" />
-                    <span>🎮 {d.currentGame}</span>
+                    <span><Icon name="games" /> {d.currentGame}</span>
                   </div>
                 )}
                 {d.zoneName && <div className="pc-card-zone">{d.zoneName}</div>}
                 <div className="pc-card-flags">
-                  {d.isLocked === true && <span title={t.map.locked}>🔒</span>}
-                  {d.isLocked === false && <span title={d.lockScreen === 'staff_unlock' ? t.map.staffUnlocked : t.map.unlocked}>🔓{d.lockScreen === 'staff_unlock' ? ' PIN' : ''}</span>}
-                  {d.status === 'online' && d.lockScreen === 'silent' && <span title={t.map.lockScreenSilent}>⚠️</span>}
-                  {d.status === 'online' && d.lockScreen === 'kiosk_signin_failed' && <span title={t.map.kioskSignInFailed}>⚠️ 🔑</span>}
-                  {(d.pendingCommands ?? 0) > 0 && <span title={t.map.pendingCommands}>⏳ {d.pendingCommands}</span>}
+                  {d.isLocked === true && <span title={t.map.locked} role="img" aria-label={t.map.locked}><Icon name="lock" /></span>}
+                  {d.isLocked === false && <span title={d.lockScreen === 'staff_unlock' ? t.map.staffUnlocked : t.map.unlocked} role="img" aria-label={d.lockScreen === 'staff_unlock' ? t.map.staffUnlocked : t.map.unlocked}><Icon name="unlock" />{d.lockScreen === 'staff_unlock' ? ' PIN' : ''}</span>}
+                  {d.status === 'online' && d.lockScreen === 'silent' && <span title={t.map.lockScreenSilent} role="img" aria-label={t.map.lockScreenSilent}><Icon name="warning" /></span>}
+                  {d.status === 'online' && d.lockScreen === 'kiosk_signin_failed' && <span title={t.map.kioskSignInFailed} role="img" aria-label={t.map.kioskSignInFailed}><Icon name="warning" /> <Icon name="key" /></span>}
+                  {(d.pendingCommands ?? 0) > 0 && <span title={t.map.pendingCommands}><Icon name="pending" /> {d.pendingCommands}</span>}
                 </div>
 
                 {pcPopover === d.id && (
                   <div className="popover" role="menu" ref={keepPopoverOnScreen} onClick={e => e.stopPropagation()}>
                     {can.frontDesk && !d.activeSessionId && d.reservation?.held && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); setCheckInId(d.reservation!.id); }}>📅 {t.resv.checkIn}</button>
+                      <button className="popover-item" onClick={() => { setPcPopover(null); setCheckInId(d.reservation!.id); }}><Icon name="reservations" /> {t.resv.checkIn}</button>
                     )}
                     {can.frontDesk && d.occupancyStatus === 'free' && d.enrollment !== 'pending' && (
                       <button className="popover-item" onClick={() => { setPcPopover(null); setStartDialog({ id: d.id, hostname: d.hostname, zoneId: d.zoneId,
@@ -635,7 +641,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                       </button>
                     )}
                     {can.frontDesk && d.activeSessionId && d.sessionEndUtc && !d.sessionPausedUtc && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); extendSession(d.activeSessionId!, 30); }}>
+                      <button className="popover-item" onClick={() => { setPcPopover(null); extendSession(d.activeSessionId!, 30, d.hostname); }}>
                         {t.session.extend30}
                       </button>
                     )}
@@ -691,7 +697,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
         {devices.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon">🖥️</div>
+            <div className="empty-state-icon"><Icon name="devices" /></div>
             <div className="empty-state-title">{t.devices.empty}</div>
             <div className="empty-state-sub">{t.devices.emptyHint}</div>
           </div>
@@ -732,13 +738,13 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                           <button className="btn btn-success btn-sm" onClick={() => deviceAction(d.id, 'approve', d.hostname)}>{t.devices.approve}</button>
                           <button className="btn btn-danger btn-sm" onClick={() => deviceAction(d.id, 'reject', d.hostname)}>{t.devices.reject}</button>
                         </>) : d.enrollment === 'revoked' ? null : <>
-                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'reboot')} title={t.power.reboot.menu} aria-label={t.power.reboot.menu}>🔄</button>}
-                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'shutdown')} title={t.power.shutdown.menu} aria-label={t.power.shutdown.menu}>⏻</button>}
-                          {can.deviceAdmin && d.macAddress && <button className="btn btn-sm" onClick={() => openPower(d, 'wake')} title={t.power.wake.menu} aria-label={t.power.wake.menu}>⚡</button>}
-                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openProcesses(d)} title={t.processes.open} aria-label={t.processes.open}>📋</button>}
-                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'lock')} title={t.devices.lock} aria-label={t.devices.lock}>🔒</button>
-                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'logoff')} title={t.devices.logoff} aria-label={t.devices.logoff}>🚪</button>
-                          {can.deviceAdmin && <button className="btn btn-danger btn-sm" onClick={() => deviceAction(d.id, 'revoke', d.hostname)} title={t.devices.revoke} aria-label={t.devices.revoke}>⛔</button>}
+                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'reboot')} title={t.power.reboot.menu} aria-label={t.power.reboot.menu}><Icon name="reboot" /></button>}
+                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openPower(d, 'shutdown')} title={t.power.shutdown.menu} aria-label={t.power.shutdown.menu}><Icon name="power" /></button>}
+                          {can.deviceAdmin && d.macAddress && <button className="btn btn-sm" onClick={() => openPower(d, 'wake')} title={t.power.wake.menu} aria-label={t.power.wake.menu}><Icon name="wake" /></button>}
+                          {can.deviceAdmin && <button className="btn btn-sm" onClick={() => openProcesses(d)} title={t.processes.open} aria-label={t.processes.open}><Icon name="processes" /></button>}
+                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'lock')} title={t.devices.lock} aria-label={t.devices.lock}><Icon name="lock" /></button>
+                          <button className="btn btn-sm" onClick={() => sendCommand(d.id, 'logoff')} title={t.devices.logoff} aria-label={t.devices.logoff}><Icon name="logoff" /></button>
+                          {can.deviceAdmin && <button className="btn btn-danger btn-sm" onClick={() => deviceAction(d.id, 'revoke', d.hostname)} title={t.devices.revoke} aria-label={t.devices.revoke}><Icon name="revoke" /></button>}
                         </>}
                       </div>
                     </td>
@@ -748,59 +754,6 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             </table>
           </div>
         )}
-      </>
-    );
-  }
-
-  // ===== Sessions Tab =====
-  function SessionsTab() {
-    const filter = sessionFilter;
-    const setFilter = setSessionFilter;
-    const filtered = filter === 'all' ? sessions : sessions.filter(s => s.status === filter);
-
-    return (
-      <>
-        <div className="page-header">
-          <span className="page-title">{t.sessions.title}</span>
-          <div className="filter-bar" style={{ marginBottom: 0 }}>
-            {(['all', 'active', 'ended'] as const).map(f => (
-              <button key={f} className={`filter-chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-                {f === 'all' ? t.common.all : f === 'active' ? t.sessions.active : t.sessions.ended}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="table-wrapper">
-          <table className="data-table">
-            <thead><tr>
-              <th>{t.sessions.col.pc}</th><th>{t.sessions.col.player}</th><th>{t.sessions.col.tariff}</th><th>{t.sessions.col.start}</th><th>{t.sessions.col.left}</th><th>{t.sessions.col.cost}</th><th>{t.sessions.col.status}</th><th></th>
-            </tr></thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>{t.sessions.empty}</td></tr>
-              ) : filtered.map(s => (
-                <tr key={s.id}>
-                  <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.deviceHostname || '—'}</td>
-                  <td>{s.username || t.guest}</td>
-                  <td>{sessionLabel(s)}</td>
-                  <td>{fmtDateTime(s.startUtc)}</td>
-                  <td style={{ color: s.status === 'active' ? 'var(--info)' : 'var(--text-muted)' }}>
-                    {s.status === 'active' ? sessionLeft(s) : s.endUtc ? fmtTime(s.endUtc) : '—'}
-                  </td>
-                  <td style={{ fontWeight: 600 }}>{sessionCost(s)}</td>
-                  <td>
-                    <span className={`badge ${s.status !== 'active' ? 'badge-amber' : s.pausedUtc ? 'badge-amber' : 'badge-green'}`}>
-                      {s.status !== 'active' ? t.sessions.statusEnded : s.pausedUtc ? t.session.paused : t.sessions.statusActive}
-                    </span>
-                    <div className="user-chip">{methodLabel(s.paymentMethod)}</div>
-                  </td>
-                  <td>{s.status === 'active' && sessionActions(s)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </>
     );
   }
@@ -819,7 +772,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
         {users.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon">👥</div>
+            <div className="empty-state-icon"><Icon name="users" /></div>
             <div className="empty-state-title">{t.players.empty}</div>
             <div className="empty-state-sub">{t.players.emptyHint}</div>
           </div>
@@ -836,7 +789,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                     <td>{u.displayName}</td>
                     <td style={{ fontWeight: 600, color: u.balance > 0 ? 'var(--ok)' : 'var(--text-muted)' }}>{cash(u.balance)}</td>
                     <td style={{ color: u.bonusPoints > 0 ? 'var(--warn)' : 'var(--text-muted)' }}>
-                      {cash(u.bonusPoints)} 🎁
+                      {cash(u.bonusPoints)} <Icon name="gift" />
                       {(u.debt ?? 0) > 0 && <div><span className="badge badge-red">{t.player.debt}: {cash(u.debt)}</span></div>}
                     </td>
                     <td>{u.tier ? <span className="badge badge-purple data">{u.tier}</span> : <span className="user-chip">—</span>}</td>
@@ -847,7 +800,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                         <button className="btn btn-success btn-sm" onClick={() => setPlayerCard({ user: u, form: 'topup' })}>
                           {t.player.topUp}
                         </button>
-                        <button className="btn btn-sm" onClick={() => setPlayerPin(u.id, u.username)} title={t.players.pin} aria-label={t.players.pin}>🔑</button>
+                        <button className="btn btn-sm" onClick={() => setPlayerPin(u.id, u.username)} title={t.players.pin} aria-label={t.players.pin}><Icon name="key" /></button>
                       </div>
                     </td>
                   </tr>
@@ -865,7 +818,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text-muted)' }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 48, marginBottom: 12, animation: 'pulse 1.5s infinite' }}>🎮</div>
+          <div style={{ fontSize: 48, marginBottom: 12, animation: 'pulse 1.5s infinite' }}><Icon name="games" /></div>
           <div style={{ fontSize: 14 }}>{t.loading}</div>
         </div>
       </div>
@@ -890,7 +843,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             <div key={tab.id}>
               {tab.section && <div className="sidebar-section">{tab.section}</div>}
               <button className={`nav-item ${activeTab === tab.id ? 'active' : ''}`} onClick={() => { setActiveTab(tab.id); setPcPopover(null); }}>
-                <span className="icon">{tab.icon}</span>
+                <span className="icon"><Icon name={tab.icon} /></span>
                 <span>{tab.label}</span>
                 {tab.id === 'sessions' && activeSessions.length > 0 && (
                   <span className="nav-badge">{activeSessions.length}</span>
@@ -918,7 +871,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         {offline && <div className="auth-error offline-banner" role="alert">{t.common.offline}</div>}
         <div className="top-bar">
           <span className="top-bar-title">
-            {tabs.find(t => t.id === activeTab)?.icon} {tabs.find(t => t.id === activeTab)?.label}
+            {(() => { const tab = tabs.find(x => x.id === activeTab); return tab ? <><Icon name={tab.icon} /> {tab.label}</> : null; })()}
           </span>
           <div className="top-bar-actions">
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -926,7 +879,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             </span>
             <ModeToggle />
             <LangSwitch />
-            <span className="user-chip" title={roleLabel(me.role)}>👤 {me.displayName} · {roleLabel(me.role)}</span>
+            <span className="user-chip" title={roleLabel(me.role)}><Icon name="user" /> {me.displayName} · {roleLabel(me.role)}</span>
             <button className="btn btn-sm" onClick={onLogout}>{t.nav.logout}</button>
           </div>
         </div>
@@ -940,7 +893,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       {playerModal && <PlayerModal onClose={() => setPlayerModal(false)} onCreate={createPlayer} />}
       {pinFor && <PinDialog username={pinFor.username} onClose={() => setPinFor(null)} onSave={savePlayerPin} />}
       {startDialog && (
-        <StartSessionDialog device={startDialog} tariffs={tariffs} players={playersByName} toast={toast} canGiveFree={can.management}
+        <StartSessionDialog device={startDialog} tariffs={tariffs} toast={toast} canGiveFree={can.management}
           reservation={startDialog.reservation} canOverride={can.management}
           onClose={() => setStartDialog(null)} onDone={() => { setStartDialog(null); fetchAll(); }} />
       )}
@@ -952,8 +905,12 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <EndSessionDialog session={endTarget} players={playersByName} toast={toast}
           onClose={() => setEndTarget(null)} onDone={() => { setEndTarget(null); fetchAll(); }} />
       )}
+      {extendConflict && (
+        <ExtendConflictDialog {...extendConflict} toast={toast} canOverride={can.management}
+          onClose={() => setExtendConflict(null)} onDone={() => { setExtendConflict(null); fetchAll(); }} />
+      )}
       {checkInId !== null && (
-        <CheckInDialog reservationId={checkInId} players={playersByName} toast={toast}
+        <CheckInDialog reservationId={checkInId} toast={toast} canOverride={can.management}
           onClose={() => setCheckInId(null)} onDone={() => { setCheckInId(null); fetchAll(); }} />
       )}
       {processesOf && (
@@ -1074,7 +1031,7 @@ function PinDialog({ username, onClose, onSave }: { username: string; onClose: (
     <div className="modal-overlay" onClick={onClose}>
       <form className="modal" role="dialog" aria-modal="true" aria-labelledby="pin-title" onClick={e => e.stopPropagation()}
         onSubmit={e => { e.preventDefault(); if (!busy && ready) save(); }}>
-        <div className="modal-title" id="pin-title">🔑 {t.players.pin} · @{username}</div>
+        <div className="modal-title" id="pin-title"><Icon name="key" /> {t.players.pin} · @{username}</div>
         <div className="auth-sub">{fmtText(t.players.pinPrompt, { username })}</div>
         <div className="form-group">
           <label className="form-label" htmlFor="pin-new">{t.players.pin}</label>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { errorText, getJson, postJson } from './api';
 import { cash, clubClock, fmt, methodLabel, t } from './i18n';
+import { Icon } from './icons';
 
 type ToastFn = (message: string, type?: 'success' | 'error' | 'info') => void;
 export type BarOrder = {
@@ -104,7 +105,7 @@ export function OrdersTab({ toast, management, onChanged }: { toast: ToastFn; ma
       </div>
       <div className="form-hint" style={{ marginBottom: 12 }}>{t.orders.hint}</div>
       {!queue ? <div className="form-hint">{t.loading}</div> : queue.open.length === 0
-        ? <div className="empty-state"><div className="empty-state-icon">🥤</div><div className="empty-state-title">{t.orders.empty}</div></div>
+        ? <div className="empty-state"><div className="empty-state-icon"><Icon name="orders" /></div><div className="empty-state-title">{t.orders.empty}</div></div>
         : <div className="order-grid">{queue.open.map(o => card(o, true))}</div>}
       {queue && queue.recent.length > 0 && (
         <div className="section-card" style={{ marginTop: 16 }}>
