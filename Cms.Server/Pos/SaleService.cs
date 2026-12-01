@@ -14,6 +14,9 @@ public sealed record SaleLine(Guid ProductId, int Quantity);
 /// the same transaction and a sale never takes more than the stock. A refund (Owner, Manager, with a
 /// reason) is its own receipt, paid back the same way (cash and card from the open shift, balance
 /// back to the balance); the goods go back to the stock unless told otherwise. One refund per sale.
+/// A receipt of an earlier (closed) shift is refunded the same way: the refund receipt and its ledger row belong to
+/// the open shift and name the receipt and its shift; the closed shift does not change. A receipt older than the club
+/// setting (RefundSettings, 30 days) needs the owner.
 /// Lock order (PostgreSQL): player row, product rows (by id), open shift row, audit chain.
 /// </summary>
 public sealed class SaleService
@@ -34,6 +37,12 @@ public sealed class SaleService
         _audit = audit;
         _actor = actor;
     }
+
+    /// <summary>Owner or Manager: may refund a receipt (a cashier gets 403 with the reason).</summary>
+    public bool CanRefund { get; init; }
+
+    /// <summary>The owner: may also refund a receipt older than RefundSettings.OwnerAfterDays.</summary>
+    public bool IsOwner { get; init; }
 
     /// <param name="fixedPrices">Unit prices to sell at (a bar order sells at the prices of the moment it was ordered).</param>
     public async Task<BillingResult<SaleEntity>> SellAsync(IReadOnlyList<SaleLine>? lines, string? paymentMethod, Guid? userId,
@@ -113,7 +122,7 @@ public sealed class SaleService
             DeskAmount = PaymentMethods.IsDesk(method) ? total : 0m,
             SaleId = sale.Id, ShiftId = shiftId,
             Description = $"Бар, чек №{sale.Id}: {ItemsText(items)} — {MoneyText.Of(total)} {cur}"
-        }, _actor, now);
+        }.Say(LedgerMessages.BarSale(sale.Id, ItemsText(items), total)), _actor, now);
         await tx.CommitAsync();
         return BillingResult<SaleEntity>.Success(sale);
     }
@@ -126,6 +135,13 @@ public sealed class SaleService
         if (why.Length > 300) why = why[..300];
         var sale = await _db.Sales.AsNoTracking().FirstOrDefaultAsync(s => s.Id == saleId);
         if (sale == null) return PosErrors.SaleNotFound;
+        var openShift = await ShiftService.OpenShiftAsync(_db);
+        var otherShift = sale.ShiftId != openShift?.Id; // a receipt of a closed shift (or of no shift)
+        if (!CanRefund)
+            return otherShift && sale.ShiftId.HasValue ? PosErrors.RefundClosedShift.With(sale.ShiftId.Value) : PosErrors.RefundNeedsManager;
+        var limit = await RefundSettings.LoadAsync(_db);
+        var ageDays = (int)Math.Floor((_clock.UtcNow - sale.CreatedUtc).TotalDays);
+        if (ageDays >= limit.OwnerAfterDays && !IsOwner) return PosErrors.RefundNeedsOwner.With(limit.OwnerAfterDays);
         if (sale.Kind != SaleKinds.Sale) return PosErrors.NotASale;
         if (await _db.Sales.AnyAsync(s => s.RefundOfSaleId == saleId)) return PosErrors.AlreadyRefunded;
         var desk = PaymentMethods.IsDesk(sale.Method);
@@ -179,14 +195,18 @@ public sealed class SaleService
             BalanceDelta = sale.Method == PaymentMethods.Balance ? sale.Total : 0m,
             DeskAmount = desk ? -sale.Total : 0m,
             SaleId = refund.Id, ShiftId = shiftId, Reason = why,
-            Description = $"Повернення чека №{sale.Id} ({ItemsText(items)}) — {MoneyText.Of(sale.Total)} {cur}: {why}"
-        }, _actor, now);
+            Description = $"Повернення чека №{sale.Id} ({ItemsText(items)}) — {MoneyText.Of(sale.Total)} {cur}: {why}" +
+                (otherShift && sale.ShiftId.HasValue ? $" (чек зміни №{sale.ShiftId})" : "")
+        }.Say(LedgerMessages.BarRefund(sale.Id, ItemsText(items), sale.Total, why, sale.ShiftId, otherShift)), _actor, now);
         if (_audit != null)
         {
+            // Every refund is audited; a receipt of another shift names its shift and the shift that paid the money back
             await _audit.WriteAsync(AuditActions.SaleRefunded, "sale", sale.Id,
-                $"Bar receipt #{sale.Id} refunded: {MoneyText.Of(sale.Total)} {cur} ({sale.Method}): {why}",
+                $"Bar receipt #{sale.Id} refunded: {MoneyText.Of(sale.Total)} {cur} ({sale.Method}): {why}" +
+                (otherShift ? $" (receipt of {(sale.ShiftId.HasValue ? $"shift #{sale.ShiftId}" : "no shift")}, {ageDays} days old; paid back in {(shiftId.HasValue ? $"shift #{shiftId}" : "no shift")})" : ""),
                 new { sale = sale.Id, refund = refund.Id, total = sale.Total, method = sale.Method, soldBy = sale.ActorUsername, reason = why, returnToStock,
-                      items = items.Select(i => $"{i.Name} x{i.Quantity}") });
+                      items = items.Select(i => $"{i.Name} x{i.Quantity}"), saleShift = sale.ShiftId, refundShift = shiftId, otherShift, ageDays },
+                message: AuditMessages.SaleRefunded(sale.Id, refund.Id, sale.Total, sale.Method, why, sale.ShiftId, otherShift));
         }
         await tx.CommitAsync();
         return BillingResult<SaleEntity>.Success(refund);
@@ -213,6 +233,10 @@ public static class PosErrors
     public static readonly BillingError SaleNotFound = new("sale_not_found", "Receipt not found", NotFound);
     public static readonly BillingError NotASale = new("not_a_sale", "This receipt is a refund; it cannot be refunded.", Conflict);
     public static readonly BillingError AlreadyRefunded = new("sale_already_refunded", "This receipt is already refunded.", Conflict);
+    public static readonly BillingError RefundNeedsManager = new("refund_needs_manager", "Only the owner or a manager can refund a receipt.", StatusCodes.Status403Forbidden);
+    public static readonly BillingError RefundClosedShift = new("refund_closed_shift",
+        "This receipt belongs to the closed shift #{0}. Only a manager or the owner can refund it; the money goes out of the open shift.", StatusCodes.Status403Forbidden);
+    public static readonly BillingError RefundNeedsOwner = new("refund_needs_owner", "This receipt is older than {0} days. Only the owner can refund it.", StatusCodes.Status403Forbidden);
     public static readonly BillingError BadProduct = new("bad_product", "Check the product fields: name, category, price above 0.");
     public static readonly BillingError ProductInUse = new("product_in_use", "The product has sales or stock history. Take it off sale instead.", Conflict);
     public static readonly BillingError StockNotTracked = new("stock_not_tracked", "Stock is not counted for this product.", Conflict);

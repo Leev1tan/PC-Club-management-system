@@ -45,8 +45,22 @@ public class SettingsController : ControllerBase
             Currency = CurrencyView.From(await _db.CurrencyAsync()),
             Currencies = ClubCurrency.All.Select(CurrencyView.From).ToList(),
             Language = await Cms.Server.Devices.ClubLanguage.LoadAsync(_db),
-            Languages = ClientLanguages.All
+            Languages = ClientLanguages.All,
+            RefundOwnerAfterDays = (await Cms.Server.Pos.RefundSettings.LoadAsync(_db)).OwnerAfterDays
         });
+    }
+
+    /// <summary>A receipt older than this many days (1-3650, default 30) needs the owner for a refund. Audited.</summary>
+    [HttpPut("refunds")]
+    public async Task<ActionResult<Cms.Server.Pos.RefundSettings>> SetRefunds([FromBody] Cms.Server.Pos.RefundSettings req)
+    {
+        if (req.Validate() is { } problem) return BadRequest(new { error = problem, code = "bad_refund_days" });
+        var before = await Cms.Server.Pos.RefundSettings.SaveAsync(_db, req, User.Identity?.Name, _clock.UtcNow);
+        if (before.OwnerAfterDays != req.OwnerAfterDays)
+            await _audit.WriteAsync(AuditActions.RefundSettingsChanged, "setting", ClubSettingKeys.Refunds,
+                $"Receipt refunds: the owner refunds receipts older than {before.OwnerAfterDays} -> {req.OwnerAfterDays} days",
+                new { before = before.OwnerAfterDays, after = req.OwnerAfterDays });
+        return Ok(req);
     }
 
     /// <summary>
@@ -138,4 +152,6 @@ public record SettingsView(bool StaffPinConfigured, DateTimeOffset? StaffPinUpda
     /// <summary>Lock screen language of the club PCs: uk or en.</summary>
     public string Language { get; init; } = ClientLanguages.Ukrainian;
     public IReadOnlyList<string> Languages { get; init; } = Array.Empty<string>();
+    /// <summary>A receipt older than this many days needs the owner for a refund (Pos/RefundSettings).</summary>
+    public int RefundOwnerAfterDays { get; init; } = 30;
 }
