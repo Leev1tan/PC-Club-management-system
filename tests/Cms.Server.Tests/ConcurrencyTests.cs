@@ -14,6 +14,9 @@ namespace Cms.Server.Tests;
 public interface IParallelDb : IDisposable
 {
     CmsDbContext NewContext();
+
+    /// <summary>A context with an EF interceptor (tests that change a row just before it is saved).</summary>
+    CmsDbContext NewContext(Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor interceptor);
 }
 
 public sealed class SqliteFileDb : IParallelDb
@@ -28,6 +31,9 @@ public sealed class SqliteFileDb : IParallelDb
 
     public CmsDbContext NewContext() =>
         new(new DbContextOptionsBuilder<CmsDbContext>().UseSqlite($"Data Source={_path};Default Timeout=60").Options);
+
+    public CmsDbContext NewContext(Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor interceptor) =>
+        new(new DbContextOptionsBuilder<CmsDbContext>().UseSqlite($"Data Source={_path};Default Timeout=60").AddInterceptors(interceptor).Options);
 
     public void Dispose()
     {
@@ -56,6 +62,9 @@ public sealed class PostgresDb : IParallelDb
 
     public CmsDbContext NewContext() =>
         new(new DbContextOptionsBuilder<CmsDbContext>().UseNpgsql(_connection).Options);
+
+    public CmsDbContext NewContext(Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor interceptor) =>
+        new(new DbContextOptionsBuilder<CmsDbContext>().UseNpgsql(_connection).AddInterceptors(interceptor).Options);
 
     public void Dispose()
     {

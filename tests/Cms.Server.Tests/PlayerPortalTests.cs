@@ -93,6 +93,29 @@ public sealed class PlayerPortalTests : ApiTestBase, IClassFixture<PlayerPortalF
     }
 
     [Fact]
+    public async Task The_page_hides_the_reason_that_staff_typed_for_a_bar_refund()
+    {
+        // Review phase 23, finding 3: the bar refund row stores the reason in its text and in its message arguments
+        var owner = await _factory.LoginOwnerAsync();
+        var p = await NewPlayerAsync(owner, 100m);
+        var product = (await JsonAsync(await owner.PostAsJsonAsync("/api/products",
+            new { name = "Чіпси " + Guid.NewGuid().ToString("N")[..6], category = "Снеки", price = 30m, trackStock = false }))).GetProperty("id").GetString();
+        var sale = await JsonAsync(await owner.PostAsJsonAsync("/api/sales", new { items = new[] { new { productId = product, quantity = 1 } }, userId = p.Id, paymentMethod = "balance" }));
+        await JsonAsync(await owner.PostAsJsonAsync($"/api/sales/{sale.GetProperty("id").GetInt64()}/refund", new { reason = "касир Петро помилився" }));
+
+        var me = await JsonAsync(await (await PlayerClientAsync(p.Username)).GetAsync("/api/player/me"));
+        var refund = me.GetProperty("ledger").EnumerateArray().Single(l => l.GetProperty("type").GetString() == "bar_refund");
+        Assert.Equal((30m, 30m), (Dec(refund, "amount"), Dec(refund, "balanceDelta")));
+        Assert.Equal(JsonValueKind.Null, refund.GetProperty("description").ValueKind);
+        Assert.Equal(JsonValueKind.Null, refund.GetProperty("messageKey").ValueKind);
+        Assert.Equal(JsonValueKind.Null, refund.GetProperty("messageArgs").ValueKind);
+        Assert.DoesNotContain("Петро", me.ToString());
+        // The sale row keeps its text: no staff typed it
+        var bought = me.GetProperty("ledger").EnumerateArray().Single(l => l.GetProperty("type").GetString() == "bar_sale");
+        Assert.Equal(JsonValueKind.String, bought.GetProperty("messageKey").ValueKind);
+    }
+
+    [Fact]
     public async Task The_staff_cookie_and_the_player_cookie_are_never_valid_for_each_other()
     {
         var owner = await _factory.LoginOwnerAsync();
