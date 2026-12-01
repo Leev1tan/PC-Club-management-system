@@ -2,8 +2,11 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cms.Server.Auth;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -23,12 +26,19 @@ public class EnrollProofFactory : CmsFactory
 
     protected virtual string? PerMinute => "1000";
 
+    /// <summary>The server address that each connection reached (TestServer sets none). Loopback: a client on the server PC.</summary>
+    protected virtual IPAddress LocalAddress => IPAddress.Loopback;
+
+    /// <summary>Hosts that the admin lists for the proof (Devices:EnrollProofHosts): the addresses of the known answers.</summary>
+    protected virtual string? ProofHosts => "192.168.1.10, Club-Server, [fe80::1]";
+
     protected override IDictionary<string, string?> Settings
     {
         get
         {
             var settings = new Dictionary<string, string?>(base.Settings) { ["Devices:EnrollmentToken"] = Token };
             if (PerMinute != null) settings["Devices:EnrollProofPerMinute"] = PerMinute;
+            if (ProofHosts != null) settings["Devices:EnrollProofHosts"] = ProofHosts;
             return settings;
         }
     }
@@ -36,6 +46,7 @@ public class EnrollProofFactory : CmsFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
+        builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new LocalAddressFilter(LocalAddress)));
         builder.ConfigureLogging(logging =>
         {
             logging.SetMinimumLevel(LogLevel.Trace);
@@ -48,6 +59,30 @@ public class EnrollProofFactory : CmsFactory
     /// <summary>An agent or the setup: no cookie, no CSRF header, the given server address.</summary>
     public HttpClient Anonymous(string baseAddress = "http://localhost") =>
         CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(baseAddress), HandleCookies = false, AllowAutoRedirect = false });
+}
+
+/// <summary>Sets the local address of each connection, like Kestrel does for a real connection.</summary>
+public sealed class LocalAddressFilter : IStartupFilter
+{
+    private readonly IPAddress _local;
+    public LocalAddressFilter(IPAddress local) => _local = local;
+
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextMiddleware) =>
+        {
+            context.Connection.LocalIpAddress = _local;
+            return nextMiddleware(context);
+        });
+        next(app);
+    };
+}
+
+/// <summary>A server on the club LAN at 10.3.3.1 without a list of hosts: only its own address gets a proof.</summary>
+public sealed class EnrollProofLanFactory : EnrollProofFactory
+{
+    protected override IPAddress LocalAddress => IPAddress.Parse("::ffff:10.3.3.1"); // Kestrel on [::] sees IPv4 like this
+    protected override string? ProofHosts => null;
 }
 
 /// <summary>A club with an enrollment token and the default limit of the proof (10 a minute per client IP).</summary>
@@ -197,5 +232,87 @@ public sealed class EnrollProofLimitTests : IClassFixture<EnrollProofLimitFactor
         for (var i = 0; i < 11; i++)
             codes.Add((await client.PostAsJsonAsync("/api/devices/enroll-proof", new { nonce = EnrollProofTests.KatNonce })).StatusCode);
         Assert.Equal(Enumerable.Repeat(HttpStatusCode.OK, 10).Append(HttpStatusCode.TooManyRequests), codes);
+    }
+}
+
+/// <summary>
+/// The server proves the token only for an address of its own: the address that the connection reached, localhost on a
+/// loopback connection, or a host that the admin lists (Devices:EnrollProofHosts, the host of Discovery:ServerUrl). A PC
+/// that relays the request of the setup to the server keeps the Host header of its own address: the server answers 404,
+/// and the setup asks staff like for an older server.
+/// </summary>
+public sealed class EnrollProofHostTests : IClassFixture<EnrollProofLanFactory>
+{
+    private readonly EnrollProofLanFactory _factory;
+
+    public EnrollProofHostTests(EnrollProofLanFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task The_address_that_the_connection_reached_gets_the_proof()
+    {
+        var res = await _factory.Anonymous("http://10.3.3.1:5081").PostAsJsonAsync("/api/devices/enroll-proof", new { nonce = EnrollProofTests.KatNonce });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var proof = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("proof").GetString();
+        var key = Cms.Shared.Enrollment.EnrollProof.DeriveKey(EnrollProofFactory.Token);
+        Assert.True(Cms.Shared.Enrollment.EnrollProof.Matches(key, EnrollProofTests.KatNonce, "10.3.3.1:5081", proof));
+    }
+
+    [Theory]
+    [InlineData("http://10.3.3.66:5081")]   // a relay: the setup used the address of another PC
+    [InlineData("http://club-server:5081")] // a name that the admin did not list
+    [InlineData("http://localhost")]        // localhost, but the connection came from the network
+    public async Task Another_host_gets_404_like_a_server_without_the_proof(string address)
+    {
+        var res = await _factory.Anonymous(address).PostAsJsonAsync("/api/devices/enroll-proof", new { nonce = EnrollProofTests.KatNonce });
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        var body = await res.Content.ReadAsStringAsync();
+        Assert.Contains("not_this_server", body);
+        Assert.DoesNotContain("proof", body);
+    }
+}
+
+public sealed class EnrollProofHostRuleTests
+{
+    private static DeviceEnrollmentOptions Options(params string[] hosts) =>
+        DeviceEnrollmentOptions.FromConfiguration(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Devices:EnrollmentToken"] = EnrollProofFactory.Token,
+            ["Devices:EnrollProofHosts"] = string.Join(",", hosts),
+        }).Build());
+
+    [Theory]
+    [InlineData("10.3.3.1", "10.3.3.1", true)]
+    [InlineData("10.3.3.1", "::ffff:10.3.3.1", true)]          // IPv4 on a dual-mode socket
+    [InlineData("[fe80::1]", "fe80::1%12", true)]              // the scope of a link-local address is not in the Host header
+    [InlineData("[FE80::0:1]", "fe80::1", true)]
+    [InlineData("10.3.3.66", "10.3.3.1", false)]
+    [InlineData("10.3.3.1", null, false)]                      // no connection address
+    [InlineData("localhost", "127.0.0.1", true)]
+    [InlineData("localhost", "::1", true)]
+    [InlineData("LOCALHOST", "10.3.3.1", false)]
+    [InlineData("127.0.0.1", "127.0.0.1", true)]
+    [InlineData("club-server", "10.3.3.1", false)]
+    [InlineData("", "10.3.3.1", false)]
+    public void The_host_must_be_the_address_that_the_connection_reached(string host, string? local, bool allowed) =>
+        Assert.Equal(allowed, Options().ProofHostAllowed(host, local == null ? null : IPAddress.Parse(local)));
+
+    [Theory]
+    [InlineData("Club-Server")]
+    [InlineData("club.example.com")]
+    [InlineData("203.0.113.7")]
+    [InlineData("[2001:db8::7]")]
+    public void A_listed_host_gets_the_proof_from_any_connection(string host) =>
+        Assert.True(Options(" club-server ", "Club.Example.com", "203.0.113.7", "[2001:DB8::7]").ProofHostAllowed(host, IPAddress.Parse("172.18.0.3")));
+
+    [Fact]
+    public void The_host_of_the_discovery_url_is_listed()
+    {
+        var options = DeviceEnrollmentOptions.FromConfiguration(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Devices:EnrollmentToken"] = EnrollProofFactory.Token,
+            ["Discovery:ServerUrl"] = "http://Club-Router:5081",
+        }).Build());
+        Assert.True(options.ProofHostAllowed("club-router", IPAddress.Parse("172.18.0.3")));
+        Assert.False(options.ProofHostAllowed("other", IPAddress.Parse("172.18.0.3")));
     }
 }

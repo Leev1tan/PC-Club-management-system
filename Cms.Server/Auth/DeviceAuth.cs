@@ -55,6 +55,9 @@ public static class DeviceKeys
 ///   Devices:MaxPendingDevices (default 50)           - limit for the approval queue.
 ///   Devices:EnrollProofPerMinute (default 10)        - proofs of the token (POST /api/devices/enroll-proof) per client IP
 ///                         and minute.
+///   Devices:EnrollProofHosts (default none)          - host names or IP addresses (comma-separated, no port) that get the
+///                         proof from any connection: the address of a reverse proxy, of Docker, of a router port forward, or a
+///                         DNS name that staff type. The host of Discovery:ServerUrl is in the list too.
 /// </summary>
 public sealed class DeviceEnrollmentOptions
 {
@@ -69,18 +72,52 @@ public sealed class DeviceEnrollmentOptions
 
     public bool TokenConfigured => !string.IsNullOrEmpty(EnrollmentToken);
 
+    /// <summary>Hosts that get the proof from any connection (Devices:EnrollProofHosts, the host of Discovery:ServerUrl): lower case, no brackets.</summary>
+    public IReadOnlySet<string> ProofHosts { get; init; } = new HashSet<string>();
+
     /// <summary>The key K is computed at startup (200000 PBKDF2 iterations), not in the first request.</summary>
     public static DeviceEnrollmentOptions FromConfiguration(IConfiguration config)
     {
+        var hosts = (config["Devices:EnrollProofHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (Uri.TryCreate(config["Discovery:ServerUrl"], UriKind.Absolute, out var discovery)) hosts.Add(discovery.Host);
         var options = new DeviceEnrollmentOptions
         {
             EnrollmentToken = (config["CMS_ENROLLMENT_TOKEN"] ?? config["Devices:EnrollmentToken"])?.Trim() is { Length: > 0 } t ? t : null,
             AllowPendingRegistration = config.GetValue("Devices:AllowPendingRegistration", true),
             MaxPendingDevices = Math.Max(0, config.GetValue("Devices:MaxPendingDevices", 50)),
+            ProofHosts = hosts.Select(ProofHostKey).Where(h => h.Length > 0).ToHashSet(),
         };
         _ = options._proofKey.Value;
         return options;
     }
+
+    /// <summary>
+    /// True when this server may prove the token for the Host header of a request: a listed host (ProofHosts), the IP address
+    /// that the connection reached (<paramref name="local"/>), or localhost on a loopback connection. A PC that relays the
+    /// request of the setup to this server keeps the Host of its own address, so it gets no proof (the caller answers 404,
+    /// and the setup asks staff like for an older server). A relay that changes the Host to this server gets a proof for
+    /// the wrong address: the setup refuses it.
+    /// </summary>
+    public bool ProofHostAllowed(string? host, System.Net.IPAddress? local)
+    {
+        var key = ProofHostKey(host);
+        if (key.Length == 0) return false;
+        if (ProofHosts.Contains(key)) return true;
+        if (local == null) return false;
+        local = Plain(local);
+        if (System.Net.IPAddress.TryParse(key, out var address)) return Plain(address).Equals(local);
+        return key == "localhost" && System.Net.IPAddress.IsLoopback(local);
+    }
+
+    private static string ProofHostKey(string? host)
+    {
+        var key = (host ?? "").Trim().Trim('[', ']').ToLowerInvariant();
+        return System.Net.IPAddress.TryParse(key, out var address) ? Plain(address).ToString() : key;
+    }
+
+    /// <summary>IPv4 as IPv4 (not ::ffff:a.b.c.d), IPv6 without the scope (the Host header has none).</summary>
+    private static System.Net.IPAddress Plain(System.Net.IPAddress address) =>
+        address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : new System.Net.IPAddress(address.GetAddressBytes());
 
     /// <summary>
     /// The proof that this server knows the enrollment token (Cms.Shared.Enrollment.EnrollProof), for a nonce in standard

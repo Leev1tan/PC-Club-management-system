@@ -64,8 +64,9 @@ public class DevicesController : ControllerBase
     /// The proof that this server knows the enrollment token (phase 21; Cms.Shared.Enrollment.EnrollProof). The setup
     /// program and the agent send a nonce (base64 of 32 random bytes) and compare the proof with their own computation
     /// BEFORE they send the token: a PC that answers the search in place of the server cannot give it. The proof binds the
-    /// "host:port" that the client used (the Host header). 404 without a configured token; 400 for a nonce that is not
-    /// 32 bytes; 10 a minute per client IP. Nothing of it is logged.
+    /// "host:port" that the client used (the Host header), and the server proves only for an address of its own
+    /// (DeviceEnrollmentOptions.ProofHostAllowed): a PC that relays the request gets 404, like from an older server.
+    /// 404 without a configured token; 400 for a nonce that is not 32 bytes; 10 a minute per client IP. Nothing of it is logged.
     /// </summary>
     [HttpPost("enroll-proof")]
     [AllowAnonymous]
@@ -77,6 +78,8 @@ public class DevicesController : ControllerBase
             return BadRequest(new { error = "The nonce must be base64 of 32 bytes.", code = "bad_nonce" });
         if (!Request.Host.HasValue)
             return BadRequest(new { error = "The request has no Host header.", code = "no_host" });
+        if (!enrollment.ProofHostAllowed(Request.Host.Host, HttpContext.Connection.LocalIpAddress))
+            return NotFound(new { error = "This address is not an address of this server (Devices:EnrollProofHosts).", code = "not_this_server" });
         var authority = Cms.Shared.Enrollment.EnrollProof.Authority(Request.Host.Host, Request.Host.Port, Request.Scheme);
         return Ok(new EnrollProofResponse(Cms.Shared.Enrollment.EnrollProof.Version, enrollment.ComputeProof(nonce, authority)!));
     }

@@ -24,6 +24,9 @@
 #                         docker compose exec server cat /app/data/setup-code.txt
 #   CMS_ENROLLMENT_TOKEN secret for the club PC installer (ClubClientSetup.exe -EnrollmentToken ...);
 #                       without it, new PCs wait for approval in the admin UI (Devices)
+#   CMS_ENROLL_PROOF_HOSTS  the addresses that club PCs use for this server (host names or IPs, comma-separated, no
+#                       port), for example 192.168.1.50. The container does not see the address of the host, so it proves
+#                       the enrollment token only for these (docs/ClubDeployment.md, "Proof of the enrollment code")
 #   DEMO_MODE           true = seed a demo club, demo staff accounts and simulate the PCs (default false)
 #   DEMO_RESET_HOURS    demo wipe + re-seed interval in hours (default 6; 0 = only on restart)
 #   CMS_TIMEZONE        club time zone for tariff rules and packages (default Europe/Kyiv)
@@ -66,6 +69,7 @@ services:
       CMS_INITIAL_OWNER_USERNAME: ${CMS_INITIAL_OWNER_USERNAME:-}
       CMS_INITIAL_OWNER_PASSWORD: ${CMS_INITIAL_OWNER_PASSWORD:-}
       CMS_ENROLLMENT_TOKEN: ${CMS_ENROLLMENT_TOKEN:-}
+      Devices__EnrollProofHosts: ${CMS_ENROLL_PROOF_HOSTS:-}
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_RESET_HOURS: ${DEMO_RESET_HOURS:-6}
       Club__TimeZone: ${CMS_TIMEZONE:-Europe/Kyiv}
