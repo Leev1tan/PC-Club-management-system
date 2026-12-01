@@ -55,6 +55,7 @@ public partial class Worker : BackgroundService
     private Guid _deviceId;
     private string? _deviceKey;
     private bool _credentialsConfirmed;
+    private readonly EnrollmentTokenGuard _tokenGuard = new();
     private string _enrollmentStatus = "unknown";
     private bool _pendingLogged;
     private DateTimeOffset _nextHeartbeatUtc;
@@ -284,6 +285,7 @@ public partial class Worker : BackgroundService
 
             // The enrollment token goes only to an explicitly configured server, never to a server
             // found by (spoofable) UDP discovery. A discovered server puts the PC in the approval queue.
+            // The explicit server must also prove that it knows the token first (EnsureRegisteredAsync).
             var registered = await EnsureRegisteredWithRetryAsync(http, stoppingToken, retryForever: explicitServerUrl, allowToken: explicitServerUrl);
             if (!registered)
             {
@@ -462,7 +464,9 @@ public partial class Worker : BackgroundService
         AgentLoops.RetryAsync(token => EnsureRegisteredAsync(http, allowToken, token), (ex, delay) =>
         {
             var next = delay > TimeSpan.Zero ? $"retrying in {(int)delay.TotalSeconds}s" : "the server is looked for again";
-            if (ex is RegistrationRefusedException)
+            if (ex is EnrollmentTokenWithheldException)
+                _logger.LogWarning("{Message}; {Next}", ex.Message, next); // the message never holds the token
+            else if (ex is RegistrationRefusedException)
                 _logger.LogError("Registration refused by the server: {Message}. Check the enrollment token " +
                                  "(installer option -EnrollmentToken) or approve the PC in the admin UI; {Next}", ex.Message, next);
             else if (AgentLoops.Classify(ex) == AgentLoops.ErrorKind.Timeout)
@@ -489,6 +493,14 @@ public partial class Worker : BackgroundService
         var os = Environment.OSVersion.VersionString;
         var agentVersion = typeof(Worker).Assembly.GetName().Version?.ToString() ?? "1.0.0";
         var (token, _) = allowToken && !haveCredentials ? ReadEnrollmentToken() : (null, false);
+        if (token != null)
+        {
+            // The token goes only to a server that first proves that it knows it (phase 21, Cms.Client.EnrollmentTokenGuard).
+            // A wrong or missing proof keeps the token; the normal registration retry tries again.
+            var decision = await _tokenGuard.CheckAsync(http, token, ct);
+            if (!decision.Send) throw new EnrollmentTokenWithheldException(decision.Message ?? "the token was not sent");
+            if (decision.Message != null) _logger.LogInformation("{Message}", decision.Message);
+        }
 
         object req = haveCredentials
             ? new { Hostname = hostname, OsVersion = os, AgentVersion = agentVersion, DeviceId = _deviceId, DeviceKey = _deviceKey }
