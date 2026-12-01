@@ -89,38 +89,51 @@ public sealed class DemoProcessApiTests : IClassFixture<DemoFactory>
     public async Task The_demo_owner_lists_and_ends_a_game_of_a_simulated_pc()
     {
         var owner = await _factory.LoginAsync("demo-owner", "demo");
-        JsonElement pc = default;
-        for (var i = 0; i < 40 && pc.ValueKind != JsonValueKind.Object; i++)
+        // The simulator starts and ends games all the time: between the PC list and the process list (or the kill) the game
+        // can end. Then the test picks a PC again; every assertion below still holds for the PC that it uses.
+        string? id = null;
+        JsonElement game = default, view = default;
+        for (var attempt = 0; attempt < 10 && view.ValueKind != JsonValueKind.Object; attempt++)
         {
-            pc = (await owner.GetFromJsonAsync<JsonElement>("/api/devices")).EnumerateArray().FirstOrDefault(d =>
-                d.GetProperty("status").GetString() == "online" && d.GetProperty("currentGame").ValueKind == JsonValueKind.String);
-            if (pc.ValueKind != JsonValueKind.Object) await Task.Delay(500);
+            JsonElement pc = default;
+            for (var i = 0; i < 40 && pc.ValueKind != JsonValueKind.Object; i++)
+            {
+                pc = (await owner.GetFromJsonAsync<JsonElement>("/api/devices")).EnumerateArray().FirstOrDefault(d =>
+                    d.GetProperty("status").GetString() == "online" && d.GetProperty("currentGame").ValueKind == JsonValueKind.String);
+                if (pc.ValueKind != JsonValueKind.Object) await Task.Delay(500);
+            }
+            Assert.Equal(JsonValueKind.Object, pc.ValueKind);
+            id = pc.GetProperty("id").GetString();
+            var gameName = pc.GetProperty("currentGame").GetString();
+
+            var res = await owner.PostAsync($"/api/devices/{id}/processes", null);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            var list = await res.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(list.GetProperty("simulated").GetBoolean());
+            var rows = list.GetProperty("processes").EnumerateArray().ToList();
+            Assert.Contains(rows, r => r.GetProperty("kind").GetString() == "system" && r.GetProperty("protected").GetBoolean());
+            var games = rows.Where(r => r.GetProperty("windowTitle").GetString() == gameName).ToList();
+            if (games.Count == 0) continue; // the game ended between the two calls
+            game = Assert.Single(games);
+            Assert.False(game.GetProperty("protected").GetBoolean());
+
+            var kill = await owner.PostAsJsonAsync($"/api/devices/{id}/processes/kill", new
+            {
+                pid = game.GetProperty("pid").GetInt32(), name = game.GetProperty("name").GetString(), startedUtc = game.GetProperty("startedUtc").GetDateTimeOffset()
+            });
+            Assert.Equal(HttpStatusCode.OK, kill.StatusCode);
+            var answer = await kill.Content.ReadFromJsonAsync<JsonElement>();
+            if (answer.GetProperty("outcome").GetString() == "not_found") continue; // the game ended between the list and the kill
+            view = answer;
         }
-        Assert.Equal(JsonValueKind.Object, pc.ValueKind);
-        var id = pc.GetProperty("id").GetString();
-        var gameName = pc.GetProperty("currentGame").GetString();
-
-        var res = await owner.PostAsync($"/api/devices/{id}/processes", null);
-        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        var list = await res.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(list.GetProperty("simulated").GetBoolean());
-        var rows = list.GetProperty("processes").EnumerateArray().ToList();
-        var game = rows.Single(r => r.GetProperty("windowTitle").GetString() == gameName);
-        Assert.False(game.GetProperty("protected").GetBoolean());
-        Assert.Contains(rows, r => r.GetProperty("kind").GetString() == "system" && r.GetProperty("protected").GetBoolean());
-
-        var kill = await owner.PostAsJsonAsync($"/api/devices/{id}/processes/kill", new
-        {
-            pid = game.GetProperty("pid").GetInt32(), name = game.GetProperty("name").GetString(), startedUtc = game.GetProperty("startedUtc").GetDateTimeOffset()
-        });
-        Assert.Equal(HttpStatusCode.OK, kill.StatusCode);
-        var view = await kill.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Object, view.ValueKind);
         Assert.Equal(("killed", true), (view.GetProperty("outcome").GetString(), view.GetProperty("simulated").GetBoolean()));
 
+        var pid = game.GetProperty("pid").GetInt32();
         var again = await (await owner.PostAsync($"/api/devices/{id}/processes", null)).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.DoesNotContain(again.GetProperty("processes").EnumerateArray(), r => r.GetProperty("pid").GetInt32() == game.GetProperty("pid").GetInt32());
+        Assert.DoesNotContain(again.GetProperty("processes").EnumerateArray(), r => r.GetProperty("pid").GetInt32() == pid);
         var audit = (await owner.GetFromJsonAsync<JsonElement>("/api/audit?action=device.process_kill")).EnumerateArray()
-            .Single(a => a.GetProperty("targetId").GetString() == id);
+            .Single(a => a.GetProperty("targetId").GetString() == id && a.GetProperty("summary").GetString()!.Contains($"(pid {pid})"));
         Assert.EndsWith("(simulated: demo mode)", audit.GetProperty("summary").GetString());
         Assert.Contains("during the session of", audit.GetProperty("summary").GetString());
     }
