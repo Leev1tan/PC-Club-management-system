@@ -26,6 +26,8 @@ public static class AuthConstants
     public const string BookingWritePolicy = "booking-write";
     /// <summary>Reads of the public booking page per client IP (Booking:ReadsPerIpPerMinute, default 120 a minute).</summary>
     public const string BookingReadPolicy = "booking-read";
+    /// <summary>Proofs of the enrollment token per client IP (Devices:EnrollProofPerMinute, default 10 a minute).</summary>
+    public const string EnrollProofPolicy = "enroll-proof";
 }
 
 /// <summary>
@@ -110,9 +112,13 @@ public static class AuthSetup
         var perMinute = config.GetValue("Auth:LoginRateLimitPerMinute", demoMode ? 300 : 20);
         var bookingWrites = Math.Max(1, config.GetValue("Booking:RequestsPerIpPer10Minutes", 5));
         var bookingReads = Math.Max(1, config.GetValue("Booking:ReadsPerIpPerMinute", 120));
+        var enrollProofs = Math.Max(1, config.GetValue("Devices:EnrollProofPerMinute", 10));
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(AuthConstants.EnrollProofPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = enrollProofs, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.AddPolicy(AuthConstants.BookingWritePolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = bookingWrites, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));

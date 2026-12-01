@@ -61,6 +61,27 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
+    /// The proof that this server knows the enrollment token (phase 21; Cms.Shared.Enrollment.EnrollProof). The setup
+    /// program and the agent send a nonce (base64 of 32 random bytes) and compare the proof with their own computation
+    /// BEFORE they send the token: a PC that answers the search in place of the server cannot give it. The proof binds the
+    /// "host:port" that the client used (the Host header). 404 without a configured token; 400 for a nonce that is not
+    /// 32 bytes; 10 a minute per client IP. Nothing of it is logged.
+    /// </summary>
+    [HttpPost("enroll-proof")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthConstants.EnrollProofPolicy)]
+    public ActionResult<EnrollProofResponse> EnrollmentProof([FromBody] EnrollProofRequest request, [FromServices] DeviceEnrollmentOptions enrollment)
+    {
+        if (!enrollment.TokenConfigured) return NotFound();
+        if (!Cms.Shared.Enrollment.EnrollProof.TryReadNonce(request.Nonce, out var nonce))
+            return BadRequest(new { error = "The nonce must be base64 of 32 bytes.", code = "bad_nonce" });
+        if (!Request.Host.HasValue)
+            return BadRequest(new { error = "The request has no Host header.", code = "no_host" });
+        var authority = Cms.Shared.Enrollment.EnrollProof.Authority(Request.Host.Host, Request.Host.Port, Request.Scheme);
+        return Ok(new EnrollProofResponse(Cms.Shared.Enrollment.EnrollProof.Version, enrollment.ComputeProof(nonce, authority)!));
+    }
+
+    /// <summary>
     /// Agent heartbeat (X-Device-Key). Pending PCs may send heartbeats, so staff see them online
     /// in the approval list; the response tells the agent its status.
     /// </summary>
@@ -418,6 +439,10 @@ public class DevicesController : ControllerBase
 /// <summary>Token = enrollment token (new PC); DeviceId + DeviceKey = current credentials (re-registration).</summary>
 public record DeviceRegistrationRequest(string Hostname, string OsVersion, string AgentVersion, string? Token, Guid? DeviceId = null, string? DeviceKey = null);
 public record DeviceRegistrationResponse(Guid DeviceId, string DeviceKey, string Status);
+/// <summary>Nonce: base64 of 32 random bytes (POST /api/devices/enroll-proof).</summary>
+public record EnrollProofRequest(string? Nonce);
+/// <summary>{"v":1,"proof":"&lt;base64&gt;"}: V is the version of the proof (Cms.Shared.Enrollment.EnrollProof.Version).</summary>
+public record EnrollProofResponse(int V, string Proof);
 /// <summary>StaffPinHash: see Cms.Shared.StaffPinHash; only for approved PCs, null when no PIN is set.</summary>
 public record DeviceHeartbeatResponse(string Status, string? StaffPinHash)
 {

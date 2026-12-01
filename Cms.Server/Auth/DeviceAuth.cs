@@ -53,21 +53,41 @@ public static class DeviceKeys
 ///   Devices:AllowPendingRegistration (default true)  - a PC without the token is added as "pending" and
 ///                         does nothing until staff approve it in the admin UI (Devices).
 ///   Devices:MaxPendingDevices (default 50)           - limit for the approval queue.
+///   Devices:EnrollProofPerMinute (default 10)        - proofs of the token (POST /api/devices/enroll-proof) per client IP
+///                         and minute.
 /// </summary>
 public sealed class DeviceEnrollmentOptions
 {
+    private readonly Lazy<byte[]?> _proofKey;
+
+    public DeviceEnrollmentOptions() =>
+        _proofKey = new Lazy<byte[]?>(() => TokenConfigured ? Cms.Shared.Enrollment.EnrollProof.DeriveKey(EnrollmentToken!) : null);
+
     public string? EnrollmentToken { get; init; }
     public bool AllowPendingRegistration { get; init; } = true;
     public int MaxPendingDevices { get; init; } = 50;
 
     public bool TokenConfigured => !string.IsNullOrEmpty(EnrollmentToken);
 
-    public static DeviceEnrollmentOptions FromConfiguration(IConfiguration config) => new()
+    /// <summary>The key K is computed at startup (200000 PBKDF2 iterations), not in the first request.</summary>
+    public static DeviceEnrollmentOptions FromConfiguration(IConfiguration config)
     {
-        EnrollmentToken = (config["CMS_ENROLLMENT_TOKEN"] ?? config["Devices:EnrollmentToken"])?.Trim() is { Length: > 0 } t ? t : null,
-        AllowPendingRegistration = config.GetValue("Devices:AllowPendingRegistration", true),
-        MaxPendingDevices = Math.Max(0, config.GetValue("Devices:MaxPendingDevices", 50)),
-    };
+        var options = new DeviceEnrollmentOptions
+        {
+            EnrollmentToken = (config["CMS_ENROLLMENT_TOKEN"] ?? config["Devices:EnrollmentToken"])?.Trim() is { Length: > 0 } t ? t : null,
+            AllowPendingRegistration = config.GetValue("Devices:AllowPendingRegistration", true),
+            MaxPendingDevices = Math.Max(0, config.GetValue("Devices:MaxPendingDevices", 50)),
+        };
+        _ = options._proofKey.Value;
+        return options;
+    }
+
+    /// <summary>
+    /// The proof that this server knows the enrollment token (Cms.Shared.Enrollment.EnrollProof), for a nonce in standard
+    /// base64 and the "host:port" that the client used. Null when no token is configured. The key itself never leaves this class.
+    /// </summary>
+    public string? ComputeProof(string nonce, string authority) =>
+        _proofKey.Value is { } key ? Cms.Shared.Enrollment.EnrollProof.Compute(key, nonce, authority) : null;
 
     public bool TokenMatches(string? candidate)
     {
