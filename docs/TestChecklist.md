@@ -914,8 +914,30 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       Enter in the field checks the address (it does not start the install); "Search again" searches again
 - [ ] A web page that is not a club server (for example `http://<router>`): red "Something answers ... but it is not a
       club server"
-- [ ] A found address with an enrollment code: Install asks "The enrollment code goes to ... (the PC <ip> answered the
-      search) ... Is this your club server?" with No as the default; No returns to the form, nothing is installed
+- [ ] Proof of the enrollment code (phase 21; the server of Test 32 has an enrollment token): the found address and the
+      right code. Install shows "Checking the enrollment code with ...", then green "The club server at ... knows the
+      enrollment code". The install starts without a question. The PC is approved at once
+- [ ] A wrong code (change one character), first with the found address, then with the typed address: the red text next
+      to Install "Цей сервер не приймає цей код підключення." and "This server does not accept this enrollment code.";
+      the status line is red; the code field is selected; nothing is installed
+- [ ] Fallback for a server without the proof (a server of v1.0.0-rc.2, or `Devices:EnrollmentToken` removed and the
+      ClubServer service restarted): a found address with an enrollment code. Install asks "The server cannot prove that
+      it knows the enrollment code (an older server version, HTTP 401)" (HTTP 404 without the token) "... The enrollment
+      code goes to ... (the PC <ip> answered the search) ... Is this your club server?" with No as the default; No
+      returns to the form, nothing is installed. A typed address with a code installs without this question, like
+      v1.0.0-rc.2
+- [ ] Relay (the proof only for an address of the server): on the gaming PC as Administrator run
+      `netsh interface portproxy add v4tov4 listenport=5081 connectaddress=<server> connectport=5081`. In PowerShell:
+      `$b = '{"nonce":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}'`, then
+      `Invoke-WebRequest -UseBasicParsing -Method Post -ContentType application/json -Body $b http://<server>:5081/api/devices/enroll-proof`
+      gives 200 with `"v":1` and a `proof`. The same request to `http://127.0.0.1:5081/api/devices/enroll-proof`
+      (through the relay) stops with "(404) Not Found", and `$Error[0].ErrorDetails.Message` shows `not_this_server`.
+      Remove the relay: `netsh interface portproxy delete v4tov4 listenport=5081`
+- [ ] Agent: on a PC installed with `Install.cmd -ServerUrl "http://<server>:5081" -EnrollmentToken "<wrong token>"`
+      (not registered before) `C:\ProgramData\ClubAgent\logs\agent.log` shows "did not prove that it knows the enrollment
+      token: the token was not sent" with "retrying in ..."; the line has no token; the PC is not in Devices. Put the
+      right token in `C:\ProgramData\ClubAgent\private\enrollment-token.txt`: within about 1 minute the PC registers
+      and is approved at once, and the token file is deleted
 - [ ] An enrollment code changes the hint to "always uses this address"; the install writes the fixed address
       (`C:\ClubAgent\appsettings.json` Server:BaseUrl) and the PC is approved at once. Without a code and with the found
       address: Server:BaseUrl is empty (search mode) and the PC waits in Devices for approval
@@ -929,6 +951,10 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
 - [ ] Firewall: `Get-NetFirewallRule -DisplayName 'ClubAgent discovery answer'` exists (inbound UDP, remote port 5082,
       local subnet, program C:\ClubAgent\Cms.Agent.Service.exe)
 - [ ] `/quiet /server=<address> /log=C:\club\pc.log` as SYSTEM: exit code 0; `/quiet /server=bad address` exits with 2
+- [ ] `/quiet /server=<address> /code=<right code> /log=C:\club\pc.log`: exit code 0; the log has "The server proved that
+      it knows the enrollment code" and not the code. With a wrong code: exit code 3; the log has "ERROR: This server does
+      not accept this enrollment code"; nothing is installed (the log has no install step). With the server without the
+      proof (fallback step above): exit code 0; the log has "WARNING: The server cannot prove ..."
 - [ ] Two setups at once: the second says "Another PC Club setup runs on this PC"
 
 ### Test 34: Price Before the Start, Reservations Ahead, Receipts of Closed Shifts (phase 20)

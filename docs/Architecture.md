@@ -100,6 +100,8 @@ GET  /api/audit                             → audit log, read-only, with the h
 GET  /api/audit/verify                      → recompute the hash chain, first broken row         [Owner]
 
 POST /api/devices/register       → Register a PC: enrollment token, current key, or "pending"   [agent]
+POST /api/devices/enroll-proof   → Proof that the server knows the enrollment token: nonce in, HMAC out (404 without
+                                   a token or for an address that is not the server's; 10 a minute per IP)  [anonymous]
 POST /api/devices/heartbeat      → Agent heartbeat; returns status, staff PIN hash, the club settings of the lock
                                    screen (client: language, currency, theme, accent, logo hash) and the active session (player, tariff,
                                    package, planned end, balances) for display                  [X-Device-Key]
@@ -207,7 +209,8 @@ GET  /api/demo                   → Demo mode status (banner in the admin UI)  
 
 **Responsibilities**:
 1. **Registration**: with the enrollment token from the installer (approved at once) or without it
-   (the PC waits for staff approval); stores `deviceId` and `deviceKey` in `ClubAgent\private`
+   (the PC waits for staff approval); stores `deviceId` and `deviceKey` in `ClubAgent\private`. The token goes only to
+   an explicit server URL, and only after the server proves that it knows the token (`/api/devices/enroll-proof`)
 2. **Heartbeat Loop**: Sends a heartbeat every 5 seconds; receives its status and the staff PIN hash
 3. **Command Polling**: Fetches and executes pending commands from server
 4. **Session Enforcement**: Tracks session end time, manages lock state
@@ -814,7 +817,7 @@ commands and [ClubDeployment.md](ClubDeployment.md) for the club network.
 | **Staff login** | Cookie (HTTP-only, SameSite=Strict), roles Owner / Manager / Cashier / Tech, CSRF header + Origin check |
 | **Passwords** | ASP.NET Core Identity PasswordHasher (salted PBKDF2) for staff and players |
 | **Agent Authentication** | `X-Device-Key` header; the server stores only its SHA-256 hash |
-| **PC enrollment** | Enrollment token from the installer, or staff approval of a pending PC |
+| **PC enrollment** | Enrollment token from the installer, or staff approval of a pending PC. The setup and the agent send the token only after the server proves that it knows it (nonce, HMAC-SHA256 with a PBKDF2 key, bound to the server address) |
 | **CORS** | Same origin only; `Cors:AllowedOrigins` for exceptions |
 | **Staff Unlock** | Staff PIN set by the owner, PBKDF2 hash verified locally by the launcher |
 | **Fail-Closed** | Launcher stays locked when the agent is silent (>15 s) |

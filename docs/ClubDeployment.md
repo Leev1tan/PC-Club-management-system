@@ -130,7 +130,8 @@ health returns status healthy
 On the server (Linux with Docker Engine and the compose plugin, or Windows with Docker Desktop), in the repository folder:
 
 ```bash
-cp .env.example .env      # set POSTGRES_PASSWORD and CMS_ENROLLMENT_TOKEN (openssl rand -base64 24)
+cp .env.example .env      # set POSTGRES_PASSWORD, CMS_ENROLLMENT_TOKEN (openssl rand -base64 24) and
+                          # CMS_ENROLL_PROOF_HOSTS (the address of this host, for the proof of the enrollment code)
 docker compose up -d
 docker compose exec server cat /app/data/setup-code.txt   # one-time code for the first Owner
 ```
@@ -153,8 +154,11 @@ Notes:
 
 - Port 5081 serves the admin UI and proxies `/api` to the server container, so the MikroTik rules above stay the same (use the Docker host IP as `10.3.3.100`).
 - UDP discovery does not work from the container network. Always install clients with `-ServerUrl`.
+- The container does not see the address of the Docker host. Set `CMS_ENROLL_PROOF_HOSTS` to the address that the PCs
+  use, else the server gives no [proof of the enrollment code](#proof-of-the-enrollment-code) and the PCs install like
+  before.
 - On a Windows server with two network cards, discovery answers with the address of the card that the request
-  came in on (set `Discovery:ServerUrl` to force one address).
+  came in on (set `Discovery:ServerUrl` to force one address; its host also gets the proof of the enrollment code).
 - On Windows with Docker Desktop, allow TCP 5081 in Windows Firewall.
 
 ## First Start: Owner, Staff, Staff PIN
@@ -207,9 +211,13 @@ Run `PCClub-PC-Setup-<tag>.exe` on each gaming PC (Windows asks for an administr
   network card) and checks the answer with `GET /health`; next to the address field it shows "Found on this network",
   "No club server answered: type the address" with a Check button, or why an address does not answer;
 - keeps the PC in search mode when the server was found and nothing was changed (the PC follows the server when the
-  server gets a new address); a typed address or an enrollment code gives a fixed address. An enrollment code for a
-  found address needs a confirmation (any PC on the network can answer the search, and the code lets a device in
-  without approval); for the most care, type the server address;
+  server gets a new address); a typed address or an enrollment code gives a fixed address. Before the setup sends an
+  enrollment code to an address (found or typed), the server must prove that it knows the code (see
+  [Proof of the enrollment code](#proof-of-the-enrollment-code)). If the proof is wrong, the setup shows "This server
+  does not accept this enrollment code" in Ukrainian and English and does not install with the code. If the server
+  cannot give the proof (an older server), an enrollment code for a found address needs a confirmation (any PC on the
+  network can answer the search, and the code lets a device in without approval); for the most care, type the server
+  address;
 - asks for the optional enrollment code, kiosk mode (on by default) and, when kiosk mode needs it, the password of
   ClubAdmin (typed twice; it goes to the script through standard input, never on a command line);
 - runs `install-client.ps1` with a progress bar, adds the firewall rule "ClubAgent discovery answer" (UDP from port
@@ -217,8 +225,19 @@ Run `PCClub-PC-Setup-<tag>.exe` on each gaming PC (Windows asks for an administr
   approved at once. The log is shown on request and can be saved.
 
 An update fills the fields from the earlier install (`C:\ClubAgent\appsettings.json`, `C:\ClubLauncher\kiosk.json`).
-For RMM tools: `PCClub-PC-Setup-<tag>.exe /quiet [/server=<address>] [/code=<code>] [/kiosk] [/log=<file>]` (exit
-code 0 = OK; no ClubAdmin is made without a console). The same with the script (the agent zip and the launcher zip
+For RMM tools: `PCClub-PC-Setup-<tag>.exe /quiet [/server=<address>] [/code=<code>] [/kiosk] [/log=<file>]` (no
+ClubAdmin is made without a console). The exit codes:
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The install is complete. |
+| 1 | The install failed. Read the log (`/log=`). |
+| 2 | The setup did not start: a wrong option (for example `/server=` that is not an address), no log file, or another setup runs. |
+| 3 | The server does not accept the enrollment code (`/server=` and `/code=`: the proof is wrong). Nothing is installed. Check the code and the address. |
+
+With `/server=` and `/code=` the setup first asks the server for the proof of the code. If the server cannot give the
+proof (an older server) or does not answer, the log has a WARNING line and the setup installs like before; the agent
+checks the server again before it sends the code. The same with the script (the agent zip and the launcher zip
 extracted into one folder, as Administrator):
 
 ```powershell
@@ -228,7 +247,9 @@ Install.cmd -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskM
 - With the enrollment token the PC is approved at once. The agent deletes the token file after its first
   successful registration or heartbeat. On a PC that is registered already (an update) the installer does not
   store the token. The token is sent only to a fixed server URL (`-ServerUrl`, or the URL that an update keeps), never
-  to a server found by discovery.
+  to a server found by discovery, and only after that server proves that it knows the token (an older server gets the
+  token like before). If the proof is wrong, the agent keeps the token, writes a warning to
+  `C:\ProgramData\ClubAgent\logs\agent.log` (without the token) and tries again (2 s, doubled up to 1 minute).
 - Server URL: a first install without `-ServerUrl` uses LAN discovery (UDP 5082). An update without `-ServerUrl` keeps
   the URL of the earlier install, also a fixed one; give `-AutoDiscovery` to switch a PC with a fixed URL to LAN
   discovery (`-ServerUrl` and `-AutoDiscovery` together stop the install, nothing is changed).
@@ -270,6 +291,51 @@ private: only SYSTEM, Administrators and LOCAL SERVICE have access
 More checks: `sc.exe qfailure ClubAgent` lists RESTART actions; `icacls C:\ProgramData\ClubAgent\logs` shows only
 SYSTEM, Administrators and LOCAL SERVICE; `Get-Content C:\ProgramData\ClubAgent\logs\agent.log -Tail 20` shows
 "ClubAgent ... started"; `C:\ProgramData\ClubAgent\private\enrollment-token.txt` is gone after the first heartbeat.
+
+### Proof of the enrollment code
+
+Why: any PC on the club network can answer the search for the server (UDP 5082), also a player PC. The enrollment code
+lets a PC in without approval. So the setup and the agent must know that an address is the club server before they
+send the code to it.
+
+What happens: before the setup or the agent sends the code, it sends a random number (a "nonce") to
+`POST /api/devices/enroll-proof`. The server answers with a proof. Only a server that knows the code can make the proof.
+The PC computes the same proof itself and compares the two. The code itself does not go over the network for this check.
+
+- Proof correct: the setup installs with the code without a question; the agent sends the code.
+- Proof wrong: the setup shows "Цей сервер не приймає цей код підключення. / This server does not accept this
+  enrollment code." and does not install with the code (quiet mode: exit code 3). The agent keeps the code, writes a
+  warning to its log and tries again.
+- No proof (a server older than this release answers 401; a server without an enrollment code answers 404): the setup
+  and the agent work like before. The setup asks "Is this your club server?" for a found address.
+
+The server gives the proof only for an address of its own, so a PC that forwards the requests to the server gets no
+proof:
+
+- the IP address that the connection reached (the address that the search finds, or that staff type);
+- `localhost` on the server PC itself;
+- the hosts in `Devices:EnrollProofHosts` (names or IP addresses, comma-separated, no port) and the host of
+  `Discovery:ServerUrl`.
+
+Set `Devices:EnrollProofHosts` when the PCs reach the server through another address:
+
+- Docker: the container does not see the address of the host. Set `CMS_ENROLL_PROOF_HOSTS=<address of the Docker host>`
+  in `.env`.
+- A reverse proxy or a router port forward: set the address that the PCs use.
+- A DNS name that staff type (for example `club-server`): set the name. Set only names that your DNS server gives. A name
+  that the PC must find with LLMNR or NetBIOS can be given by another PC on the network.
+
+Without the setting, these PCs install like before (no proof, the confirmation for a found address).
+
+Other settings and limits:
+
+- `Devices:EnrollProofPerMinute` (default 10): proofs per client IP address and minute. More requests get 429. The setup
+  then works like for an older server; the agent tries again later. PCs behind one router address share the limit.
+- The proof does not stop a PC that takes the IP address of the server on the network (ARP spoofing). Keep switch port
+  isolation on (see [Network Security](#network-security)).
+- The server computes the key of the proof from the code once at start (PBKDF2-SHA256, 200 000 iterations). Anybody on
+  the network can ask for a proof and then guess the code offline, but each guess costs 200 000 iterations. Use a long
+  random code: the server installer makes one, or use `openssl rand -base64 24`.
 
 ### Kiosk mode (`-KioskMode`)
 
@@ -439,6 +505,9 @@ on each PC (only administrators can change the folder; the installer keeps the s
 - Do not forward port 5081 from the internet to the server.
 - Players must be standard Windows users on the club PCs (the kiosk install does this). A local
   administrator can stop the agent or read its key.
+- Any PC can answer the search for the server. The setup and the agent send the enrollment code only to a server that
+  proves that it knows the code (see [Proof of the enrollment code](#proof-of-the-enrollment-code)). With Docker, a
+  reverse proxy or a DNS name, set `Devices:EnrollProofHosts`, else the setup asks staff for a found address.
 
 ## Wake-on-LAN
 
