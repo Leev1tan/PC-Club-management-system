@@ -916,6 +916,7 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       club server"
 - [ ] A local address: type `http://127.0.0.1:5081` (then `localhost`): the hint says "The agent cannot use a local
       address (localhost, 127.0.0.1) ..."; Install shows the same red text next to Install and installs nothing.
+      Then type the network address of the server: the red text next to Install goes at once and stays away after Check.
       `/quiet /server=http://127.0.0.1:5081 /log=C:\club\pc.log`: exit code 2; the log has "ERROR: /server: The agent
       cannot use a local address"
 - [ ] Proof of the enrollment code (phase 21; the server of Test 32 has an enrollment token): the found address and the

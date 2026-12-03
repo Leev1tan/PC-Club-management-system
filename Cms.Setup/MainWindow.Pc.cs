@@ -32,6 +32,7 @@ public partial class MainWindow
     private string? _proofUrl;                // the address and the code of the last proof in the form (null: none)
     private string? _proofCode;
     private bool _statusShowsProof;           // the status line shows that proof result
+    private readonly FormRefusal _refusal = new(); // the red refusal next to the main button, with its address and code
 
     private void PcInit()
     {
@@ -159,15 +160,17 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// After an edit of the address or the code: a proof result for another address or code is stale. The red refusal next
-    /// to the main button goes (Windows test 2026-12-01, LOW 5). True when the status line still shows that stale result.
+    /// After an edit of the address or the code: a result for another address or code is stale. The red refusal next to the
+    /// main button goes, for the code (Windows test 2026-12-01, LOW 5) and for a local address (Windows test 2026-12-03,
+    /// defect 2; Core/FormRefusal). True when the status line still shows a stale proof result.
     /// </summary>
     private bool ClearStaleProof()
     {
+        var shown = _refusal.Text;
+        if (_refusal.ClearIfStale(ServerBox.Text, CodeBox.Text) && FormError.Text == shown) FormError.Text = "";
         if (_proofUrl == null || CodeCheck.ResultHolds(_proofUrl, _proofCode, ServerBox.Text, CodeBox.Text)) return false;
         _proofUrl = null;
         _proofCode = null;
-        if (FormError.Text == CodeCheck.RefusedText) FormError.Text = "";
         return _statusShowsProof;
     }
 
@@ -234,6 +237,7 @@ public partial class MainWindow
     private async void StartPcInstall()
     {
         FormError.Text = "";
+        _refusal.Reset();
         if (!ServerAddress.TryNormalize(ServerBox.Text, out var url, out var error))
         {
             FormError.Text = error;
@@ -244,7 +248,7 @@ public partial class MainWindow
         var localError = ServerChoice.FixedAddressError(url, _found, CodeBox.Text);
         if (localError != null)
         {
-            FormError.Text = localError;
+            FormError.Text = _refusal.Refuse(localError, url, CodeBox.Text); // goes when the address or the code changes
             ServerBox.Focus();
             ServerBox.SelectAll();
             return;
@@ -293,7 +297,7 @@ public partial class MainWindow
             switch (CodeCheck.ForWindow(proof.Outcome, fromSearch))
             {
                 case CodeAction.Refuse:
-                    FormError.Text = CodeCheck.RefusedText;
+                    FormError.Text = _refusal.Refuse(CodeCheck.RefusedText, url, code);
                     CodeBox.Focus();
                     CodeBox.SelectAll();
                     return;
