@@ -541,7 +541,8 @@ erDiagram
 - **A later reservation** (phase 20). `ReservationHolds.NextAsync` finds the next confirmed reservation of the PC. A
   start, a package, open-ended time (12 hours ahead), time from the balance and an extension (also +30 min) must end
   before its hold begins. Else the server answers 409 `session_into_reservation` with the name, the start, the latest
-  end and the most minutes. The check-in of a reservation may always use its own booked time. The Owner or a Manager
+  end and the most minutes. The check-in of a reservation must also end before the hold of the next reservation: its
+  own booked end does not win over that hold (phase 23). The Owner or a Manager
   overrides it with `overrideReservation` and `overrideReason` (audited `reservation.overrun_overridden`). Any-PC
   reservations without an assigned PC and events are not part of this check; a transfer is not either.
 - **Check-in** runs in the reservation transaction; `SessionService.StartAsync` joins it (`Data/JoinedTransaction`),

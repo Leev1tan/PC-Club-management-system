@@ -694,7 +694,7 @@ public sealed class ReservationService
 
     private SessionService SessionsFor(ReservationEntity r) => new(_db, _devices, _clock, _audit, _actor)
     {
-        CheckInReservationId = r.Id, CheckInEndUtc = r.EndUtc, CanGiveFreeTime = CanGiveFreeTime, CanOverrideReservation = CanOverrideReservation
+        CheckInReservationId = r.Id, CanGiveFreeTime = CanGiveFreeTime, CanOverrideReservation = CanOverrideReservation
     };
 
     /// <summary>

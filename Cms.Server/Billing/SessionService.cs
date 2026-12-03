@@ -84,9 +84,6 @@ public sealed class SessionService
     /// <summary>Set by the check-in of this reservation: its own hold does not block the start.</summary>
     public long? CheckInReservationId { get; init; }
 
-    /// <summary>The end of the reservation of a check-in: the session may always run until it (a later reservation's hold aside).</summary>
-    public DateTimeOffset? CheckInEndUtc { get; init; }
-
     /// <summary>Set by an event for the session of one of its players: price, end, and the event's own hold does not block it.</summary>
     public EventTerms? Event { get; init; }
 
@@ -186,9 +183,10 @@ public sealed class SessionService
 
     /// <summary>
     /// A session (from <paramref name="from"/> until <paramref name="end"/>; null = open-ended, looked at 12 hours ahead) may
-    /// not run into the hold of a later confirmed reservation of the PC. The check-in of a reservation may always use its
-    /// own booked time. Refused with the latest end and the most minutes from <paramref name="from"/>; the owner or a
-    /// manager overrides it with a reason (audited by the caller). A quote does not need the reason yet.
+    /// not run into the hold of a later confirmed reservation of the PC. That is true for the check-in of a reservation too:
+    /// its own booked end does not win over the hold of the next reservation (review phase 23). Refused with the latest end
+    /// and the most minutes from <paramref name="from"/>; the owner or a manager overrides it with a reason (audited by the
+    /// caller). A quote does not need the reason yet.
     /// </summary>
     private async Task<BillingResult<Overrun?>> CheckOverrunAsync(Guid deviceId, DateTimeOffset from, DateTimeOffset? end, bool overrideRequested,
         string? reason, bool quote, long? skip = null)
@@ -201,7 +199,6 @@ public sealed class SessionService
         var next = await ReservationHolds.NextAsync(_db, deviceId, _clock, until, except);
         if (next == null) return BillingResult<Overrun?>.Success(null);
         var limit = next.HoldUtc;
-        if (CheckInEndUtc is { } ownEnd && ownEnd > limit) limit = ownEnd;
         if (end.HasValue && end.Value <= limit) return BillingResult<Overrun?>.Success(null);
         if (!overrideRequested)
             return ReservationErrors.SessionIntoReservation.With(next.Name, next.StartLocal, Local(limit),
