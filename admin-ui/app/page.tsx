@@ -8,7 +8,7 @@ import { ApiError, Tariff } from './billing';
 import { cash, clock, dateOnly, dateTime, fmt as fmtText, lang, locale, methodLabel, money, setClubZone, setCurrency, t } from './i18n';
 import { PlayerCard } from './player-card';
 import { PosTab } from './pos-tab';
-import { EndSessionDialog, ExtendConflictDialog, StartSessionDialog, TransferDialog } from './session-dialogs';
+import { EndSessionDialog, ExtendConflictDialog, ResumeConflictDialog, StartSessionDialog, TransferDialog } from './session-dialogs';
 import { ZONE_COLORS } from './palettes';
 import { pressable } from './pressable';
 import { ClubLogo, ClubThemeProvider, ModeToggle } from './theme';
@@ -325,10 +325,15 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     toast(`${t.common.errorPrefix}: ${error.text}`, 'error');
   };
 
-  const pauseOrResume = async (sessionId: string, paused: boolean) => {
+  // Resume: a later reservation of the PC refuses it when the moved end runs into its hold (server); the dialog then
+  // offers the override with a reason to a manager
+  const [resumeConflict, setResumeConflict] = useState<{ sessionId: string; host: string; error: ApiError } | null>(null);
+  const pauseOrResume = async (sessionId: string, paused: boolean, host = '') => {
     const res = await postJson(`/api/sessions/${sessionId}/${paused ? 'resume' : 'pause'}`);
-    if (res.ok) { toast(paused ? t.session.resumedToast : t.session.pausedToast, 'success'); fetchAll(); }
-    else toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error');
+    if (res.ok) { toast(paused ? t.session.resumedToast : t.session.pausedToast, 'success'); fetchAll(); return; }
+    const error = await apiError(res);
+    if (paused && error.code === 'session_into_reservation') { setResumeConflict({ sessionId, host, error }); return; }
+    toast(`${t.common.errorPrefix}: ${error.text}`, 'error');
   };
 
   // The end dialog asks how an open-ended session is paid; it needs the session row
@@ -418,7 +423,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const sessionActions = (s: Session) => (
     <div style={{ display: 'flex', gap: 4 }}>
       <button className="btn btn-sm" title={s.pausedUtc ? t.session.resume : t.session.pause} aria-label={s.pausedUtc ? t.session.resume : t.session.pause}
-        onClick={() => pauseOrResume(s.id, !!s.pausedUtc)}><Icon name={s.pausedUtc ? 'play' : 'pause'} /></button>
+        onClick={() => pauseOrResume(s.id, !!s.pausedUtc, s.deviceHostname ?? '')}><Icon name={s.pausedUtc ? 'play' : 'pause'} /></button>
       <button className="btn btn-sm" title={t.session.transfer} aria-label={t.session.transfer} onClick={() => transferSession(s.id)}><Icon name="transfer" /></button>
       <button className="btn btn-danger btn-sm" onClick={() => endSession(s.id)}>{t.session.end}</button>
     </div>
@@ -646,7 +651,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                       </button>
                     )}
                     {can.frontDesk && d.activeSessionId && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); pauseOrResume(d.activeSessionId!, !!d.sessionPausedUtc); }}>
+                      <button className="popover-item" onClick={() => { setPcPopover(null); pauseOrResume(d.activeSessionId!, !!d.sessionPausedUtc, d.hostname); }}>
                         {d.sessionPausedUtc ? t.session.resume : t.session.pause}
                       </button>
                     )}
@@ -898,8 +903,12 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           onClose={() => setStartDialog(null)} onDone={() => { setStartDialog(null); fetchAll(); }} />
       )}
       {transferTarget && (
-        <TransferDialog session={transferTarget} devices={devices} players={playersByName} toast={toast}
+        <TransferDialog session={transferTarget} devices={devices} players={playersByName} toast={toast} canOverride={can.management}
           onClose={() => setTransferTarget(null)} onDone={() => { setTransferTarget(null); fetchAll(); }} />
+      )}
+      {resumeConflict && (
+        <ResumeConflictDialog {...resumeConflict} toast={toast} canOverride={can.management}
+          onClose={() => setResumeConflict(null)} onDone={() => { setResumeConflict(null); fetchAll(); }} />
       )}
       {endTarget && (
         <EndSessionDialog session={endTarget} players={playersByName} toast={toast}

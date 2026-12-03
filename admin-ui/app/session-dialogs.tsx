@@ -83,10 +83,11 @@ export function QuoteBox({ quote, loading }: { quote: StartQuote | null; loading
 
 /**
  * A later reservation of the PC (409 session_into_reservation, UX review open 3): the latest end and the most minutes,
- * a button that sells them, and for a manager the override with a reason (audited by the server).
+ * a button that sells them (or, for a resume or a move, a hint), and for a manager the override with a reason (audited
+ * by the server).
  */
-export function OverrunBox({ error, onSell, sellLabel, canOverride, override, setOverride, reason, setReason }: {
-  error: ApiError; onSell: (minutes: number) => void; sellLabel: string; canOverride: boolean;
+export function OverrunBox({ error, onSell, sellLabel, hint, canOverride, override, setOverride, reason, setReason }: {
+  error: ApiError; onSell?: (minutes: number) => void; sellLabel?: string; hint?: string; canOverride: boolean;
   override: boolean; setOverride: (on: boolean) => void; reason: string; setReason: (text: string) => void;
 }) {
   const [name, start, end, minutesText] = error.args;
@@ -94,9 +95,11 @@ export function OverrunBox({ error, onSell, sellLabel, canOverride, override, se
   return (
     <div className="resv-hold-box" role="alert">
       <div><strong>{t.overrun.title}.</strong> {fmt(t.overrun.text, { name: name ?? '', start: start ?? '', end: end ?? '', minutes })}</div>
-      {minutes > 0
-        ? <button type="button" className="btn btn-sm btn-primary" style={{ marginTop: 6 }} onClick={() => onSell(minutes)}>{fmt(sellLabel, { minutes })}</button>
-        : <div className="auth-sub">{t.overrun.none}</div>}
+      {onSell && sellLabel
+        ? (minutes > 0
+          ? <button type="button" className="btn btn-sm btn-primary" style={{ marginTop: 6 }} onClick={() => onSell(minutes)}>{fmt(sellLabel, { minutes })}</button>
+          : <div className="auth-sub">{t.overrun.none}</div>)
+        : hint && <div className="auth-sub">{hint}</div>}
       {canOverride && (
         <>
           <label className="check-row"><input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} /> {t.overrun.override}</label>
@@ -339,34 +342,98 @@ export function ExtendConflictDialog({ sessionId, host, minutes, error, toast, c
   );
 }
 
-/** Move an active session to a free PC; shows the price difference before the move. */
-export function TransferDialog({ session, devices, players, toast, onClose, onDone }: {
+/**
+ * A resume whose moved end runs into a later reservation of the PC (409 session_into_reservation, server phase 23): the
+ * session stays paused, or a manager allows the resume with a reason (audited by the server).
+ */
+export function ResumeConflictDialog({ sessionId, host, error, toast, canOverride, onClose, onDone }: {
+  sessionId: string; host: string; error: ApiError; toast: ToastFn; canOverride: boolean; onClose: () => void; onDone: () => void;
+}) {
+  const [override, setOverride] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const resume = async () => {
+    setBusy(true);
+    const res = await postJson(`/api/sessions/${sessionId}/resume`, { overrideReservation: true, overrideReason: reason });
+    setBusy(false);
+    if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
+    toast(t.session.resumedToast, 'success');
+    onDone();
+  };
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <div className="modal-title">{fmt(t.overrun.resumeTitle, { host })}</div>
+        <OverrunBox error={error} hint={t.overrun.resumeHint} canOverride={canOverride}
+          override={override} setOverride={setOverride} reason={reason} setReason={setReason} />
+        <div className="modal-actions">
+          <button className="btn" onClick={onClose}>{t.cancel}</button>
+          {override && <button className="btn btn-primary" disabled={busy || reason.trim().length < 3} onClick={resume}>{t.overrun.confirmResume}</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Move an active session to a free PC; shows the price difference before the move. A target PC that is held now
+ * (pc_reserved, pc_event) or whose later reservation begins before the end of the session (session_into_reservation)
+ * refuses the move; the owner or a manager overrides it, the second with a reason (audited by the server). The quote
+ * then asks with the override, so the price shows before the move.
+ */
+export function TransferDialog({ session, devices, players, toast, onClose, onDone, canOverride = false }: {
   session: SessionLite; devices: DeviceLite[]; players: PlayerLite[]; toast: ToastFn; onClose: () => void; onDone: () => void;
+  canOverride?: boolean;
 }) {
   const from = devices.find(d => d.id === session.deviceId);
   const free = devices.filter(d => d.id !== session.deviceId && d.occupancyStatus === 'free' && (d.enrollment ?? 'approved') === 'approved');
   const [target, setTarget] = useState('');
   const [quote, setQuote] = useState<TransferQuote | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteError, setQuoteError] = useState<ApiError | null>(null);
   const player = players.find(p => p.id === session.userId) ?? null;
   const [method, setMethod] = useState<Method>(player ? 'balance' : 'cash');
   const [busy, setBusy] = useState(false);
+  const [holdOverride, setHoldOverride] = useState(false);
+  const [overrun, setOverrun] = useState(false);
+  const [overrunReason, setOverrunReason] = useState('');
+  const [holdInfo, setHoldInfo] = useState<ApiError | null>(null);
+  const [overrunInfo, setOverrunInfo] = useState<ApiError | null>(null);
+  const override = holdOverride || overrun;
+
+  // Another target PC starts without an override
+  const pick = (id: string) => {
+    setTarget(id); setHoldOverride(false); setOverrun(false); setOverrunReason(''); setHoldInfo(null); setOverrunInfo(null);
+  };
 
   useEffect(() => {
     if (!target) { setQuote(null); setQuoteError(null); return; }
     let live = true;
+    setQuote(null); // a quote without (or with) the override must not enable the move with the other choice
     (async () => {
-      const res = await api(`/api/sessions/${session.id}/transfer-quote?targetDeviceId=${target}`);
+      const res = await api(`/api/sessions/${session.id}/transfer-quote?targetDeviceId=${target}${override ? '&overrideReservation=true' : ''}`);
       if (!live) return;
       if (res.ok) { setQuote(await res.json()); setQuoteError(null); }
-      else { setQuote(null); setQuoteError(await errorText(res)); }
+      else { setQuote(null); setQuoteError(await apiError(res)); }
     })();
     return () => { live = false; };
-  }, [session.id, target]);
+  }, [session.id, target, override]);
+
+  const holdError = quoteError?.code === 'pc_reserved' || quoteError?.code === 'pc_event' ? quoteError : null;
+  const overrunError = quoteError?.code === 'session_into_reservation' ? quoteError : null;
+  // The boxes stay while a manager overrides (the quote then answers with a price)
+  useEffect(() => {
+    if (holdError) setHoldInfo(holdError);
+    else if (!holdOverride && (quote || quoteError)) setHoldInfo(null);
+    if (overrunError) setOverrunInfo(overrunError);
+    else if (!overrun && (quote || quoteError)) setOverrunInfo(null);
+  }, [holdError, overrunError, holdOverride, overrun, quote, quoteError]);
 
   const move = async () => {
     setBusy(true);
-    const res = await postJson(`/api/sessions/${session.id}/transfer`, { targetDeviceId: target, paymentMethod: quote && quote.surcharge > 0 ? method : null });
+    const res = await postJson(`/api/sessions/${session.id}/transfer`, {
+      targetDeviceId: target, paymentMethod: quote && quote.surcharge > 0 ? method : null,
+      overrideReservation: override, overrideReason: overrun ? overrunReason : null,
+    });
     setBusy(false);
     if (!res.ok) { toast(`${t.common.errorPrefix}: ${await errorText(res)}`, 'error'); return; }
     toast(fmt(t.transfer.done, { host: free.find(d => d.id === target)?.hostname ?? '' }), 'success');
@@ -385,7 +452,7 @@ export function TransferDialog({ session, devices, players, toast, onClose, onDo
         <div className="form-group">
           <label className="form-label" htmlFor="transfer-target">{t.transfer.target}</label>
           {free.length === 0 ? <div className="user-chip">{t.transfer.noFree}</div> : (
-            <select id="transfer-target" className="form-select" value={target} onChange={e => setTarget(e.target.value)}>
+            <select id="transfer-target" className="form-select" value={target} onChange={e => pick(e.target.value)}>
               <option value="">—</option>
               {free.map(d => (
                 <option key={d.id} value={d.id}>
@@ -395,7 +462,17 @@ export function TransferDialog({ session, devices, players, toast, onClose, onDo
             </select>
           )}
         </div>
-        {quoteError && <div className="auth-error">{quoteError}</div>}
+        {holdInfo && (
+          <div className="resv-hold-box" role="alert">
+            {holdInfo.code === 'pc_event' ? holdInfo.text : fmt(t.transfer.held, { name: holdInfo.args[0] ?? '', time: holdInfo.args[1] ?? '' })}
+            {canOverride && <label className="check-row"><input type="checkbox" checked={holdOverride} onChange={e => setHoldOverride(e.target.checked)} /> {t.transfer.override}</label>}
+          </div>
+        )}
+        {overrunInfo && (
+          <OverrunBox error={overrunInfo} hint={t.overrun.transferHint} canOverride={canOverride}
+            override={overrun} setOverride={setOverrun} reason={overrunReason} setReason={setOverrunReason} />
+        )}
+        {quoteError && !holdError && !overrunError && <div className="auth-error" role="alert">{quoteError.text}</div>}
         {quote && (
           <div className="cost-box">
             {quote.surcharge > 0 ? <><Icon name="price" /> <strong>{fmt(t.transfer.surcharge, { amount: money(quote.surcharge) })}</strong></> : <strong>{t.transfer.noSurcharge}</strong>}
@@ -410,7 +487,7 @@ export function TransferDialog({ session, devices, players, toast, onClose, onDo
         )}
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>{t.cancel}</button>
-          <button className="btn btn-primary" disabled={busy || !quote} onClick={move}>{t.transfer.confirm}</button>
+          <button className="btn btn-primary" disabled={busy || !quote || (overrun && overrunReason.trim().length < 3)} onClick={move}>{t.transfer.confirm}</button>
         </div>
       </div>
     </div>

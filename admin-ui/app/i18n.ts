@@ -197,6 +197,8 @@ export const uk = {
     noRefund: 'Перехід у дешевшу зону різницю не повертає.',
     confirm: 'Перенести',
     done: 'Сесію перенесено на {host} ✓',
+    held: 'Цей ПК утримується для броні: {name} на {time}. Оберіть інший ПК, або менеджер знімає утримання.',
+    override: 'Зняти утримання й перенести сесію на цей ПК (власник або менеджер; записується в журнал дій)',
   },
 
   player: {
@@ -1204,6 +1206,10 @@ export const uk = {
     reason: 'Причина (запишеться в журнал дій)',
     confirmOverride: 'Дозволити',
     extendTitle: 'Продовжити сесію на {host}',
+    resumeTitle: 'Зняти з паузи сесію на {host}',
+    resumeHint: 'Сесія лишається на паузі. Перенесіть її на інший ПК, або менеджер дозволяє зняти паузу з причиною.',
+    confirmResume: 'Дозволити й зняти з паузи',
+    transferHint: 'Оберіть інший ПК, або менеджер дозволяє перенесення з причиною.',
   },
   pickPlayer: {
     label: 'Гравець',
@@ -1625,6 +1631,8 @@ export const en: typeof uk = {
     noRefund: 'A move to a cheaper zone refunds nothing.',
     confirm: 'Move',
     done: 'Session moved to {host} ✓',
+    held: 'This PC is held for a reservation: {name} at {time}. Choose another PC, or a manager overrides the hold.',
+    override: 'Override the hold and move the session to this PC (owner or manager; written to the audit log)',
   },
 
   player: {
@@ -2626,6 +2634,10 @@ export const en: typeof uk = {
     reason: 'Reason (goes into the audit log)',
     confirmOverride: 'Allow',
     extendTitle: 'Extend the session on {host}',
+    resumeTitle: 'Resume the session on {host}',
+    resumeHint: 'The session stays paused. Move it to another PC, or a manager allows the resume with a reason.',
+    confirmResume: 'Allow and resume',
+    transferHint: 'Choose another PC, or a manager allows the move with a reason.',
   },
   pickPlayer: {
     label: 'Player',

@@ -551,8 +551,10 @@ erDiagram
   end and the most minutes. The check-in of a reservation must also end before the hold of the next reservation: its
   own booked end does not win over that hold (phase 23). The Owner or a Manager
   overrides it with `overrideReservation` and `overrideReason` (audited `reservation.overrun_overridden`). Any-PC
-  reservations without an assigned PC and events are not part of this check. The admin UI has the override dialog
-  for a start, a check-in and an extension only; for a resume and a move it shows the error.
+  reservations without an assigned PC and events are not part of this check. The admin UI has the override for a
+  start, a check-in, an extension, a resume and a move (phase 25), for the Owner and a Manager only. A move also
+  shows the override of a held target PC (`pc_reserved`, `pc_event`), and its quote asks with
+  `overrideReservation=true`, so the price shows before the move.
 - **Check-in** runs in the reservation transaction; `SessionService.StartAsync` joins it (`Data/JoinedTransaction`),
   so a failed start leaves the reservation and the deposit unchanged.
 - **Price before the start** (phase 20). `SessionService.PlanStartAsync` decides a start once: tariff or package, happy
