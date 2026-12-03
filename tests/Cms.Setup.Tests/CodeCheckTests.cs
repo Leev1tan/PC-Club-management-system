@@ -139,6 +139,19 @@ public class CodeCheckTests
     }
 
     [Fact]
+    public void The_proof_result_in_the_form_belongs_to_the_checked_address_and_code()
+    {
+        // Windows test 2026-12-01, LOW 5: the red refusal stayed next to Update after the address was changed and checked
+        const string url = "http://10.77.78.20:5081";
+        Assert.True(CodeCheck.ResultHolds(url, "code-1", "10.77.78.20:5081", " code-1 ")); // the same address and code
+        Assert.False(CodeCheck.ResultHolds(url, "code-1", "http://10.77.78.21:5081", "code-1")); // another address
+        Assert.False(CodeCheck.ResultHolds(url, "code-1", "", "code-1"));
+        Assert.False(CodeCheck.ResultHolds(url, "code-1", url, "code-2")); // another code
+        Assert.False(CodeCheck.ResultHolds(url, "code-1", url, ""));
+        Assert.False(CodeCheck.ResultHolds(null, null, url, "code-1")); // no result shown
+    }
+
+    [Fact]
     public void The_status_line_names_the_address()
     {
         Assert.Contains("http://srv:5081", CodeCheck.StatusText(Result(EnrollProofOutcome.Proven), "http://srv:5081"));

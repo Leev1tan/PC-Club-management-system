@@ -29,6 +29,9 @@ public partial class MainWindow
     private EnrollProofResult? _installProof; // the proof of the code for this install (null: no code), and its address
     private string _installProofUrl = "";
     private bool _installProofFromSearch;     // the address answered a search: staff confirmed it (no proof)
+    private string? _proofUrl;                // the address and the code of the last proof in the form (null: none)
+    private string? _proofCode;
+    private bool _statusShowsProof;           // the status line shows that proof result
 
     private void PcInit()
     {
@@ -149,7 +152,24 @@ public partial class MainWindow
         UpdateModeHint();
     }
 
-    private void SetPcStatus(Tone tone, string message) => SetStatus(StatusDot, StatusText, tone, message);
+    private void SetPcStatus(Tone tone, string message)
+    {
+        _statusShowsProof = false;
+        SetStatus(StatusDot, StatusText, tone, message);
+    }
+
+    /// <summary>
+    /// After an edit of the address or the code: a proof result for another address or code is stale. The red refusal next
+    /// to the main button goes (Windows test 2026-12-01, LOW 5). True when the status line still shows that stale result.
+    /// </summary>
+    private bool ClearStaleProof()
+    {
+        if (_proofUrl == null || CodeCheck.ResultHolds(_proofUrl, _proofCode, ServerBox.Text, CodeBox.Text)) return false;
+        _proofUrl = null;
+        _proofCode = null;
+        if (FormError.Text == CodeCheck.RefusedText) FormError.Text = "";
+        return _statusShowsProof;
+    }
 
     private void UpdateModeHint()
     {
@@ -172,6 +192,7 @@ public partial class MainWindow
 
     private void ServerBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        ClearStaleProof(); // also for an address from the search; the status line changes below or with the check
         if (_settingText || !IsLoaded) return;
         ++_pcRun; // an answer for the old text is stale now
         if (ServerBox.Text.Trim().Length == 0) SetPcStatus(Tone.Neutral, "Type the server address, or press Search again.");
@@ -191,7 +212,14 @@ public partial class MainWindow
 
     private async void SearchButton_Click(object sender, RoutedEventArgs e) => await SearchAsync(null);
 
-    private void CodeBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateModeHint();
+    private void CodeBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ClearStaleProof())
+            SetPcStatus(Tone.Neutral, CodeBox.Text.Trim().Length == 0
+                ? "Press Check to test this address."
+                : "The enrollment code changed. The setup checks it with the server when the install starts.");
+        UpdateModeHint();
+    }
 
     private void KioskCheck_Changed(object sender, RoutedEventArgs e) => UpdateAdminPanel();
 
@@ -257,6 +285,9 @@ public partial class MainWindow
             }
             SetPcStatus(proof.Outcome == EnrollProofOutcome.Proven ? Tone.Ok : proof.Outcome == EnrollProofOutcome.Wrong ? Tone.Bad : Tone.Warn,
                 CodeCheck.StatusText(proof, url));
+            _proofUrl = url; // this result belongs to this address and this code (ClearStaleProof)
+            _proofCode = code;
+            _statusShowsProof = true;
             // By content: any address that answered a search in this run, whatever happened to the field (Core/AddressOrigin)
             fromSearch = _origin.CodeNeedsConfirmation(url, code);
             switch (CodeCheck.ForWindow(proof.Outcome, fromSearch))

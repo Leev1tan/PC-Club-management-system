@@ -925,7 +925,9 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       approved at once
 - [ ] A wrong code (change one character), first with the found address, then with the typed address: the red text next
       to Install "Цей сервер не приймає цей код підключення." and "This server does not accept this enrollment code.";
-      the status line is red; the code field is selected; nothing is installed
+      the status line is red; the code field is selected; nothing is installed. Then change one character of the
+      address: the red text next to Install goes at once and stays away after Check. Install again with the wrong code,
+      then change the code: the red text goes and the status line says "The enrollment code changed"
 - [ ] Fallback for a server without the proof (a server of v1.0.0-rc.2, or `Devices:EnrollmentToken` removed and the
       ClubServer service restarted): a found address with an enrollment code. Install asks "The server cannot prove that
       it knows the enrollment code (an older server version, a server without an enrollment code, or an address that is

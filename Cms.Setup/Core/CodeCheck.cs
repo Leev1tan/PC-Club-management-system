@@ -54,6 +54,16 @@ public static class CodeCheck
     public static CodeAction ForQuiet(EnrollProofOutcome outcome) =>
         outcome == EnrollProofOutcome.Wrong ? CodeAction.Refuse : CodeAction.Install;
 
+    /// <summary>
+    /// True while a proof result in the form (the status line, the red refusal next to the main button) still belongs to the
+    /// form: the same address (normalised) and the same code as the check. An edit of the address or the code, or a new
+    /// address from the search, makes it stale (Windows test 2026-12-01, LOW 5: the refusal stayed after the address was
+    /// changed and checked).
+    /// </summary>
+    public static bool ResultHolds(string? checkedUrl, string? checkedCode, string? addressText, string? codeText) =>
+        checkedUrl != null && checkedCode != null && ServerAddress.Same(checkedUrl, addressText) &&
+        string.Equals(checkedCode.Trim(), (codeText ?? "").Trim(), System.StringComparison.Ordinal);
+
     /// <summary>The status line under the address after the check.</summary>
     public static string StatusText(EnrollProofResult result, string url) => result.Outcome switch
     {
