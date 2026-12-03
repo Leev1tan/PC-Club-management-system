@@ -166,7 +166,10 @@ public class PlayerPortalController : ControllerBase
     }
 
     /// <summary>Ledger types whose description carries a reason that staff typed.</summary>
-    private static readonly HashSet<string> StaffText = new() { LedgerTypes.Adjustment, LedgerTypes.Refund, LedgerTypes.DebtWriteOff, LedgerTypes.CashPayout };
+    private static readonly HashSet<string> StaffText = new()
+    {
+        LedgerTypes.Adjustment, LedgerTypes.Refund, LedgerTypes.DebtWriteOff, LedgerTypes.CashPayout, LedgerTypes.BarRefund
+    };
 }
 
 public record PlayerPortalLoginRequest(string? Username, string? Pin);
