@@ -47,4 +47,20 @@ public class ServerChoiceTests
         Assert.False(ServerChoice.CodeNeedsConfirmation("http://10.0.0.5:5081", "http://192.168.1.10:5081", "code"));
         Assert.False(ServerChoice.CodeNeedsConfirmation("http://10.0.0.5:5081", null, "code"));
     }
+
+    [Fact]
+    public void The_hint_says_where_the_code_goes_without_a_proof()
+    {
+        Assert.Equal("This PC finds the server by itself, also when the server gets a new address.",
+            ServerChoice.Hint(usesSearch: true, hasCode: false, codeNeedsConfirmation: false));
+        Assert.Equal("This PC always uses this address.", ServerChoice.Hint(usesSearch: false, hasCode: false, codeNeedsConfirmation: false));
+        Assert.Contains("or after your confirmation", ServerChoice.Hint(usesSearch: false, hasCode: true, codeNeedsConfirmation: true));
+
+        // A typed address with a code: the design limit is visible before the click (Windows test 2026-12-01, LOW 1)
+        var typed = ServerChoice.Hint(usesSearch: false, hasCode: true, codeNeedsConfirmation: false);
+        Assert.Contains("always uses this address", typed);
+        Assert.Contains("cannot prove it", typed);
+        Assert.Contains("without a question", typed);
+        Assert.Contains("Type only the address of your club server", typed);
+    }
 }

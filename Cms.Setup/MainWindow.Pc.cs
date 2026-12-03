@@ -28,6 +28,7 @@ public partial class MainWindow
     private string _installedUrl = "";
     private EnrollProofResult? _installProof; // the proof of the code for this install (null: no code), and its address
     private string _installProofUrl = "";
+    private bool _installProofFromSearch;     // the address answered a search: staff confirmed it (no proof)
 
     private void PcInit()
     {
@@ -157,12 +158,9 @@ public partial class MainWindow
             ModeHint.Text = "";
             return;
         }
-        if (ServerChoice.UsesSearch(url, _found, CodeBox.Text))
-            ModeHint.Text = "This PC finds the server by itself, also when the server gets a new address.";
-        else if (_found != null && ServerAddress.Same(url, _found))
-            ModeHint.Text = "With an enrollment code, this PC always uses this address. The code goes there only when the server proves that it knows the code, or after your confirmation.";
-        else
-            ModeHint.Text = "This PC always uses this address.";
+        // The confirmation is decided by content (Core/AddressOrigin), so the hint is too
+        ModeHint.Text = ServerChoice.Hint(ServerChoice.UsesSearch(url, _found, CodeBox.Text), !string.IsNullOrWhiteSpace(CodeBox.Text),
+            _origin.CodeNeedsConfirmation(url, CodeBox.Text));
     }
 
     private void ServerBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -226,6 +224,7 @@ public partial class MainWindow
         }
         var code = string.IsNullOrWhiteSpace(CodeBox.Text) ? null : CodeBox.Text.Trim();
         EnrollProofResult? proof = null;
+        var fromSearch = false;
         if (code != null)
         {
             // Before the code goes to any address (found or typed), the server proves that it knows the code (phase 21,
@@ -243,7 +242,8 @@ public partial class MainWindow
             SetPcStatus(proof.Outcome == EnrollProofOutcome.Proven ? Tone.Ok : proof.Outcome == EnrollProofOutcome.Wrong ? Tone.Bad : Tone.Warn,
                 CodeCheck.StatusText(proof, url));
             // By content: any address that answered a search in this run, whatever happened to the field (Core/AddressOrigin)
-            switch (CodeCheck.ForWindow(proof.Outcome, _origin.CodeNeedsConfirmation(url, code)))
+            fromSearch = _origin.CodeNeedsConfirmation(url, code);
+            switch (CodeCheck.ForWindow(proof.Outcome, fromSearch))
             {
                 case CodeAction.Refuse:
                     FormError.Text = CodeCheck.RefusedText;
@@ -282,6 +282,7 @@ public partial class MainWindow
         _installedUrl = options.ServerUrl ?? "";
         _installProof = proof;
         _installProofUrl = url;
+        _installProofFromSearch = fromSearch;
         AdminPass1.Clear();
         AdminPass2.Clear();
         await RunInstallAsync(script => ScriptCommand.ForPc(script, options), password);
@@ -296,8 +297,8 @@ public partial class MainWindow
         ProofPanel.Visibility = _installProof != null ? Visibility.Visible : Visibility.Collapsed;
         if (_installProof == null) return;
         SetStatus(ProofDot, ProofText, _installProof.Outcome == EnrollProofOutcome.Proven ? Tone.Ok : Tone.Warn,
-            CodeCheck.Note(_installProof, _installProofUrl));
-        AppendLog(CodeCheck.LogLine(_installProof, _installProofUrl));
+            CodeCheck.Note(_installProof, _installProofUrl, _installProofFromSearch));
+        AppendLog(CodeCheck.LogLine(_installProof, _installProofUrl, _installProofFromSearch));
     }
 
     private Task PcShowResultAsync(int exit)
@@ -320,7 +321,7 @@ public partial class MainWindow
         }
         if (_installProof != null)
         {
-            var note = CodeCheck.Note(_installProof, _installProofUrl);
+            var note = CodeCheck.Note(_installProof, _installProofUrl, _installProofFromSearch);
             if (_installProof.Outcome == EnrollProofOutcome.Proven) AddNote(note, "Brush.TextSecondary");
             else AddNote("Warning: " + note, "Brush.Warn");
         }

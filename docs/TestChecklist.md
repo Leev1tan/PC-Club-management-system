@@ -927,8 +927,12 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       it knows the enrollment code (an older server version, a server without an enrollment code, or an address that is
       not the server's own, HTTP 401)" (HTTP 404 without the token) "... The enrollment code goes to ... (the PC <ip>
       answered the search) ... Is this your club server?" with No as the default; No
-      returns to the form, nothing is installed. A typed address with a code installs without this question, like
-      v1.0.0-rc.2
+      returns to the form, nothing is installed. Yes: the progress page and the result page show the amber line
+      "... because you confirmed that this is your club server". A typed address with a code: the hint says "A server
+      that cannot prove it (an older server) gets the code without a question, because you typed the address". The
+      install starts without this question, like v1.0.0-rc.2. The progress page and the result page show the amber line
+      "... because the address was typed. A typed address gets the code without a proof ..."; the saved log has the
+      same line with "WARNING:" (design limit: ClubDeployment, "Limit: a typed address without a proof")
 - [ ] Relay (the proof only for an address of the server): on the gaming PC as Administrator run
       `netsh interface portproxy add v4tov4 listenport=5081 connectaddress=<server> connectport=5081`. In PowerShell:
       `$b = '{"nonce":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}'`, then
@@ -957,7 +961,8 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
 - [ ] `/quiet /server=<address> /code=<right code> /log=C:\club\pc.log`: exit code 0; the log has "The server proved that
       it knows the enrollment code" and not the code. With a wrong code: exit code 3; the log has "ERROR: This server does
       not accept this enrollment code"; nothing is installed (the log has no install step). With the server without the
-      proof (fallback step above): exit code 0; the log has "WARNING: The server cannot prove ..."
+      proof (fallback step above): exit code 0; the log has "WARNING: The server cannot prove ... the address of
+      /server= gets the code without a proof"
 - [ ] Two setups at once: the second says "Another PC Club setup runs on this PC"
 
 ### Test 34: Price Before the Start, Reservations Ahead, Receipts of Closed Shifts (phase 20)

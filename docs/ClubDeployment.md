@@ -216,8 +216,9 @@ Run `PCClub-PC-Setup-<tag>.exe` on each gaming PC (Windows asks for an administr
   [Proof of the enrollment code](#proof-of-the-enrollment-code)). If the proof is wrong, the setup shows "This server
   does not accept this enrollment code" in Ukrainian and English and does not install with the code. If the server
   cannot give the proof (an older server), an enrollment code for a found address needs a confirmation (any PC on the
-  network can answer the search, and the code lets a device in without approval); for the most care, type the server
-  address;
+  network can answer the search, and the code lets a device in without approval). A typed address gets the code
+  without a question (see [the limit](#limit-a-typed-address-without-a-proof)): type only the address of your club
+  server. The progress page, the result page and the saved log show the result of the proof;
 - asks for the optional enrollment code, kiosk mode (on by default) and, when kiosk mode needs it, the password of
   ClubAdmin (typed twice; it goes to the script through standard input, never on a command line);
 - runs `install-client.ps1` with a progress bar, adds the firewall rule "ClubAgent discovery answer" (UDP from port
@@ -237,7 +238,8 @@ ClubAdmin is made without a console). The exit codes:
 
 With `/server=` and `/code=` the setup first asks the server for the proof of the code. If the server cannot give the
 proof (an older server) or does not answer, the log has a WARNING line and the setup installs like before; the agent
-checks the server again before it sends the code. The same with the script (the agent zip and the launcher zip
+checks the server again before it sends the code. The address of `/server=` gets the code without a proof (see
+[the limit](#limit-a-typed-address-without-a-proof)). The same with the script (the agent zip and the launcher zip
 extracted into one folder, as Administrator):
 
 ```powershell
@@ -328,6 +330,31 @@ Set `Devices:EnrollProofHosts` when the PCs reach the server through another add
   that the PC must find with LLMNR or NetBIOS can be given by another PC on the network.
 
 Without the setting, these PCs install like before (no proof, the confirmation for a found address).
+
+#### Limit: a typed address without a proof
+
+This is a design limit, kept on purpose. An older server (v1.0.0-rc.2) cannot give the proof, and club PCs must still
+install with it. So an address that staff type in the window, `/server=` of the quiet setup and `-ServerUrl` of the
+agent get the code with no question when the address gives no proof (401 or 404). A PC that forwards the requests to
+the server (a relay) answers 404 `not_this_server`, so it gets the code too. The setup asks a question only for an
+address that the search found.
+
+What the setup shows:
+
+- Before the click: the hint under a typed address says that a server that cannot prove the code gets it without a
+  question.
+- During and after the install: the progress page and the result page show the amber line "The server at ... cannot
+  prove that it knows the enrollment code ... because the address was typed". The saved log has the same line with
+  "WARNING:". The quiet log has "WARNING: The server cannot prove ... the address of /server= gets the code without a
+  proof".
+- The agent writes "cannot prove that it knows the enrollment token ... the token is sent like before" to its log.
+
+What to do:
+
+- Type only the address of your club server. Do not type an address that you got from another person or another PC.
+- If the WARNING line shows an address that is not your club server, change the enrollment code on the server
+  (`Devices:EnrollmentToken`) and reject the unknown PCs in Devices.
+- A strict option (the code only after a proof) can come when all club servers have the proof endpoint.
 
 Other settings and limits:
 

@@ -24,6 +24,11 @@ public enum CodeAction
 ///                before it sends the code (Cms.Client.EnrollmentTokenGuard)
 /// A false server can always answer 404 and so get the old confirmation; the proof removes the question only where the
 /// server proves the code.
+/// DESIGN LIMIT (Windows test 2026-12-01, LOW 1; kept by the ruling of the product owner): a TYPED address (the window),
+/// /server= (quiet mode) and -ServerUrl (the agent) that gives no proof gets the code with no question, like v1.0.0-rc.2.
+/// So a relay of the server at a typed address (404 not_this_server) gets the code too. The setup says so in the hint
+/// before the click (ServerChoice.Hint), on the progress and the result page and in the log (Note, LogLine, QuietLine).
+/// A strict option (the code only after a proof) needs all club servers with the proof endpoint first.
 /// </summary>
 public static class CodeCheck
 {
@@ -69,19 +74,25 @@ public static class CodeCheck
     /// replaced the status line at once, and the saved log had no proof line). A wrong proof never installs, so it has no
     /// note. It never holds the code.
     /// </summary>
-    public static string Note(EnrollProofResult result, string url) => result.Outcome switch
+    /// <param name="fromSearch">The address answered a search in this run, so staff confirmed it (ForWindow: Confirm); false:
+    /// a typed address, which gets the code without a proof (the design limit above).</param>
+    public static string Note(EnrollProofResult result, string url, bool fromSearch) => result.Outcome switch
     {
         EnrollProofOutcome.Proven => "The club server at " + url + " proved that it knows the enrollment code.",
         EnrollProofOutcome.Wrong => "The server at " + url + " does not accept this enrollment code.",
         EnrollProofOutcome.NotSupported => "The server at " + url + " cannot prove that it knows the enrollment code (" + NoProofCauses + ", " +
-                                           result.Detail + "). The setup installs with the code, like before.",
+                                           result.Detail + "). " + (fromSearch
+                                               ? "The setup installs with the code, because you confirmed that this is your club server."
+                                               : "The setup installs with the code, because the address was typed. A typed address gets the code " +
+                                                 "without a proof, like before. If this is not the address of your club server, change the " +
+                                                 "enrollment code on the server."),
         _ => "The check of the enrollment code at " + url + " did not work (" + result.Detail + "). The setup installs with the code; " +
              "the agent checks the server again before it sends the code.",
     };
 
     /// <summary>The line of Note in the window log: "WARNING: " in front when the server did not prove the code.</summary>
-    public static string LogLine(EnrollProofResult result, string url) =>
-        (result.Outcome == EnrollProofOutcome.Proven ? "" : "WARNING: ") + Note(result, url);
+    public static string LogLine(EnrollProofResult result, string url, bool fromSearch) =>
+        (result.Outcome == EnrollProofOutcome.Proven ? "" : "WARNING: ") + Note(result, url, fromSearch);
 
     /// <summary>The line in the log of a quiet run. It never holds the code.</summary>
     public static string QuietLine(EnrollProofResult result) => result.Outcome switch
@@ -89,7 +100,9 @@ public static class CodeCheck
         EnrollProofOutcome.Proven => "The server proved that it knows the enrollment code.",
         EnrollProofOutcome.Wrong => "ERROR: This server does not accept this enrollment code. Nothing was installed (exit code " + RefusedExitCode + ").",
         EnrollProofOutcome.NotSupported => "WARNING: The server cannot prove that it knows the enrollment code (" + NoProofCauses + ", " +
-                                           result.Detail + "). The setup installs with the code, like before.",
+                                           result.Detail + "). The setup installs with the code, like before: the address of /server= " +
+                                           "gets the code without a proof. If this is not the address of your club server, change the " +
+                                           "enrollment code on the server.",
         _ => "WARNING: The check of the enrollment code did not work (" + result.Detail + "). The setup installs with the code; " +
              "the agent checks the server again before it sends the code.",
     };

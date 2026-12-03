@@ -23,4 +23,20 @@ public static class ServerChoice
     /// </summary>
     public static bool CodeNeedsConfirmation(string url, string? found, string? enrollmentCode) =>
         found != null && !string.IsNullOrWhiteSpace(enrollmentCode) && ServerAddress.Same(url, found);
+
+    /// <summary>
+    /// The hint under the address field. With a code and a typed address it states the design limit of Core/CodeCheck before
+    /// the click: a server that cannot prove the code gets it with no question (Windows test 2026-12-01, LOW 1).
+    /// </summary>
+    /// <param name="codeNeedsConfirmation">The address answered a search in this run (Core/AddressOrigin), and there is a code.</param>
+    public static string Hint(bool usesSearch, bool hasCode, bool codeNeedsConfirmation)
+    {
+        if (usesSearch) return "This PC finds the server by itself, also when the server gets a new address.";
+        if (!hasCode) return "This PC always uses this address.";
+        return codeNeedsConfirmation
+            ? "With an enrollment code, this PC always uses this address. The code goes there only when the server proves that it knows the code, or after your confirmation."
+            : "With an enrollment code, this PC always uses this address. The code goes there when the server proves that it knows the code. " +
+              "A server that cannot prove it (an older server) gets the code without a question, because you typed the address. " +
+              "Type only the address of your club server.";
+    }
 }
