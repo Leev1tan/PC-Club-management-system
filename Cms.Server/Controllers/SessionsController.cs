@@ -287,7 +287,12 @@ public record ExtendSessionRequest(int Minutes, string? PaymentMethod = null, bo
 public record EndSessionRequest(string? PaymentMethod = null, bool UseBonus = true, string? DeskMethod = null);
 /// <summary>OverrideReservation with OverrideReason: the resumed session may run into the hold of a later reservation of the PC (Owner, Manager; audited).</summary>
 public record ResumeSessionRequest(bool OverrideReservation = false, string? OverrideReason = null);
-public record TransferSessionRequest(Guid TargetDeviceId, string? PaymentMethod = null, bool UseBonus = true, bool OverrideReservation = false);
+/// <summary>
+/// OverrideReservation: move to a PC held for a reservation of someone else, or run into the hold of a later reservation
+/// of the target PC (Owner, Manager; audited); the second needs OverrideReason (at least 3 characters).
+/// </summary>
+public record TransferSessionRequest(Guid TargetDeviceId, string? PaymentMethod = null, bool UseBonus = true, bool OverrideReservation = false,
+    string? OverrideReason = null);
 
 public record SessionDetailView(
     Guid Id, Guid DeviceId, string? DeviceHostname,

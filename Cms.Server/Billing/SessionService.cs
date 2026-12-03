@@ -884,7 +884,7 @@ public sealed class SessionService
     {
         var session = await _db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
         if (session == null) return BillingErrors.SessionNotFound;
-        var plan = await PlanTransferAsync(session, targetDeviceId, _clock.UtcNow);
+        var plan = await PlanTransferAsync(session, new TransferSessionRequest(targetDeviceId), _clock.UtcNow, quote: true);
         return plan.Ok ? BillingResult<TransferQuote>.Success(plan.Value!.Quote) : plan.Error!;
     }
 
@@ -895,12 +895,10 @@ public sealed class SessionService
         var session = await _db.Sessions.FindAsync(id);
         if (session == null) return BillingErrors.SessionNotFound;
         var now = _clock.UtcNow;
-        var planned = await PlanTransferAsync(session, req.TargetDeviceId, now);
+        var planned = await PlanTransferAsync(session, req, now, quote: false);
         if (!planned.Ok) return planned.Error!;
         var plan = planned.Value!;
         var quote = plan.Quote;
-        var held = await CheckHoldAsync(req.TargetDeviceId, req.OverrideReservation);
-        if (!held.Ok) return held.Error!;
 
         var user = session.UserId.HasValue ? await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == session.UserId.Value) : null;
         string? method = null;
@@ -952,9 +950,11 @@ public sealed class SessionService
                       surcharge = quote.Surcharge, basis = quote.Basis, remainingMinutes = quote.RemainingMinutes,
                       tariff = quote.TargetTariffName, package = quote.TargetPackageName, paymentMethod = method, paused },
                 AuditMessages.Transferred(plan.FromHostname, quote.TargetHostname, quote.Surcharge, method));
-            if (held.Value is { } overridden)
+            if (plan.Held is { } overridden)
                 await AuditOverrideAsync(overridden, quote.TargetHostname, session.Id,
                     user?.Username);
+            if (plan.Overrun is { } overrun)
+                await AuditOverrunAsync(overrun, quote.TargetHostname, session.Id, session.EndUtc ?? session.BalanceEndUtc, user?.Username, "A moved session");
             await tx.CommitAsync();
         }
 
@@ -971,10 +971,16 @@ public sealed class SessionService
         return BillingResult<(SessionEntity, TransferQuote)>.Success((session, quote));
     }
 
-    private sealed record TransferPlan(TransferQuote Quote, string FromHostname);
+    private sealed record TransferPlan(TransferQuote Quote, string FromHostname, HoldOverride? Held, Overrun? Overrun);
 
-    private async Task<BillingResult<TransferPlan>> PlanTransferAsync(SessionEntity session, Guid targetDeviceId, DateTimeOffset now)
+    /// <summary>
+    /// Everything a move decides before it changes anything, the same for the quote and the move: the target PC, the price
+    /// difference, and the holds of the target PC like a start (held now: refused or overridden; the hold of a later
+    /// reservation before the end of the moved session: refused with the latest end, or overridden with a reason).
+    /// </summary>
+    private async Task<BillingResult<TransferPlan>> PlanTransferAsync(SessionEntity session, TransferSessionRequest req, DateTimeOffset now, bool quote)
     {
+        var targetDeviceId = req.TargetDeviceId;
         if (session.Status != "active") return BillingErrors.SessionNotActive;
         if (IsDue(session, now)) return BillingErrors.SessionExpired;
         if (session.DeviceId == targetDeviceId) return BillingErrors.SameDevice;
@@ -1031,10 +1037,19 @@ public sealed class SessionService
 
         // The loyalty discount of the start applies to the price difference too
         surcharge = Loyalty.Apply(surcharge, session.DiscountPercent);
+
+        // The holds of the target PC, like a start (review phase 23): the end of the moved session is the rest of the
+        // paid time from now, the balance end, or open-ended (looked at 12 hours ahead)
+        var held = await CheckHoldAsync(targetDeviceId, req.OverrideReservation);
+        if (!held.Ok) return held.Error!;
+        var movedEnd = session.IsPrepaid && session.EndUtc.HasValue ? now + remaining : session.LimitToBalance ? session.BalanceEndUtc : null;
+        var overrun = await CheckOverrunAsync(targetDeviceId, now, movedEnd, req.OverrideReservation, req.OverrideReason, quote, held.Value?.Reservation?.Id);
+        if (!overrun.Ok) return overrun.Error!;
+
         return BillingResult<TransferPlan>.Success(new TransferPlan(new TransferQuote(
             session.Id, target.Id, target.Hostname, target.ZoneId,
             targetTariff?.Id, targetTariff?.Name, targetPackage?.Id, targetPackage?.Name,
-            surcharge, remainingMinutes, basis), source?.Hostname ?? "?"));
+            surcharge, remainingMinutes, basis), source?.Hostname ?? "?", held.Value, overrun.Value));
     }
 
     // ===== Expiry =====
