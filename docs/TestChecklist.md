@@ -943,8 +943,13 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       `netsh interface portproxy add v4tov4 listenport=5081 connectaddress=<server> connectport=5081`. In PowerShell:
       `$b = '{"nonce":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}'`, then
       `Invoke-WebRequest -UseBasicParsing -Method Post -ContentType application/json -Body $b http://<server>:5081/api/devices/enroll-proof`
-      gives 200 with `"v":1` and a `proof`. The same request to `http://127.0.0.1:5081/api/devices/enroll-proof`
-      (through the relay) stops with "(404) Not Found", and `$Error[0].ErrorDetails.Message` shows `not_this_server`.
+      gives 200 with `"v":1` and a `proof`. The same request through the relay to
+      `http://127.0.0.1:5081/api/devices/enroll-proof` gives 404 with the code `not_this_server`. Send it with HttpClient:
+      Windows PowerShell 5.1 drops the body of a 404 in `Invoke-WebRequest` (`$Error[0].ErrorDetails.Message` is empty).
+      Run `Add-Type -AssemblyName System.Net.Http; $h = New-Object System.Net.Http.HttpClient`, then
+      `$r = $h.PostAsync('http://127.0.0.1:5081/api/devices/enroll-proof', (New-Object System.Net.Http.StringContent($b, [Text.Encoding]::UTF8, 'application/json'))).Result`,
+      then `[int]$r.StatusCode; $r.Content.ReadAsStringAsync().Result`: it shows `404` and
+      `{"error":"This address is not an address of this server (Devices:EnrollProofHosts).","code":"not_this_server"}`.
       Remove the relay: `netsh interface portproxy delete v4tov4 listenport=5081`
 - [ ] Agent: on a PC installed with `Install.cmd -ServerUrl "http://<server>:5081" -EnrollmentToken "<wrong token>"`
       (not registered before) `C:\ProgramData\ClubAgent\logs\agent.log` shows "did not prove that it knows the enrollment
