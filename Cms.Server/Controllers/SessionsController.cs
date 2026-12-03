@@ -104,11 +104,14 @@ public class SessionsController : ControllerBase
         return Ok((await ViewsAsync(new[] { result.Value! })).Single());
     }
 
-    /// <summary>Resume: the time runs again; the end moves by the paused time (never past a cut-off).</summary>
+    /// <summary>
+    /// Resume: the time runs again; the end moves by the paused time (never past a cut-off). 409 session_into_reservation
+    /// when the moved end runs into the hold of a later reservation (the body may carry the override of a manager).
+    /// </summary>
     [HttpPost("{id:guid}/resume")]
-    public async Task<ActionResult<SessionDetailView>> Resume(Guid id)
+    public async Task<ActionResult<SessionDetailView>> Resume(Guid id, [FromBody] ResumeSessionRequest? req = null)
     {
-        var result = await Service.ResumeAsync(id);
+        var result = await Service.ResumeAsync(id, req);
         if (!result.Ok) return result.Error!.ToActionResult();
         return Ok((await ViewsAsync(new[] { result.Value! })).Single());
     }
@@ -282,6 +285,8 @@ public record ExtendSessionRequest(int Minutes, string? PaymentMethod = null, bo
 /// DeskMethod debt on the player account) or cash | card (all at the desk; guests always).
 /// </summary>
 public record EndSessionRequest(string? PaymentMethod = null, bool UseBonus = true, string? DeskMethod = null);
+/// <summary>OverrideReservation with OverrideReason: the resumed session may run into the hold of a later reservation of the PC (Owner, Manager; audited).</summary>
+public record ResumeSessionRequest(bool OverrideReservation = false, string? OverrideReason = null);
 public record TransferSessionRequest(Guid TargetDeviceId, string? PaymentMethod = null, bool UseBonus = true, bool OverrideReservation = false);
 
 public record SessionDetailView(

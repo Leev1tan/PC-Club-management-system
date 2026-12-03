@@ -814,9 +814,16 @@ public sealed class SessionService
         return BillingResult<SessionEntity>.Success(session);
     }
 
-    /// <summary>Starts the time again; a prepaid end moves by the paused time, never past the cut-off.</summary>
-    public async Task<BillingResult<SessionEntity>> ResumeAsync(Guid id)
+    /// <summary>
+    /// Starts the time again; a prepaid end moves by the paused time, never past the cut-off. Like a start, the moved end
+    /// may not run into the hold of a later reservation of the PC (open-ended time: 12 hours ahead), also when that hold
+    /// began during the pause: refused with the latest end and the most minutes, nothing changes; the owner or a manager
+    /// overrides it with a reason (audited). A session from the balance keeps its end before the hold instead (see
+    /// BalanceEndAsync) and is refused only when no minute is left before the hold.
+    /// </summary>
+    public async Task<BillingResult<SessionEntity>> ResumeAsync(Guid id, ResumeSessionRequest? req = null)
     {
+        req ??= new ResumeSessionRequest();
         var session = await _db.Sessions.FindAsync(id);
         if (session == null) return BillingErrors.SessionNotFound;
         if (session.Status != "active") return BillingErrors.SessionNotActive;
@@ -825,27 +832,42 @@ public sealed class SessionService
         var now = _clock.UtcNow;
         var paused = now - session.PausedUtc.Value;
         if (paused < TimeSpan.Zero) paused = TimeSpan.Zero;
+        DateTimeOffset? newEnd = null;
         if (session.EndUtc.HasValue && session.IsPrepaid)
         {
-            var newEnd = session.EndUtc.Value + paused;
+            newEnd = session.EndUtc.Value + paused;
             if (session.CutoffUtc.HasValue && newEnd > session.CutoffUtc.Value) newEnd = session.CutoffUtc.Value;
             if (newEnd <= now) return BillingErrors.SessionExpired; // the cut-off passed while paused
-            session.EndUtc = newEnd;
         }
+        // A later reservation of this PC (review phase 23): the same check as a start
+        var overrun = await CheckOverrunAsync(session.DeviceId, now, session.LimitToBalance ? now.AddMinutes(MinBalanceMinutes) : newEnd,
+            req.OverrideReservation, req.OverrideReason, quote: false);
+        if (!overrun.Ok) return overrun.Error!;
+
+        if (newEnd.HasValue) session.EndUtc = newEnd;
         session.PausedUtc = null;
         _db.SessionSegments.Add(NewSegment(session, now));
-        try
+        var device = await _db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == session.DeviceId);
+        await using (var tx = await _db.Database.BeginTransactionAsync())
         {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return BillingErrors.SessionChanged;
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return BillingErrors.SessionChanged;
+            }
+            if (overrun.Value is { } o)
+            {
+                var player = session.UserId.HasValue ? await _db.Users.AsNoTracking().Where(u => u.Id == session.UserId).Select(u => u.Username).FirstOrDefaultAsync() : null;
+                await AuditOverrunAsync(o, device?.Hostname ?? "?", session.Id, session.EndUtc ?? session.BalanceEndUtc, player, "A resumed session");
+            }
+            await tx.CommitAsync();
         }
 
         var agentEnd = session.EndUtc;
         if (session.LimitToBalance) agentEnd = await RefreshBalanceEndAsync(session, now, send: false) ?? agentEnd;
-        var device = await _db.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == session.DeviceId);
         await AuditAsync(AuditActions.SessionResumed, session.Id,
             $"Session on {device?.Hostname ?? "?"} resumed after {(int)Math.Round(paused.TotalMinutes)} min pause",
             new { device?.Hostname, pausedMinutes = Math.Round(paused.TotalMinutes, 1), newEndUtc = session.EndUtc },
@@ -1116,10 +1138,46 @@ public sealed class SessionService
         return ProjectEnd(Cost, accounts.Balance + accounts.Bonus, now);
     }
 
+    /// <summary>
+    /// The end of a session from the balance: when the balances run out, but never past the hold of a later reservation of
+    /// the PC, so a top-up, a resume or a move does not take it into that hold (review phase 23). A reservation whose hold
+    /// or overrun the owner or a manager allowed for this session (audited) does not stop it. Hold: the reservation that
+    /// sets the end, else null. Null: no tariff or no player.
+    /// </summary>
+    private async Task<(DateTimeOffset End, NextHold? Hold)?> BalanceEndAsync(SessionEntity session, DateTimeOffset now)
+    {
+        var end = await ProjectBalanceEndAsync(session, now);
+        if (end == null) return null;
+        if (end.Value <= now) return (end.Value, null); // the balances are used up
+        var allowed = new List<long>();
+        while (await ReservationHolds.NextAsync(_db, session.DeviceId, _clock, end.Value, allowed) is { } next)
+        {
+            if (!await OverriddenForAsync(next.Id, session.Id)) return (next.HoldUtc > now ? next.HoldUtc : now, next);
+            allowed.Add(next.Id);
+        }
+        return (end.Value, null);
+    }
+
+    /// <summary>True when the audit log has the override of the hold or of the overrun of this reservation for this session.</summary>
+    private async Task<bool> OverriddenForAsync(long reservationId, Guid sessionId)
+    {
+        var target = reservationId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var details = await _db.AuditLog.AsNoTracking()
+            .Where(a => (a.Action == AuditActions.ReservationOverrunOverridden || a.Action == AuditActions.ReservationHoldOverridden) && a.TargetId == target)
+            .Select(a => a.DetailsJson).ToListAsync();
+        var id = sessionId.ToString();
+        return details.Any(d => d != null && d.Contains(id, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Stores a new balance end (and sends it to the agent when send is true and it moved). Returns it.</summary>
     private async Task<DateTimeOffset?> RefreshBalanceEndAsync(SessionEntity session, DateTimeOffset now, bool send)
     {
-        var end = await ProjectBalanceEndAsync(session, now);
+        var limit = await BalanceEndAsync(session, now);
+        return limit == null ? null : await StoreBalanceEndAsync(session, limit.Value.End, send);
+    }
+
+    private async Task<DateTimeOffset?> StoreBalanceEndAsync(SessionEntity session, DateTimeOffset? end, bool send)
+    {
         if (end == null) return null;
         var moved = session.BalanceEndUtc is not { } before || (before - end.Value).Duration() >= BalanceEndResend;
         if (!moved) return session.BalanceEndUtc;
@@ -1131,8 +1189,9 @@ public sealed class SessionService
 
     /// <summary>
     /// Every 5 s: a running session from the balance ends when its played time reaches the balances
-    /// (billed from them; a rest, after a bar purchase from the balance, becomes debt), else its end is
-    /// moved when a top-up or a purchase changed it. Returns the number ended.
+    /// (billed from them; a rest, after a bar purchase from the balance, becomes debt) or when the hold of a
+    /// later reservation of the PC begins (BalanceEndAsync), else its end is moved when a top-up or a
+    /// purchase changed it. Returns the number ended.
     /// </summary>
     private async Task<int> CheckBalanceLimitsAsync(DateTimeOffset now, CancellationToken ct)
     {
@@ -1142,15 +1201,16 @@ public sealed class SessionService
         {
             try
             {
-                var end = await ProjectBalanceEndAsync(session, now);
-                if (end == null) continue;
-                if (end <= now)
+                var limit = await BalanceEndAsync(session, now);
+                if (limit is not { } l) continue;
+                if (l.End <= now)
                 {
-                    var result = await EndAsync(session.Id, new EndSessionRequest(PaymentMethods.Balance, true, PaymentMethods.Debt), "balance used up");
+                    var result = await EndAsync(session.Id, new EndSessionRequest(PaymentMethods.Balance, true, PaymentMethods.Debt),
+                        l.Hold is { } hold ? $"the hold of reservation #{hold.Id} begins" : "balance used up");
                     if (result.Ok) ended++;
                     continue;
                 }
-                await RefreshBalanceEndAsync(session, now, send: true);
+                await StoreBalanceEndAsync(session, l.End, send: true);
             }
             catch (DbUpdateConcurrencyException)
             {
