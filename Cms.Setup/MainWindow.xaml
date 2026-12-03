@@ -207,16 +207,19 @@
         <!-- Footer -->
         <Border Grid.Row="2" Background="{StaticResource Brush.BgPanel}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0"
                 Padding="32,14">
+            <!-- VerticalAlignment="Center" on each button: a long red FormError text (4 lines) makes the DockPanel tall, and a
+                 DockPanel stretches its children to its height (Windows test 2026-12-03, defect 3) -->
             <DockPanel LastChildFill="False">
-                <Button x:Name="CloseButton" DockPanel.Dock="Left" Style="{StaticResource Secondary}" Content="Cancel" Click="CloseButton_Click"/>
+                <Button x:Name="CloseButton" DockPanel.Dock="Left" Style="{StaticResource Secondary}" Content="Cancel" VerticalAlignment="Center"
+                        Click="CloseButton_Click"/>
                 <Button x:Name="DetailsButton" DockPanel.Dock="Left" Style="{StaticResource Link}" Content="Show details" Margin="18,0,0,0"
-                        Visibility="Collapsed" Click="DetailsButton_Click"/>
+                        VerticalAlignment="Center" Visibility="Collapsed" Click="DetailsButton_Click"/>
                 <Button x:Name="SaveLogButton" DockPanel.Dock="Left" Style="{StaticResource Link}" Content="Save the log..." Margin="18,0,0,0"
-                        Visibility="Collapsed" Click="SaveLogButton_Click"/>
+                        VerticalAlignment="Center" Visibility="Collapsed" Click="SaveLogButton_Click"/>
                 <Button x:Name="PrimaryButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="_Install" MinWidth="130"
-                        IsDefault="True" Click="PrimaryButton_Click"/>
+                        VerticalAlignment="Center" IsDefault="True" Click="PrimaryButton_Click"/>
                 <Button x:Name="BackButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="_Back" Margin="0,0,10,0"
-                        Visibility="Collapsed" Click="BackButton_Click"/>
+                        VerticalAlignment="Center" Visibility="Collapsed" Click="BackButton_Click"/>
                 <TextBlock x:Name="FormError" DockPanel.Dock="Right" Foreground="{StaticResource Brush.Danger}" VerticalAlignment="Center"
                            Margin="0,0,16,0" TextWrapping="Wrap" MaxWidth="380" TextAlignment="Right"/>
             </DockPanel>

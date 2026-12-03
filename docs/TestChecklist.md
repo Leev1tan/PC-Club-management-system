@@ -915,7 +915,8 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
 - [ ] A web page that is not a club server (for example `http://<router>`): red "Something answers ... but it is not a
       club server"
 - [ ] A local address: type `http://127.0.0.1:5081` (then `localhost`): the hint says "The agent cannot use a local
-      address (localhost, 127.0.0.1) ..."; Install shows the same red text next to Install and installs nothing.
+      address (localhost, 127.0.0.1) ..."; Install shows the same red text next to Install and installs nothing. The
+      text is complete (4 lines); Cancel and Install keep their normal height and are centred next to it.
       Then type the network address of the server: the red text next to Install goes at once and stays away after Check.
       `/quiet /server=http://127.0.0.1:5081 /log=C:\club\pc.log`: exit code 2; the log has "ERROR: /server: The agent
       cannot use a local address"
