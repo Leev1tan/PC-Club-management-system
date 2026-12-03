@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         ProgressCount.Text = "";
         ShowPage(Page.Progress);
         AppendLog("PC Club setup " + SetupInfo.Version + ", " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+        ShowInstallProof(); // the PC setup with an enrollment code: the proof result
 
         var exit = await ScriptRunner.RunAsync(command, secret, line => Dispatcher.BeginInvoke(new Action(() => OnScriptLine(line))));
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background); // the queued lines first

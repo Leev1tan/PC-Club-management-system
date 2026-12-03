@@ -915,8 +915,10 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
 - [ ] A web page that is not a club server (for example `http://<router>`): red "Something answers ... but it is not a
       club server"
 - [ ] Proof of the enrollment code (phase 21; the server of Test 32 has an enrollment token): the found address and the
-      right code. Install shows "Checking the enrollment code with ...", then green "The club server at ... knows the
-      enrollment code". The install starts without a question. The PC is approved at once
+      right code. Install shows "Checking the enrollment code with ...". The install starts without a question. The
+      progress page shows green "The club server at ... proved that it knows the enrollment code" until the install
+      ends; the result page and the saved log ("Save the log...") have the same line, without the code. The PC is
+      approved at once
 - [ ] A wrong code (change one character), first with the found address, then with the typed address: the red text next
       to Install "Цей сервер не приймає цей код підключення." and "This server does not accept this enrollment code.";
       the status line is red; the code field is selected; nothing is installed

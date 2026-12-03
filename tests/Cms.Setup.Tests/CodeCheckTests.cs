@@ -90,6 +90,25 @@ public class CodeCheckTests
     }
 
     [Fact]
+    public void The_window_keeps_the_proof_result_for_the_progress_page_the_result_page_and_the_log()
+    {
+        // Windows test 2026-12-01, LOW 3: the progress view replaced the green line at once, and the saved log had no proof line
+        const string url = "http://srv:5081";
+        var proven = Result(EnrollProofOutcome.Proven);
+        Assert.Equal("The club server at http://srv:5081 proved that it knows the enrollment code.", CodeCheck.Note(proven, url));
+        Assert.Equal(CodeCheck.Note(proven, url), CodeCheck.LogLine(proven, url));
+
+        foreach (var other in new[] { Result(EnrollProofOutcome.NotSupported, "HTTP 401"), Result(EnrollProofOutcome.Failed, "HTTP 429") })
+        {
+            var note = CodeCheck.Note(other, url);
+            Assert.Contains(url, note);
+            Assert.Contains(other.Detail, note);
+            Assert.Contains("installs with the code", note);
+            Assert.Equal("WARNING: " + note, CodeCheck.LogLine(other, url));
+        }
+    }
+
+    [Fact]
     public void The_status_line_names_the_address()
     {
         Assert.Contains("http://srv:5081", CodeCheck.StatusText(Result(EnrollProofOutcome.Proven), "http://srv:5081"));

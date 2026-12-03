@@ -63,6 +63,26 @@ public static class CodeCheck
         ? "The server cannot prove that it knows the enrollment code (" + NoProofCauses + ", " + result.Detail + ")."
         : "The server did not prove that it knows the enrollment code (" + result.Detail + ").";
 
+    /// <summary>
+    /// The proof result of an install with the code, for the window: on the progress page, on the result page and (with
+    /// LogLine) in the window log, so staff see it and the saved log has it (Windows test 2026-12-01, LOW 3: the progress view
+    /// replaced the status line at once, and the saved log had no proof line). A wrong proof never installs, so it has no
+    /// note. It never holds the code.
+    /// </summary>
+    public static string Note(EnrollProofResult result, string url) => result.Outcome switch
+    {
+        EnrollProofOutcome.Proven => "The club server at " + url + " proved that it knows the enrollment code.",
+        EnrollProofOutcome.Wrong => "The server at " + url + " does not accept this enrollment code.",
+        EnrollProofOutcome.NotSupported => "The server at " + url + " cannot prove that it knows the enrollment code (" + NoProofCauses + ", " +
+                                           result.Detail + "). The setup installs with the code, like before.",
+        _ => "The check of the enrollment code at " + url + " did not work (" + result.Detail + "). The setup installs with the code; " +
+             "the agent checks the server again before it sends the code.",
+    };
+
+    /// <summary>The line of Note in the window log: "WARNING: " in front when the server did not prove the code.</summary>
+    public static string LogLine(EnrollProofResult result, string url) =>
+        (result.Outcome == EnrollProofOutcome.Proven ? "" : "WARNING: ") + Note(result, url);
+
     /// <summary>The line in the log of a quiet run. It never holds the code.</summary>
     public static string QuietLine(EnrollProofResult result) => result.Outcome switch
     {

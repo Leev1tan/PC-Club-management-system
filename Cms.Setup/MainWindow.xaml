@@ -163,6 +163,11 @@
                         <TextBlock x:Name="ProgressCount" DockPanel.Dock="Right" Foreground="{StaticResource Brush.TextMuted}" Text=""/>
                         <TextBlock x:Name="ProgressText" Text="Preparing the files..." Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"/>
                     </DockPanel>
+                    <!-- The proof of the enrollment code (PC setup with a code): it stays visible during the install -->
+                    <StackPanel x:Name="ProofPanel" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed">
+                        <Ellipse x:Name="ProofDot" Width="10" Height="10" Fill="{StaticResource Brush.Ok}" VerticalAlignment="Top" Margin="0,4,0,0"/>
+                        <TextBlock x:Name="ProofText" Margin="9,0,0,0" TextWrapping="Wrap" MaxWidth="620" Text=""/>
+                    </StackPanel>
                     <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
                                Text="This takes about one minute. Do not turn off the PC."/>
                 </StackPanel>

@@ -26,6 +26,8 @@ public partial class MainWindow
     private int _pcRun;               // a newer search or check makes an older answer stale
     private bool _settingText;
     private string _installedUrl = "";
+    private EnrollProofResult? _installProof; // the proof of the code for this install (null: no code), and its address
+    private string _installProofUrl = "";
 
     private void PcInit()
     {
@@ -278,9 +280,24 @@ public partial class MainWindow
             KioskMode = KioskCheck.IsChecked == true,
         };
         _installedUrl = options.ServerUrl ?? "";
+        _installProof = proof;
+        _installProofUrl = url;
         AdminPass1.Clear();
         AdminPass2.Clear();
         await RunInstallAsync(script => ScriptCommand.ForPc(script, options), password);
+    }
+
+    /// <summary>
+    /// The proof result of this install stays visible on the progress page and goes into the window log, so the saved log
+    /// has it like the quiet log (Windows test 2026-12-01, LOW 3: the progress view replaced the status line at once).
+    /// </summary>
+    private void ShowInstallProof()
+    {
+        ProofPanel.Visibility = _installProof != null ? Visibility.Visible : Visibility.Collapsed;
+        if (_installProof == null) return;
+        SetStatus(ProofDot, ProofText, _installProof.Outcome == EnrollProofOutcome.Proven ? Tone.Ok : Tone.Warn,
+            CodeCheck.Note(_installProof, _installProofUrl));
+        AppendLog(CodeCheck.LogLine(_installProof, _installProofUrl));
     }
 
     private Task PcShowResultAsync(int exit)
@@ -300,6 +317,12 @@ public partial class MainWindow
             AddNote(string.IsNullOrWhiteSpace(CodeBox.Text)
                 ? "Next: approve this PC in the admin page, under Devices. It waits there as a new PC."
                 : "The server approves this PC at once with the enrollment code. It shows in the admin page under Devices.");
+        }
+        if (_installProof != null)
+        {
+            var note = CodeCheck.Note(_installProof, _installProofUrl);
+            if (_installProof.Outcome == EnrollProofOutcome.Proven) AddNote(note, "Brush.TextSecondary");
+            else AddNote("Warning: " + note, "Brush.Warn");
         }
         if (KioskCheck.IsChecked == true) AddNote("Unlock with the staff PIN: Ctrl+Shift+U on the lock screen. Set the PIN in the admin page, under Settings.", "Brush.TextSecondary");
         if (_values.TryGetValue("adminMissing", out _))
