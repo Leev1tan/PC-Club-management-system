@@ -177,7 +177,7 @@ public sealed class SaleService
         {
             await _db.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException e) when (IsRefundIndexViolation(e))
         {
             return PosErrors.AlreadyRefunded; // refunded by someone else at the same moment (unique index)
         }
@@ -211,6 +211,21 @@ public sealed class SaleService
         await tx.CommitAsync();
         return BillingResult<SaleEntity>.Success(refund);
     }
+
+    /// <summary>
+    /// True only when the unique index of RefundOfSaleId refused the refund receipt (another refund of the receipt was saved
+    /// first). PostgreSQL: 23505 on that index; SQLite: a UNIQUE constraint on Sales.RefundOfSaleId (it gives no index name).
+    /// </summary>
+    private static bool IsRefundIndexViolation(DbUpdateException e) => e.InnerException switch
+    {
+        Npgsql.PostgresException pg => pg.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation && pg.ConstraintName == CmsDbContext.RefundOfSaleIndex,
+        Microsoft.Data.Sqlite.SqliteException lite => lite.SqliteExtendedErrorCode == SqliteConstraintUnique
+                                                      && lite.Message.Contains("Sales.RefundOfSaleId", StringComparison.Ordinal),
+        _ => false
+    };
+
+    /// <summary>SQLITE_CONSTRAINT_UNIQUE.</summary>
+    private const int SqliteConstraintUnique = 2067;
 
     private Task LockPlayerAsync(Guid userId) =>
         _db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Balance, u => u.Balance));
