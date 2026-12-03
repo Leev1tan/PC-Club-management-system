@@ -5,6 +5,7 @@
 # -ServerUrl: the fixed address of the server. Without it a first install uses LAN discovery (UDP 5082), and an update keeps
 #   the server URL of the earlier install (Windows test 2026-11-30: an update without it cut a PC with a fixed URL off where
 #   the broadcast does not reach the server). -AutoDiscovery (or an empty -ServerUrl) switches an update to LAN discovery.
+#   The agent ignores a URL with "localhost" or "127.0.0.1" in it and uses LAN discovery: the installer warns about it.
 #   An update keeps the other settings of C:\ClubAgent\appsettings.json too (Set-AgentConfig).
 # -EnrollmentToken: the server's CMS_ENROLLMENT_TOKEN / Devices:EnrollmentToken. With it the PC is
 #   approved at once; without it the PC waits as "pending" until staff approve it in the admin UI.
@@ -626,6 +627,12 @@ function Resolve-ServerUrl([bool]$Given, [string]$Url, [bool]$Discovery, $Previo
     return @{ Url = ''; Source = 'default'; Previous = '' }
 }
 
+# True for a server URL that the agent ignores: it treats a URL with "localhost" or "127.0.0.1" in it as "no URL" and uses LAN
+# discovery (Cms.Agent.Service/Worker.cs IsExplicitServerUrl), so an enrollment token is not used (Windows test 2026-12-01, LOW 2)
+function Test-AgentIgnoresUrl([string]$Url) {
+    return (-not [string]::IsNullOrWhiteSpace($Url)) -and ($Url.IndexOf('localhost', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $Url.Contains('127.0.0.1'))
+}
+
 # The agent settings: the shipped appsettings.json with every section of the earlier install on top of it, so an update keeps
 # what an administrator may have changed on this PC (Logging, Teardown, AccountPool and any other section; Windows test
 # 2026-11-30, LOW 5). Two values come from this run: Server:BaseUrl (Resolve-ServerUrl; empty = auto-discovery) and
@@ -859,6 +866,10 @@ if (Test-Path (Join-Path $AgentPath "appsettings.json")) {
 # Without -ServerUrl an update keeps the server URL of the earlier install (Resolve-ServerUrl)
 $serverChoice = Resolve-ServerUrl $PSBoundParameters.ContainsKey('ServerUrl') $ServerUrl $AutoDiscovery.IsPresent $previousConfig
 $ServerUrl = $serverChoice.Url
+if (Test-AgentIgnoresUrl $ServerUrl) {
+    Write-Warning ("The server URL $ServerUrl is a local address: the agent ignores it and searches the club server on the network (LAN discovery), " +
+        "so an enrollment token is not used. Give the network address of the server PC, for example -ServerUrl http://192.168.1.10:5081.")
+}
 try {
     # Never a junction, a symbolic link or a folder of a player (a new folder gets its permissions when it is created).
     # An older install may have left a program folder open to every user: no junction may be inside it, and it gets the

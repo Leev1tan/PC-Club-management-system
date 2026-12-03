@@ -63,4 +63,15 @@ public class ServerChoiceTests
         Assert.Contains("without a question", typed);
         Assert.Contains("Type only the address of your club server", typed);
     }
+    [Fact]
+    public void A_local_address_cannot_become_the_fixed_address()
+    {
+        // Windows test 2026-12-01, LOW 2: the setup reported "uses http://127.0.0.1:8099", the agent searched the network
+        // and the enrollment code was dropped
+        Assert.Equal(ServerAddress.LocalAddressError, ServerChoice.FixedAddressError("http://127.0.0.1:8099", found: null, enrollmentCode: null));
+        Assert.Equal(ServerAddress.LocalAddressError, ServerChoice.FixedAddressError("http://localhost:5081", found: "http://localhost:5081", enrollmentCode: "code"));
+        // Search mode does not use the address, so a found local address without a code is no error
+        Assert.Null(ServerChoice.FixedAddressError("http://localhost:5081", found: "http://localhost:5081", enrollmentCode: null));
+        Assert.Null(ServerChoice.FixedAddressError("http://192.168.1.10:5081", found: null, enrollmentCode: "code"));
+    }
 }

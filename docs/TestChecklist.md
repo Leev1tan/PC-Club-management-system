@@ -914,6 +914,10 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       Enter in the field checks the address (it does not start the install); "Search again" searches again
 - [ ] A web page that is not a club server (for example `http://<router>`): red "Something answers ... but it is not a
       club server"
+- [ ] A local address: type `http://127.0.0.1:5081` (then `localhost`): the hint says "The agent cannot use a local
+      address (localhost, 127.0.0.1) ..."; Install shows the same red text next to Install and installs nothing.
+      `/quiet /server=http://127.0.0.1:5081 /log=C:\club\pc.log`: exit code 2; the log has "ERROR: /server: The agent
+      cannot use a local address"
 - [ ] Proof of the enrollment code (phase 21; the server of Test 32 has an enrollment token): the found address and the
       right code. Install shows "Checking the enrollment code with ...". The install starts without a question. The
       progress page shows green "The club server at ... proved that it knows the enrollment code" until the install

@@ -11,7 +11,10 @@ namespace Cms.Setup.Core;
 public sealed class PcInstall
 {
     public bool Installed { get; set; }
-    /// <summary>The fixed server address of C:\ClubAgent\appsettings.json; null = search mode or not known.</summary>
+    /// <summary>
+    /// The fixed server address of C:\ClubAgent\appsettings.json; null = search mode or not known. A local address
+    /// (ServerAddress.IsLocal) is null too: the agent ignores it and searches.
+    /// </summary>
     public string? ServerUrl { get; set; }
     /// <summary>C:\ClubLauncher\kiosk.json exists: install-client.ps1 -KioskMode ran.</summary>
     public bool Kiosk { get; set; }
@@ -39,7 +42,7 @@ public static class ExistingInstall
         };
         var settings = Read<AgentSettings>(Path.Combine(agentPath, "appsettings.json"));
         var url = settings?.Server?.BaseUrl;
-        if (!string.IsNullOrWhiteSpace(url)) pc.ServerUrl = url!.Trim();
+        if (!string.IsNullOrWhiteSpace(url) && !ServerAddress.IsLocal(url)) pc.ServerUrl = url!.Trim();
         return pc;
     }
 

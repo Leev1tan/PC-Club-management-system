@@ -20,6 +20,17 @@ public sealed class ExistingInstallTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
+    [Theory]
+    [InlineData("http://localhost:5081")]
+    [InlineData("http://127.0.0.1:8099")]
+    public void A_local_address_of_an_earlier_install_is_search_mode(string url)
+    {
+        // The agent ignores it and searches the network, so the update shows what the agent really does (LOW 2)
+        File.WriteAllText(Path.Combine(Agent, "appsettings.json"), "{\"Server\":{\"BaseUrl\":\"" + url + "\"}}");
+
+        Assert.Null(ExistingInstall.ReadPc(Agent, Launcher).ServerUrl);
+    }
+
     [Fact]
     public void A_new_pc_has_no_install()
     {

@@ -45,6 +45,24 @@ public static class ServerAddress
         return true;
     }
 
+    /// <summary>The error for a local address as the fixed server address (IsLocal).</summary>
+    public const string LocalAddressError =
+        "The agent cannot use a local address (localhost, 127.0.0.1): it ignores it, searches the network and does not use the enrollment code. " +
+        "Type the network address of the server PC, for example 192.168.1.10.";
+
+    /// <summary>
+    /// True for an address that the agent cannot use as its fixed server address: the agent treats a server URL with
+    /// "localhost" or "127.0.0.1" in it as "no URL" and searches the network (Cms.Agent.Service/Worker.cs
+    /// IsExplicitServerUrl), and any other loopback address (127.x.x.x, ::1) reaches only this PC. Windows test 2026-12-01,
+    /// LOW 2: the setup reported "uses http://127.0.0.1:8099", the agent searched, and the enrollment code was dropped.
+    /// </summary>
+    public static bool IsLocal(string? url)
+    {
+        var text = (url ?? "").Trim();
+        if (text.IndexOf("localhost", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("127.0.0.1", StringComparison.Ordinal) >= 0) return true;
+        return TryNormalize(text, out var normal, out _) && new Uri(normal).IsLoopback;
+    }
+
     /// <summary>True when both texts give the same normalised address.</summary>
     public static bool Same(string? a, string? b) =>
         TryNormalize(a, out var x, out _) && TryNormalize(b, out var y, out _) && string.Equals(x, y, StringComparison.OrdinalIgnoreCase);

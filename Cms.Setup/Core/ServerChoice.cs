@@ -13,6 +13,13 @@ public static class ServerChoice
     public static string? ScriptServerUrl(string url, string? found, string? enrollmentCode) =>
         UsesSearch(url, found, enrollmentCode) ? null : url;
 
+    /// <summary>
+    /// The error when the agent would get a fixed address that it cannot use (ServerAddress.IsLocal), else null. Search
+    /// mode does not use the address, so a found local address without a code is no error.
+    /// </summary>
+    public static string? FixedAddressError(string url, string? found, string? enrollmentCode) =>
+        ScriptServerUrl(url, found, enrollmentCode) is string fixedUrl && ServerAddress.IsLocal(fixedUrl) ? ServerAddress.LocalAddressError : null;
+
     public static bool UsesSearch(string url, string? found, string? enrollmentCode) =>
         found != null && string.IsNullOrWhiteSpace(enrollmentCode) && ServerAddress.Same(url, found);
 

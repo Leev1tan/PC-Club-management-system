@@ -211,7 +211,9 @@ Run `PCClub-PC-Setup-<tag>.exe` on each gaming PC (Windows asks for an administr
   network card) and checks the answer with `GET /health`; next to the address field it shows "Found on this network",
   "No club server answered: type the address" with a Check button, or why an address does not answer;
 - keeps the PC in search mode when the server was found and nothing was changed (the PC follows the server when the
-  server gets a new address); a typed address or an enrollment code gives a fixed address. Before the setup sends an
+  server gets a new address); a typed address or an enrollment code gives a fixed address. A local address
+  (`localhost`, `127.0.0.1`, `::1`) is refused as the fixed address: the agent ignores it and searches the network, and
+  the enrollment code would not be used. Type the network address of the server PC. Before the setup sends an
   enrollment code to an address (found or typed), the server must prove that it knows the code (see
   [Proof of the enrollment code](#proof-of-the-enrollment-code)). If the proof is wrong, the setup shows "This server
   does not accept this enrollment code" in Ukrainian and English and does not install with the code. If the server
@@ -233,7 +235,7 @@ ClubAdmin is made without a console). The exit codes:
 | --- | --- |
 | 0 | The install is complete. |
 | 1 | The install failed. Read the log (`/log=`). |
-| 2 | The setup did not start: a wrong option (for example `/server=` that is not an address), no log file, or another setup runs. |
+| 2 | The setup did not start: a wrong option (for example `/server=` that is not an address, or a local address such as `localhost` or `127.0.0.1`), no log file, or another setup runs. |
 | 3 | The server does not accept the enrollment code (`/server=` and `/code=`: the proof is wrong). Nothing is installed. Check the code and the address. |
 
 With `/server=` and `/code=` the setup first asks the server for the proof of the code. If the server cannot give the
@@ -252,7 +254,8 @@ Install.cmd -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskM
   to a server found by discovery, and only after that server proves that it knows the token (an older server gets the
   token like before). If the proof is wrong, the agent keeps the token, writes a warning to
   `C:\ProgramData\ClubAgent\logs\agent.log` (without the token) and tries again (2 s, doubled up to 1 minute).
-- Server URL: a first install without `-ServerUrl` uses LAN discovery (UDP 5082). An update without `-ServerUrl` keeps
+- Server URL: a first install without `-ServerUrl` uses LAN discovery (UDP 5082). The agent ignores a URL with
+  `localhost` or `127.0.0.1` in it and uses LAN discovery; the installer prints a warning for it. An update without `-ServerUrl` keeps
   the URL of the earlier install, also a fixed one; give `-AutoDiscovery` to switch a PC with a fixed URL to LAN
   discovery (`-ServerUrl` and `-AutoDiscovery` together stop the install, nothing is changed).
 - Without the token the PC appears as "pending" in the admin UI (Devices). Approve it there (Owner,

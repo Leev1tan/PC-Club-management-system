@@ -158,6 +158,13 @@ public partial class MainWindow
             ModeHint.Text = "";
             return;
         }
+        // A local address: the agent would ignore it (Windows test 2026-12-01, LOW 2); the install refuses it
+        var localError = ServerChoice.FixedAddressError(url, _found, CodeBox.Text);
+        if (localError != null)
+        {
+            ModeHint.Text = localError;
+            return;
+        }
         // The confirmation is decided by content (Core/AddressOrigin), so the hint is too
         ModeHint.Text = ServerChoice.Hint(ServerChoice.UsesSearch(url, _found, CodeBox.Text), !string.IsNullOrWhiteSpace(CodeBox.Text),
             _origin.CodeNeedsConfirmation(url, CodeBox.Text));
@@ -203,6 +210,15 @@ public partial class MainWindow
         {
             FormError.Text = error;
             ServerBox.Focus();
+            return;
+        }
+        // Before the proof: a local address never gets the code, and the agent would ignore it (LOW 2)
+        var localError = ServerChoice.FixedAddressError(url, _found, CodeBox.Text);
+        if (localError != null)
+        {
+            FormError.Text = localError;
+            ServerBox.Focus();
+            ServerBox.SelectAll();
             return;
         }
         string? password = null;
