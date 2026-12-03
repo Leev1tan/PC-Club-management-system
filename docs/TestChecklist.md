@@ -969,7 +969,9 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       not accept this enrollment code"; nothing is installed (the log has no install step). With the server without the
       proof (fallback step above): exit code 0; the log has "WARNING: The server cannot prove ... the address of
       /server= gets the code without a proof"
-- [ ] Two setups at once: the second says "Another PC Club setup runs on this PC"
+- [ ] Two setups at once: the second says "Another PC Club setup runs on this PC". A second setup with
+      `/quiet /log=C:\club\pc2.log` (another log file than the first setup): exit code 2; the log has the header and
+      "ERROR: Another PC Club setup runs on this PC. Nothing was installed (exit code 2)"
 
 ### Test 34: Price Before the Start, Reservations Ahead, Receipts of Closed Shifts (phase 20)
 

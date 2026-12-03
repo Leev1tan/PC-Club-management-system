@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using Cms.Setup.Core;
 
@@ -9,12 +7,12 @@ namespace Cms.Setup;
 
 /// <summary>
 /// "/quiet": the install without a window, for RMM tools and tests. The exit code is the exit code of the script (0 OK,
-/// 1 the install failed), or 2 (a wrong option, no log file, another setup runs), or 3 (the server does not accept the
-/// enrollment code: nothing is installed).
+/// 1 the install failed), or 2 (a wrong option, no log file, another setup runs: the /log= file says which), or 3 (the
+/// server does not accept the enrollment code: nothing is installed).
 ///   PC:     /server=&lt;address&gt; (a fixed address; a local one gives exit code 2) or none (search mode),
-///           /code=&lt;enrollment code&gt;, /kiosk (an installed kiosk PC keeps kiosk mode without it). With /server= and /code= the server must first prove that it
-///           knows the code (Core/CodeCheck): a wrong proof gives exit code 3; an older server gets the code like before (the
-///           design limit of Core/CodeCheck: the log says so).
+///           /code=&lt;enrollment code&gt;, /kiosk (an installed kiosk PC keeps kiosk mode without it). With /server= and
+///           /code= the server must first prove that it knows the code (Core/CodeCheck): a wrong proof gives exit code 3;
+///           an older server gets the code like before (the design limit of Core/CodeCheck: the log says so).
 ///   Server: /port=&lt;port&gt;, /timezone=&lt;zone&gt;
 ///   Both:   /log=&lt;file&gt; (the output of the script; the setup code and a new enrollment token are left out)
 /// No ClubAdmin password: in a run without a console install-client.ps1 creates no ClubAdmin and says so.
@@ -27,16 +25,7 @@ internal static class QuietRun
 
     public static async Task<int> RunAsync(string[] args)
     {
-        StreamWriter? log = null;
-        var logPath = Value(args, "log");
-        try
-        {
-            if (logPath != null) log = new StreamWriter(logPath, append: false, new UTF8Encoding(false)) { AutoFlush = true };
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
-        {
-            return 2;
-        }
+        if (!QuietLog.TryOpen(Value(args, "log"), out var log)) return 2;
 
         var gate = new object();
         void Line(string raw)
@@ -48,7 +37,7 @@ internal static class QuietRun
 
         using (log)
         {
-            Line("PC Club setup " + SetupInfo.Version + " (" + SetupInfo.Kind + "), quiet run " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            Line(QuietLog.Header(SetupInfo.Version, SetupInfo.Kind.ToString(), DateTime.Now));
             if (SetupInfo.Kind == SetupKind.Pc)
             {
                 // An installed kiosk PC keeps kiosk mode, like in the window (Windows test 2026-11-30: without /kiosk the
@@ -101,6 +90,13 @@ internal static class QuietRun
             return await ScriptRunner.RunAsync(script => ScriptCommand.ForServer(script, serverOptions), null, Line).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// A second setup in quiet mode does not start (App: exit code 2). It writes the reason to its /log= file, so an RMM tool
+    /// can tell it from a wrong option (Windows test 2026-12-01, LOW 8).
+    /// </summary>
+    public static void WriteAnotherSetupRuns(string[] args) =>
+        QuietLog.Write(Value(args, "log"), QuietLog.Header(SetupInfo.Version, SetupInfo.Kind.ToString(), DateTime.Now), QuietLog.AnotherSetupRuns);
 
     /// <summary>"/kiosk", "-kiosk" and "--kiosk" are the same; the name is not case-sensitive.</summary>
     private static string Name(string arg)

@@ -21,6 +21,7 @@ public partial class App : Application
         if (!first)
         {
             if (!quiet) MessageBox.Show("Another PC Club setup runs on this PC. Wait until it ends.", "PC Club setup", MessageBoxButton.OK, MessageBoxImage.Information);
+            else QuietRun.WriteAnotherSetupRuns(e.Args); // the reason in the /log= file (Windows test 2026-12-01, LOW 8)
             Shutdown(2);
             return;
         }

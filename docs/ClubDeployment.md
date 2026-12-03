@@ -235,7 +235,7 @@ ClubAdmin is made without a console). The exit codes:
 | --- | --- |
 | 0 | The install is complete. |
 | 1 | The install failed. Read the log (`/log=`). |
-| 2 | The setup did not start: a wrong option (for example `/server=` that is not an address, or a local address such as `localhost` or `127.0.0.1`), no log file, or another setup runs. |
+| 2 | The setup did not start: a wrong option (for example `/server=` that is not an address, or a local address such as `localhost` or `127.0.0.1`), no log file, or another setup runs. The `/log=` file says which (another setup: "ERROR: Another PC Club setup runs on this PC"). |
 | 3 | The server does not accept the enrollment code (`/server=` and `/code=`: the proof is wrong). Nothing is installed. Check the code and the address. |
 
 With `/server=` and `/code=` the setup first asks the server for the proof of the code. If the server cannot give the
