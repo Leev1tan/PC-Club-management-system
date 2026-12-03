@@ -489,40 +489,56 @@ public record PlayerLoyaltyView(bool Enabled, int PeriodDays, decimal Spend, Loy
 public record TransactionView(Guid Id, Guid UserId, decimal Amount, string Type, string? Description, DateTimeOffset CreatedUtc);
 
 /// <summary>
-/// Players whose nickname or name contains a text, in any case (Cyrillic too). PostgreSQL: ILIKE in the database; SQLite
-/// (single-PC installs) compares in memory, because its LIKE folds only ASCII letters.
+/// Players whose nickname or name contains a text, in any case (Cyrillic too), with no limit on the number of players that
+/// match (review phase 23). PostgreSQL: ILIKE, the order and the page in the database. SQLite (single-PC installs) compares
+/// in memory, because its LIKE and lower() fold only ASCII letters; it reads only the id, the nickname and the name.
 /// </summary>
 public static class PlayerSearch
 {
     public const int MinLength = 2;
     public const int MaxResults = 20;
-    private const int Candidates = 500;
 
     /// <summary>Ids of at most <paramref name="take"/> matching players: nicknames that start with the text first, then names, then the rest.</summary>
     public static async Task<List<Guid>> FindAsync(CmsDbContext db, string text, int take, CancellationToken ct = default)
     {
         var lower = text.Trim().ToLowerInvariant();
-        List<(Guid Id, string Username, string DisplayName)> rows;
         if (db.Database.IsNpgsql())
         {
-            var pattern = "%" + lower.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            rows = (await db.Users.AsNoTracking()
-                    .Where(u => EF.Functions.ILike(u.Username, pattern, "\\") || EF.Functions.ILike(u.DisplayName, pattern, "\\"))
-                    .OrderBy(u => u.Username).Take(Candidates).Select(u => new { u.Id, u.Username, u.DisplayName }).ToListAsync(ct))
-                .Select(u => (u.Id, u.Username, u.DisplayName)).ToList();
+            var starts = Escape(lower) + "%";
+            return await Matching(db, lower)
+                .OrderBy(u => EF.Functions.ILike(u.Username, starts, "\\") ? 0 : EF.Functions.ILike(u.DisplayName, starts, "\\") ? 1 : 2)
+                .ThenBy(u => EF.Functions.Collate(u.Username, "C")) // the ordinal order, as in memory
+                .Take(take).Select(u => u.Id).ToListAsync(ct);
         }
-        else
-        {
-            rows = (await db.Users.AsNoTracking().Select(u => new { u.Id, u.Username, u.DisplayName }).ToListAsync(ct))
-                .Where(u => u.Username.ToLowerInvariant().Contains(lower) || u.DisplayName.ToLowerInvariant().Contains(lower))
-                .Select(u => (u.Id, u.Username, u.DisplayName)).ToList();
-        }
-        return rows
+        return (await InMemoryAsync(db, lower, ct))
             .OrderBy(u => u.Username.ToLowerInvariant().StartsWith(lower, StringComparison.Ordinal) ? 0 : u.DisplayName.ToLowerInvariant().StartsWith(lower, StringComparison.Ordinal) ? 1 : 2)
             .ThenBy(u => u.Username, StringComparer.Ordinal)
             .Take(take).Select(u => u.Id).ToList();
     }
 
-    /// <summary>Ids of all players (at most 2000) that match: the filter of the sessions tab.</summary>
-    public static Task<List<Guid>> AllAsync(CmsDbContext db, string text, CancellationToken ct = default) => FindAsync(db, text, 2000, ct);
+    /// <summary>The sessions of every player that matches: the filter of the sessions tab (PostgreSQL: a subquery).</summary>
+    public static async Task<IQueryable<SessionEntity>> SessionsOfAsync(CmsDbContext db, IQueryable<SessionEntity> sessions, string text, CancellationToken ct = default)
+    {
+        var lower = text.Trim().ToLowerInvariant();
+        if (db.Database.IsNpgsql())
+        {
+            var players = Matching(db, lower).Select(u => u.Id);
+            return sessions.Where(s => s.UserId != null && players.Contains(s.UserId.Value));
+        }
+        var ids = (await InMemoryAsync(db, lower, ct)).Select(u => u.Id).ToList();
+        return sessions.Where(s => s.UserId != null && ids.Contains(s.UserId.Value));
+    }
+
+    private static string Escape(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    private static IQueryable<UserEntity> Matching(CmsDbContext db, string lower)
+    {
+        var pattern = "%" + Escape(lower) + "%";
+        return db.Users.AsNoTracking().Where(u => EF.Functions.ILike(u.Username, pattern, "\\") || EF.Functions.ILike(u.DisplayName, pattern, "\\"));
+    }
+
+    private static async Task<List<(Guid Id, string Username, string DisplayName)>> InMemoryAsync(CmsDbContext db, string lower, CancellationToken ct) =>
+        (await db.Users.AsNoTracking().Select(u => new { u.Id, u.Username, u.DisplayName }).ToListAsync(ct))
+            .Where(u => u.Username.ToLowerInvariant().Contains(lower) || u.DisplayName.ToLowerInvariant().Contains(lower))
+            .Select(u => (u.Id, u.Username, u.DisplayName)).ToList();
 }

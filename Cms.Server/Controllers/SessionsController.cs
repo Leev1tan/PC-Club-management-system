@@ -162,11 +162,7 @@ public class SessionsController : ControllerBase
         page = Math.Max(1, page);
         var q = _db.Sessions.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(status)) q = q.Where(s => s.Status == status.Trim().ToLower());
-        if (!string.IsNullOrWhiteSpace(player))
-        {
-            var ids = await PlayerSearch.AllAsync(_db, player);
-            q = q.Where(s => s.UserId != null && ids.Contains(s.UserId.Value));
-        }
+        if (!string.IsNullOrWhiteSpace(player)) q = await PlayerSearch.SessionsOfAsync(_db, q, player);
         if (!string.IsNullOrWhiteSpace(pc))
         {
             var text = pc.Trim().ToLowerInvariant();
