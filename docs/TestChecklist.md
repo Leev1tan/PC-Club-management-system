@@ -922,8 +922,9 @@ Bench: the gaming PC (VM 140 CLUB-PC1) and the server of Test 32.
       the status line is red; the code field is selected; nothing is installed
 - [ ] Fallback for a server without the proof (a server of v1.0.0-rc.2, or `Devices:EnrollmentToken` removed and the
       ClubServer service restarted): a found address with an enrollment code. Install asks "The server cannot prove that
-      it knows the enrollment code (an older server version, HTTP 401)" (HTTP 404 without the token) "... The enrollment
-      code goes to ... (the PC <ip> answered the search) ... Is this your club server?" with No as the default; No
+      it knows the enrollment code (an older server version, a server without an enrollment code, or an address that is
+      not the server's own, HTTP 401)" (HTTP 404 without the token) "... The enrollment code goes to ... (the PC <ip>
+      answered the search) ... Is this your club server?" with No as the default; No
       returns to the form, nothing is installed. A typed address with a code installs without this question, like
       v1.0.0-rc.2
 - [ ] Relay (the proof only for an address of the server): on the gaming PC as Administrator run

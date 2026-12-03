@@ -17,8 +17,9 @@ public enum CodeAction
 /// goes to an address (found by the search or typed), the setup asks the server for a proof with a new nonce:
 ///   Proven       install with the code; no confirmation (the server knows the code already)
 ///   Wrong        no install with the code: the red text in Ukrainian and English; quiet mode exits with 3
-///   NotSupported an older server (or no token on the server): the behaviour of v1.0.0-rc.2, so a found address needs the
-///                confirmation of staff and a typed address does not; quiet mode installs
+///   NotSupported no proof endpoint: an older server (401), a server without an enrollment code (404), or an address that
+///                is not the server's own, for example a relay (404 "not_this_server"). The behaviour of v1.0.0-rc.2, so a
+///                found address needs the confirmation of staff and a typed address does not; quiet mode installs
 ///   Failed       no usable answer (no connection, 429, 5xx): the same as NotSupported. The agent checks the proof again
 ///                before it sends the code (Cms.Client.EnrollmentTokenGuard)
 /// A false server can always answer 404 and so get the old confirmation; the proof removes the question only where the
@@ -31,6 +32,12 @@ public static class CodeCheck
 
     /// <summary>The red text of the window. The setup window is in English; this text is in Ukrainian and English.</summary>
     public const string RefusedText = "Цей сервер не приймає цей код підключення.\nThis server does not accept this enrollment code.";
+
+    /// <summary>
+    /// Why a server gives no proof (EnrollProofOutcome.NotSupported). A 404 also comes from a current server without an
+    /// enrollment code and from a relay of the server (Windows test 2026-12-01, LOW 4), so the text names all three causes.
+    /// </summary>
+    public const string NoProofCauses = "an older server version, a server without an enrollment code, or an address that is not the server's own";
 
     public static CodeAction ForWindow(EnrollProofOutcome outcome, bool fromSearch) => outcome switch
     {
@@ -47,13 +54,13 @@ public static class CodeCheck
     {
         EnrollProofOutcome.Proven => "The club server at " + url + " knows the enrollment code.",
         EnrollProofOutcome.Wrong => "The server at " + url + " does not accept this enrollment code. Check the code and the address.",
-        EnrollProofOutcome.NotSupported => "The server at " + url + " cannot prove that it knows the enrollment code (an older server version).",
+        EnrollProofOutcome.NotSupported => "The server at " + url + " cannot prove that it knows the enrollment code (" + NoProofCauses + ", " + result.Detail + ").",
         _ => "The check of the enrollment code at " + url + " did not work (" + result.Detail + ").",
     };
 
     /// <summary>The first paragraph of the confirmation: why the setup asks.</summary>
     public static string ConfirmReason(EnrollProofResult result) => result.Outcome == EnrollProofOutcome.NotSupported
-        ? "The server cannot prove that it knows the enrollment code (an older server version, " + result.Detail + ")."
+        ? "The server cannot prove that it knows the enrollment code (" + NoProofCauses + ", " + result.Detail + ")."
         : "The server did not prove that it knows the enrollment code (" + result.Detail + ").";
 
     /// <summary>The line in the log of a quiet run. It never holds the code.</summary>
@@ -61,7 +68,7 @@ public static class CodeCheck
     {
         EnrollProofOutcome.Proven => "The server proved that it knows the enrollment code.",
         EnrollProofOutcome.Wrong => "ERROR: This server does not accept this enrollment code. Nothing was installed (exit code " + RefusedExitCode + ").",
-        EnrollProofOutcome.NotSupported => "WARNING: The server cannot prove that it knows the enrollment code (an older server version, " +
+        EnrollProofOutcome.NotSupported => "WARNING: The server cannot prove that it knows the enrollment code (" + NoProofCauses + ", " +
                                            result.Detail + "). The setup installs with the code, like before.",
         _ => "WARNING: The check of the enrollment code did not work (" + result.Detail + "). The setup installs with the code; " +
              "the agent checks the server again before it sends the code.",

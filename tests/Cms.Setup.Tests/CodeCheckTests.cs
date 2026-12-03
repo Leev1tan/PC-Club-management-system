@@ -75,6 +75,21 @@ public class CodeCheckTests
     }
 
     [Fact]
+    public void Without_a_proof_the_texts_name_every_cause_of_the_missing_proof()
+    {
+        // A 404 also comes from a current server without an enrollment code and from a relay ("not_this_server"), not only
+        // from an older server (Windows test 2026-12-01, LOW 4)
+        var result = Result(EnrollProofOutcome.NotSupported, "HTTP 404");
+        foreach (var text in new[] { CodeCheck.StatusText(result, "http://srv:5081"), CodeCheck.ConfirmReason(result), CodeCheck.QuietLine(result) })
+        {
+            Assert.Contains("an older server version", text);
+            Assert.Contains("a server without an enrollment code", text);
+            Assert.Contains("an address that is not the server's own", text);
+            Assert.Contains("HTTP 404", text);
+        }
+    }
+
+    [Fact]
     public void The_status_line_names_the_address()
     {
         Assert.Contains("http://srv:5081", CodeCheck.StatusText(Result(EnrollProofOutcome.Proven), "http://srv:5081"));

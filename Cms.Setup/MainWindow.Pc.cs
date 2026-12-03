@@ -249,8 +249,9 @@ public partial class MainWindow
                     CodeBox.SelectAll();
                     return;
                 case CodeAction.Confirm:
-                    // No proof (an older server, or no answer): anybody on the network can answer the search, a player PC
-                    // too; the code lets a device in without approval (security review 2026-11-30). Here staff decide.
+                    // No proof (an older server, no code on the server, a relay, or no answer): anybody on the network can
+                    // answer the search, a player PC too; the code lets a device in without approval (security review
+                    // 2026-11-30). Here staff decide.
                     var confirm = MessageBox.Show(this,
                         CodeCheck.ConfirmReason(proof) + "\n\n" +
                         "The enrollment code goes to " + url + (_origin.AnsweredFrom(url).Length > 0 ? " (the PC " + _origin.AnsweredFrom(url) + " answered the search)" : "") + ".\n\n" +

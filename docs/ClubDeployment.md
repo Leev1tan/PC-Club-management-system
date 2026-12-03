@@ -306,8 +306,10 @@ The PC computes the same proof itself and compares the two. The code itself does
 - Proof wrong: the setup shows "Цей сервер не приймає цей код підключення. / This server does not accept this
   enrollment code." and does not install with the code (quiet mode: exit code 3). The agent keeps the code, writes a
   warning to its log and tries again.
-- No proof (a server older than this release answers 401; a server without an enrollment code answers 404): the setup
-  and the agent work like before. The setup asks "Is this your club server?" for a found address.
+- No proof (a server older than this release answers 401; a server without an enrollment code answers 404; an address
+  that is not the server's own, for example a relay, answers 404 `not_this_server`): the setup and the agent work like
+  before. The setup asks "Is this your club server?" for a found address. The setup texts name all three causes, because
+  the PC cannot tell them apart.
 
 The server gives the proof only for an address of its own, so a PC that forwards the requests to the server gets no
 proof:
