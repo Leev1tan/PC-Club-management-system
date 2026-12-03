@@ -877,11 +877,15 @@ public sealed class SessionService
 
     // ===== Transfer =====
 
-    public async Task<BillingResult<TransferQuote>> QuoteTransferAsync(Guid id, Guid targetDeviceId)
+    /// <summary>
+    /// The price of a move, with the same checks as the move. overrideReservation: the price of a move that the owner or a
+    /// manager overrides (a held PC or the hold of a later reservation); the quote needs no reason, the move does.
+    /// </summary>
+    public async Task<BillingResult<TransferQuote>> QuoteTransferAsync(Guid id, Guid targetDeviceId, bool overrideReservation = false)
     {
         var session = await _db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
         if (session == null) return BillingErrors.SessionNotFound;
-        var plan = await PlanTransferAsync(session, new TransferSessionRequest(targetDeviceId), _clock.UtcNow, quote: true);
+        var plan = await PlanTransferAsync(session, new TransferSessionRequest(targetDeviceId, OverrideReservation: overrideReservation), _clock.UtcNow, quote: true);
         return plan.Ok ? BillingResult<TransferQuote>.Success(plan.Value!.Quote) : plan.Error!;
     }
 

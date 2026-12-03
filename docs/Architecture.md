@@ -132,8 +132,9 @@ POST /api/sessions/{id}/extend   → Add minutes to a prepaid or package session
                                    never into a later reservation without the override with a reason)
 POST /api/sessions/{id}/pause | resume            → Stop / restart the time (PC locks / unlocks); resume: never into
                                    a later reservation without the override with a reason (optional body)
-GET  /api/sessions/{id}/transfer-quote?targetDeviceId= , POST /api/sessions/{id}/transfer → move to a free PC
-                                   (never into a later reservation of that PC without the override with a reason)
+GET  /api/sessions/{id}/transfer-quote?targetDeviceId=[&overrideReservation=true] , POST /api/sessions/{id}/transfer → move to a free PC
+                                   (never into a later reservation of that PC without the override with a reason;
+                                   the quote with overrideReservation=true gives the price of an overridden move, no reason)
 GET  /api/sessions               → The last 200 sessions (active open-ended: currentCost)
 GET  /api/sessions/search?status=&player=&pc=&from=&to=&page=&pageSize= → Sessions tab: pages, total  [front desk]
 GET  /api/sessions/revenue       → Revenue (PC time + bar net) of today, 7 and 30 club days, from the ledger  [Owner, Manager]

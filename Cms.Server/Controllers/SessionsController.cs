@@ -116,11 +116,14 @@ public class SessionsController : ControllerBase
         return Ok((await ViewsAsync(new[] { result.Value! })).Single());
     }
 
-    /// <summary>Price difference of a move to another PC, without changing anything.</summary>
+    /// <summary>
+    /// Price difference of a move to another PC, without changing anything. overrideReservation=true: the price of a move
+    /// that the owner or a manager overrides (pc_reserved, pc_event, session_into_reservation); no reason is needed here.
+    /// </summary>
     [HttpGet("{id:guid}/transfer-quote")]
-    public async Task<ActionResult<TransferQuote>> TransferQuote(Guid id, [FromQuery] Guid targetDeviceId)
+    public async Task<ActionResult<TransferQuote>> TransferQuote(Guid id, [FromQuery] Guid targetDeviceId, [FromQuery] bool overrideReservation = false)
     {
-        var result = await Service.QuoteTransferAsync(id, targetDeviceId);
+        var result = await Service.QuoteTransferAsync(id, targetDeviceId, overrideReservation);
         if (!result.Ok) return result.Error!.ToActionResult();
         return Ok(result.Value);
     }

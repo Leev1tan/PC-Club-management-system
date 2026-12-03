@@ -261,6 +261,30 @@ public sealed class ReservationOverrunTests : IDisposable
         Assert.True(moved.Ok, moved.Error?.Message);
     }
 
+    [Fact]
+    public async Task The_transfer_quote_with_the_override_of_a_manager_gives_the_price_and_the_move_needs_the_reason()
+    {
+        // Phase 25: the admin UI shows the price of an overridden move before the move, so the quote takes the override
+        await BookAsync(_pc2, "10:35"); // held from 10:20
+        var session = (await StartAsync(new StartSessionRequest(_pc1, null, null, 90, PaymentMethod: PaymentMethods.Cash))).Value!; // until 11:30
+        await using (var db = _testDb.NewContext())
+        {
+            Assert.Equal("override_needs_manager", (await Sessions(db).QuoteTransferAsync(session.Id, _pc2, overrideReservation: true)).Error?.Code);
+            var quoted = await Sessions(db, manager: true).QuoteTransferAsync(session.Id, _pc2, overrideReservation: true);
+            Assert.True(quoted.Ok, quoted.Error?.Message);
+            Assert.Equal((_pc2, 0m), (quoted.Value!.TargetDeviceId, quoted.Value.Surcharge));
+            // The quote needs no reason; the move does
+            Assert.Equal("reason_required", (await Sessions(db, manager: true).TransferAsync(session.Id,
+                new TransferSessionRequest(_pc2, OverrideReservation: true))).Error?.Code);
+        }
+        await using (var db = _testDb.NewContext())
+        {
+            var moved = await Sessions(db, manager: true).TransferAsync(session.Id,
+                new TransferSessionRequest(_pc2, OverrideReservation: true, OverrideReason: "бронь перенесуть"));
+            Assert.True(moved.Ok, moved.Error?.Message);
+        }
+    }
+
     private async Task<Guid> PlayerAsync(decimal balance)
     {
         await using var db = _testDb.NewContext();

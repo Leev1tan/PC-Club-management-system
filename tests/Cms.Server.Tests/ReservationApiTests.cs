@@ -81,6 +81,25 @@ public sealed class ReservationApiTests : ApiTestBase, IClassFixture<CmsFactory>
     }
 
     [Fact]
+    public async Task The_transfer_quote_takes_the_override_of_a_manager()
+    {
+        // Phase 25: the admin UI shows the price of a move onto a held PC before a manager overrides the hold
+        var (_, zone) = await ClubAsync();
+        var pc1 = await TestPc.AddAsync(_factory, zone);
+        var pc2 = await TestPc.AddAsync(_factory, zone);
+        var cashier = await StaffAsync("Cashier");
+        var manager = await StaffAsync("Manager");
+        var session = await JsonAsync(await cashier.PostAsJsonAsync("/api/sessions", new { deviceId = pc1.Id, durationMinutes = 30, paymentMethod = "cash" }));
+        var (date, time) = ClubSoon(5);
+        await JsonAsync(await cashier.PostAsJsonAsync("/api/reservations", new { deviceId = pc2.Id, date, time, durationMinutes = 60, guestName = "Оксана" }));
+
+        var quote = $"/api/sessions/{session.GetProperty("id").GetString()}/transfer-quote?targetDeviceId={pc2.Id}";
+        Assert.Equal("pc_reserved", await CodeAsync(await cashier.GetAsync(quote)));
+        Assert.Equal("override_needs_manager", await CodeAsync(await cashier.GetAsync(quote + "&overrideReservation=true")));
+        Assert.Equal(0m, Dec(await JsonAsync(await manager.GetAsync(quote + "&overrideReservation=true")), "surcharge"));
+    }
+
+    [Fact]
     public async Task A_manager_overrides_the_hold_and_the_settings_need_a_manager()
     {
         var (owner, zone) = await ClubAsync();
