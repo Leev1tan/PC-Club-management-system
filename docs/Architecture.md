@@ -130,8 +130,10 @@ POST /api/sessions/{id}/end      → End; open-ended: billed per segment, balanc
                                    (deskMethod cash | card) or as the player's debt (deskMethod debt)
 POST /api/sessions/{id}/extend   → Add minutes to a prepaid or package session (never past a cut-off,
                                    never into a later reservation without the override with a reason)
-POST /api/sessions/{id}/pause | resume            → Stop / restart the time (PC locks / unlocks)
+POST /api/sessions/{id}/pause | resume            → Stop / restart the time (PC locks / unlocks); resume: never into
+                                   a later reservation without the override with a reason (optional body)
 GET  /api/sessions/{id}/transfer-quote?targetDeviceId= , POST /api/sessions/{id}/transfer → move to a free PC
+                                   (never into a later reservation of that PC without the override with a reason)
 GET  /api/sessions               → The last 200 sessions (active open-ended: currentCost)
 GET  /api/sessions/search?status=&player=&pc=&from=&to=&page=&pageSize= → Sessions tab: pages, total  [front desk]
 GET  /api/sessions/revenue       → Revenue (PC time + bar net) of today, 7 and 30 club days, from the ledger  [Owner, Manager]
@@ -318,7 +320,10 @@ at the end like any post-paid session. The server computes when the played time 
 minutes) and sends that time as the session end, so the agent locks the PC on time also without the server.
 Every 5 s the expiry service re-computes it: a top-up moves the end (sent when it moved by 30 s or more), and when
 the money is used up the session ends, paid from the balances (a rest after a bar purchase from the balance
-becomes debt), audited "balance used up". Pause keeps the end; resume and transfer send the new one.
+becomes debt), audited "balance used up". Pause keeps the end; resume and transfer send the new one. The end
+never goes past the hold of a later reservation of the PC (phase 23): a top-up, a resume or a move cannot take it
+into the hold, and at the hold the session ends, audited "the hold of reservation #N begins". A reservation whose
+hold or overrun the Owner or a Manager allowed for this session (audited) does not stop it.
 
 **Warnings**: at 10, 5 and 1 minute left the lock screen plays a sound and shows a small window on top of other
 windows (also over a game in borderless mode) for 10 s; the banner on the session screen stays in the last 10
@@ -539,12 +544,14 @@ erDiagram
   (`CheckInReservationId`). The heartbeat carries the hold (`ClientReservationInfo`: id, nickname or first name, club
   time) for the lock screen; the player login of the reserved player checks in, others get `pc_reserved`.
 - **A later reservation** (phase 20). `ReservationHolds.NextAsync` finds the next confirmed reservation of the PC. A
-  start, a package, open-ended time (12 hours ahead), time from the balance and an extension (also +30 min) must end
-  before its hold begins. Else the server answers 409 `session_into_reservation` with the name, the start, the latest
+  start, a package, open-ended time (12 hours ahead), time from the balance, an extension (also +30 min), a resume
+  (phase 23) and a move to another PC (phase 23; checked on the target PC, also by the transfer quote) must end before
+  its hold begins. Else the server answers 409 `session_into_reservation` with the name, the start, the latest
   end and the most minutes. The check-in of a reservation must also end before the hold of the next reservation: its
   own booked end does not win over that hold (phase 23). The Owner or a Manager
   overrides it with `overrideReservation` and `overrideReason` (audited `reservation.overrun_overridden`). Any-PC
-  reservations without an assigned PC and events are not part of this check; a transfer is not either.
+  reservations without an assigned PC and events are not part of this check. The admin UI has the override dialog
+  for a start, a check-in and an extension only; for a resume and a move it shows the error.
 - **Check-in** runs in the reservation transaction; `SessionService.StartAsync` joins it (`Data/JoinedTransaction`),
   so a failed start leaves the reservation and the deposit unchanged.
 - **Price before the start** (phase 20). `SessionService.PlanStartAsync` decides a start once: tariff or package, happy
