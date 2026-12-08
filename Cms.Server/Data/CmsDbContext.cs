@@ -1065,7 +1065,7 @@ public class CommandEntity
     public DateTimeOffset CreatedUtc { get; set; }
     public string Type { get; set; } = string.Empty;
     public string? PayloadJson { get; set; }
-    public string Status { get; set; } = "pending"; // pending, delivered, done, failed, ignored, expired
+    public string Status { get; set; } = "pending"; // pending, delivered, done, failed, ignored, expired, superseded (Devices/StaleCommands)
     public string? Result { get; set; }
 }
 

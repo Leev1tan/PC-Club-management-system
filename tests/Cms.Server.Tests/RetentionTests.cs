@@ -49,7 +49,7 @@ public sealed class RetentionTests : IDisposable
             CommandEntity Cmd(string status, DateTimeOffset at) => new() { Id = Guid.NewGuid(), DeviceId = device.Id, Type = "lock", Status = status, CreatedUtc = at };
             db.Heartbeats.AddRange(Hb(now.AddDays(-8)), Hb(now.AddDays(-7.5)), Hb(now.AddDays(-1)), Hb(now));
             db.Commands.AddRange(
-                Cmd("done", now.AddDays(-31)), Cmd("failed", now.AddDays(-40)), Cmd("done", now.AddDays(-2)),
+                Cmd("done", now.AddDays(-31)), Cmd("failed", now.AddDays(-40)), Cmd("done", now.AddDays(-2)), Cmd("superseded", now.AddDays(-31)),
                 Cmd("pending", now.AddHours(-3)), Cmd("delivered", now.AddHours(-2)), Cmd("pending", now.AddMinutes(-1)));
             await db.SaveChangesAsync();
         }
@@ -57,7 +57,7 @@ public sealed class RetentionTests : IDisposable
         await using (var db = _testDb.NewContext())
         {
             var result = await RetentionService.RunOnceAsync(db, new RetentionOptions(), now);
-            Assert.Equal(new RetentionResult(2, 2, 2), result);
+            Assert.Equal(new RetentionResult(2, 2, 3), result);
         }
 
         await using (var db = _testDb.NewContext())

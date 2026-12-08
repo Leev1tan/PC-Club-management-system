@@ -203,10 +203,15 @@ public class EfDeviceRepository : IDeviceRepository
             stale.Result = "Not delivered in time";
         }
         var candidates = all.Where(c => c.Status != "expired").ToList();
+        var changed = candidates.Count != all.Count;
 
-        var pending = candidates
-            .Where(c => c.Status == "pending" || c.CreatedUtc <= retryBefore)
-            .OrderBy(c => c.CreatedUtc)
+        // An old unlock of a session that ended or moved away never runs (Devices/StaleCommands)
+        changed |= Cms.Server.Devices.StaleCommands.Supersede(candidates,
+            () => _db.Sessions.Any(s => s.DeviceId == deviceId && s.Status == "active")) > 0;
+        candidates = candidates.Where(c => c.Status != Cms.Server.Devices.StaleCommands.Superseded).ToList();
+
+        var pending = Cms.Server.Devices.StaleCommands.InOrder(candidates
+                .Where(c => c.Status == "pending" || c.CreatedUtc <= retryBefore))
             .Take(Math.Max(1, max))
             .ToList();
 
@@ -214,7 +219,7 @@ public class EfDeviceRepository : IDeviceRepository
         {
             cmd.Status = "delivered";
         }
-        if (pending.Count > 0 || candidates.Count != all.Count) _db.SaveChanges();
+        if (pending.Count > 0 || changed) _db.SaveChanges();
 
         return pending.Select(cmd =>
         {

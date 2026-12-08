@@ -8,7 +8,7 @@ namespace Cms.Server;
 ///   Retention:HeartbeatDays          (7)   - keep heartbeat samples this many days
 ///   Retention:HeartbeatSampleMinutes (5)   - store at most one heartbeat sample per PC in this time;
 ///                                            every heartbeat only updates Devices.LastSeenUtc
-///   Retention:CommandDays            (30)  - keep finished commands (done/failed/ignored/expired)
+///   Retention:CommandDays            (30)  - keep finished commands (done/failed/ignored/expired/superseded)
 ///   Retention:CommandExpireMinutes   (60)  - a command that the PC did not take in this time is
 ///                                            marked "expired" and never runs (an old "unlock" must
 ///                                            not run when the PC comes back days later)
@@ -105,7 +105,7 @@ public sealed class RetentionService : BackgroundService
             "WHERE \"Status\" IN ('pending', 'delivered') AND \"CreatedUtc\" < {0}", new object[] { expireCutoff }, ct);
 
         var commands = await DeleteInBatchesAsync(db,
-            $"DELETE FROM \"Commands\" WHERE \"Id\" IN (SELECT \"Id\" FROM \"Commands\" WHERE \"Status\" IN ('done', 'failed', 'ignored', 'expired') AND \"CreatedUtc\" < {{0}} LIMIT {BatchSize})",
+            $"DELETE FROM \"Commands\" WHERE \"Id\" IN (SELECT \"Id\" FROM \"Commands\" WHERE \"Status\" IN ('done', 'failed', 'ignored', 'expired', 'superseded') AND \"CreatedUtc\" < {{0}} LIMIT {BatchSize})",
             commandCutoff, ct);
 
         return new RetentionResult(heartbeats, expired, commands + processLists);

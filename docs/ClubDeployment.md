@@ -264,6 +264,8 @@ Install.cmd -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskM
   its old key stops working. Revoke a PC that leaves the club (Devices, revoke button).
 - A new PC is locked. A club PC is locked unless a session runs on it or staff unlocked it in the admin UI.
   A staff unlock of a PC without a session ends when the agent or the PC restarts.
+- A PC that was offline gets only its newest lock state when it comes back: an old unlock of a session that ended or
+  moved to another PC never runs (the server marks it "superseded"). A lock always runs.
 - The installer works as Administrator and as SYSTEM (RMM tools, Intune, a VM guest agent). It asks no
   question when it runs without a console.
 - The agent never stops because the server is off, the network is down or a request times out: it tries

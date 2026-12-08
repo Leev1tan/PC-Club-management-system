@@ -133,6 +133,9 @@ from now, a 3 h package for the zone, and a cashback tier (for example from 200 
 - [ ] Player card: balance and bonus went down by the package price (bonus first); "Баланс збігається з журналом ✓"
 - [ ] Pause on the map: the VM locks and the launcher countdown stops; Resume: unlocks, end moved by the pause
 - [ ] Transfer to another free PC: the old PC locks, the new PC unlocks with the same end time
+- [ ] An offline PC gets no old unlock (Windows test 2026-12-03, LOW 8): stop the agent of PC A (`sc.exe stop ClubAgent`),
+      start a session on A, move it to PC B; start the agent of A again: agent.log of A has "Session end set to ..." and
+      "Locked by the server", and no "Unlocked for the session"; `GET /api/devices` shows `pendingCommands` 0 for A
 - [ ] Open-ended session: end it after a few minutes as a guest with "Картка": the ledger (Owner → `/api/ledger`) has a card row
 - [ ] Cashier cannot refund or correct; Manager refund takes back the cashback of the refunded amount
 - [ ] Audit log shows session.paused / resumed / transferred and package / tariff changes
