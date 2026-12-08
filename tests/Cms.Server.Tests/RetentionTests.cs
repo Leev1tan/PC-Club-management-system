@@ -2,6 +2,7 @@ using Cms.Server.Controllers;
 using Cms.Server.Data;
 using Cms.Server.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace Cms.Server.Tests;
@@ -86,5 +87,25 @@ public sealed class RetentionTests : IDisposable
         }
         await using (var db = _testDb.NewContext())
             Assert.Equal("expired", (await db.Commands.SingleAsync(c => c.Type == "unlock")).Status);
+    }
+
+    [Fact]
+    public async Task The_limit_of_a_power_command_comes_from_the_configuration()
+    {
+        static RetentionOptions Options(string? minutes) => RetentionOptions.FromConfiguration(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Retention:PowerCommandExpireMinutes"] = minutes }).Build());
+        Assert.Equal(TimeSpan.FromMinutes(3), Options(null).PowerCommandExpireAfter);
+        Assert.Equal(TimeSpan.FromMinutes(1), Options("0").PowerCommandExpireAfter);
+        var tenMinutes = Options("10");
+        Assert.Equal(TimeSpan.FromMinutes(10), tenMinutes.PowerCommandExpireAfter);
+
+        var device = await AddDeviceAsync();
+        await using (var db = _testDb.NewContext())
+        {
+            db.Commands.Add(new CommandEntity { Id = Guid.NewGuid(), DeviceId = device.Id, Type = "restart", Status = "pending", CreatedUtc = DateTimeOffset.UtcNow.AddMinutes(-5) });
+            await db.SaveChangesAsync();
+        }
+        await using (var db = _testDb.NewContext())
+            Assert.Equal("restart", Assert.Single(new EfDeviceRepository(db, _runtime, retention: tenMinutes).PollCommands(device.Id, 10)).Type);
     }
 }

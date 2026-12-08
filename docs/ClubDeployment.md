@@ -564,7 +564,9 @@ server sends three Wake-on-LAN "magic packets" (UDP) to `Power:WakeBroadcast`, p
 - With switch port isolation the broadcast must still reach the ports of the PCs (the isolation of most
   switches lets traffic from the uplink port through).
 - Shutdown and reboot go through the command queue of the PC (`shutdown /s /t 5`, `shutdown /r /t 5` by the
-  agent); a command for a PC that is off runs when it comes back within an hour, else it expires.
+  agent). A shutdown, reboot or "Log off" for a PC that is off runs only if the PC comes back within 3 minutes
+  (`Retention:PowerCommandExpireMinutes`), and never after Windows on the PC started again: a PC that somebody starts
+  by hand later does not shut down at once. Click again when the PC is online.
 - A shutdown or reboot does not end a running session: it goes on and is billed. The confirmation dialog says so.
 
 ## Public booking page

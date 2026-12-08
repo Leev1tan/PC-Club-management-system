@@ -127,6 +127,8 @@ public class EfDeviceRepository : IDeviceRepository
         // most once per Retention:HeartbeatSampleMinutes per PC (one row per second filled the disk).
         var now = DateTimeOffset.UtcNow;
         var changed = false;
+        // The start of Windows (now - uptime): a restart, shutdown or log off sent before it never runs (Devices/StaleCommands)
+        _runtime?.SetUptime(device.Id, now, request.Uptime);
         if (device.LastSeenUtc is not { } seen || now - seen >= LastSeenResolution || device.LastIp != request.Ip)
         {
             device.LastSeenUtc = now;
@@ -211,10 +213,11 @@ public class EfDeviceRepository : IDeviceRepository
         var candidates = all.Where(c => c.Status != "expired").ToList();
         var changed = candidates.Count != all.Count;
 
-        // An old unlock of a session that ended or moved away never runs (Devices/StaleCommands)
+        // An old restart, shutdown or log off never runs; nor an old unlock of a session that ended or moved away (Devices/StaleCommands)
+        changed |= Cms.Server.Devices.StaleCommands.DropOldPower(candidates, now, _retention.PowerCommandExpireAfter, _runtime?.BootedUtc(deviceId)) > 0;
         changed |= Cms.Server.Devices.StaleCommands.Supersede(candidates,
             () => _db.Sessions.Any(s => s.DeviceId == deviceId && s.Status == "active")) > 0;
-        candidates = candidates.Where(c => c.Status != Cms.Server.Devices.StaleCommands.Superseded).ToList();
+        candidates = candidates.Where(c => c.Status != "expired" && c.Status != Cms.Server.Devices.StaleCommands.Superseded).ToList();
 
         var pending = Cms.Server.Devices.StaleCommands.InOrder(candidates
                 .Where(c => c.Status == "pending" || c.CreatedUtc <= retryBefore))

@@ -335,6 +335,7 @@ Server settings (environment variables; in `appsettings.json` use `:` instead of
 | `ReverseProxy__ForwardLimit` | `1` | Number of proxies in front of the server (2 = ingress + admin-ui container). |
 | `Retention__HeartbeatDays` / `Retention__HeartbeatSampleMinutes` | `7` / `5` | Keep heartbeat samples 7 days; store one sample per PC per 5 minutes. |
 | `Retention__CommandDays` / `Retention__CommandExpireMinutes` | `30` / `60` | Delete finished commands after 30 days; a command not delivered in 60 minutes expires and never runs. |
+| `Retention__PowerCommandExpireMinutes` | `3` | A restart, shutdown or log off that the PC did not take in 3 minutes never runs, nor one sent before Windows on the PC started again. |
 | `RemoteProcesses__WaitSeconds` | `12` | How long the server waits for a PC to send its process list or the result of the end of a process (1-60). |
 | `Urls` / `ASPNETCORE_URLS` | `http://0.0.0.0:5081` (`http://+:8080` in the image) | Listen address. |
 | `Club__TimeZone` | `Europe/Kyiv` | Club time zone for time-of-day tariff rules and package windows (IANA or Windows id). Docker: `CMS_TIMEZONE`; Windows installer: `-TimeZone`. |

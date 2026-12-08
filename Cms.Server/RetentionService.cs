@@ -12,6 +12,11 @@ namespace Cms.Server;
 ///   Retention:CommandExpireMinutes   (60)  - a command that the PC did not take in this time is
 ///                                            marked "expired" and never runs (an old "unlock" must
 ///                                            not run when the PC comes back days later)
+///   Retention:PowerCommandExpireMinutes (3) - a restart, shutdown or log off that the PC did not take in this time
+///                                            never runs, nor one sent before Windows on the PC started again
+///                                            (Devices/StaleCommands). 3 minutes: the agent polls every second, a
+///                                            request times out after 15 s, a command is sent again after 30 s, and
+///                                            a search and registration after a network break take about 1 minute
 ///   Retention:IntervalMinutes        (60)  - how often the clean-up runs
 /// A "processes" command (the process list of a PC) is deleted 10 minutes after it was made, whatever its status: the
 /// request of the admin UI deletes it at once, this covers a server stop while a request waits.
@@ -22,6 +27,7 @@ public sealed class RetentionOptions
     public TimeSpan HeartbeatSampleInterval { get; init; } = TimeSpan.FromMinutes(5);
     public int CommandDays { get; init; } = 30;
     public TimeSpan CommandExpireAfter { get; init; } = TimeSpan.FromMinutes(60);
+    public TimeSpan PowerCommandExpireAfter { get; init; } = TimeSpan.FromMinutes(3);
     public TimeSpan Interval { get; init; } = TimeSpan.FromMinutes(60);
 
     public static RetentionOptions FromConfiguration(IConfiguration config) => new()
@@ -30,6 +36,7 @@ public sealed class RetentionOptions
         HeartbeatSampleInterval = TimeSpan.FromMinutes(Math.Max(0, config.GetValue("Retention:HeartbeatSampleMinutes", 5.0))),
         CommandDays = Math.Max(1, config.GetValue("Retention:CommandDays", 30)),
         CommandExpireAfter = TimeSpan.FromMinutes(Math.Max(1, config.GetValue("Retention:CommandExpireMinutes", 60.0))),
+        PowerCommandExpireAfter = TimeSpan.FromMinutes(Math.Max(1, config.GetValue("Retention:PowerCommandExpireMinutes", 3.0))),
         Interval = TimeSpan.FromMinutes(Math.Max(1, config.GetValue("Retention:IntervalMinutes", 60.0))),
     };
 }

@@ -52,11 +52,11 @@ public sealed class TestPc
     public Task<HttpResponseMessage> PostAsync(string path, object? body = null) => SendAsync(HttpMethod.Post, path, body ?? new { });
     public Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path);
 
-    /// <summary>Heartbeat with optional extra fields (for example the MAC address); returns the response JSON.</summary>
-    public async Task<JsonElement> HeartbeatAsync(string? mac = null)
+    /// <summary>Heartbeat with optional extra fields (for example the MAC address; uptime = time since Windows started); returns the response JSON.</summary>
+    public async Task<JsonElement> HeartbeatAsync(string? mac = null, string uptime = "01:00:00")
     {
         var res = await PostAsync("/api/devices/heartbeat",
-            new { cpuPercent = 5.0, memPercent = 20.0, activeUser = "player", ip = "10.3.3.150", uptime = "01:00:00", mac });
+            new { cpuPercent = 5.0, memPercent = 20.0, activeUser = "player", ip = "10.3.3.150", uptime, mac });
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadFromJsonAsync<JsonElement>();
     }

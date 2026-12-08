@@ -15,7 +15,8 @@ namespace Cms.Server.Devices;
 ///     moved away. The agent also locks then at its next heartbeat; this rule keeps it from unlocking first.
 ///  3. every "session_set" except the newest one and the newest one before a kept "unlock" (the end of that session).
 /// A staff unlock without a session ({"reason":"staff"}) is an unlock that staff asked for: rule 1 applies, rule 2 not.
-/// The server decides this at delivery, so every agent version gets it. Other commands do not change.
+/// A restart, shutdown or log off has its own rule (DropOldPower). The server decides this at delivery, so every agent
+/// version gets it. Other commands do not change.
 /// </summary>
 public static class StaleCommands
 {
@@ -23,6 +24,45 @@ public static class StaleCommands
     public const string NewerLockOrUnlock = "Not run: a newer lock or unlock of this PC replaced it";
     public const string NoSession = "Not run: no session runs on this PC any more";
     public const string NewerSessionEnd = "Not run: a newer session end of this PC replaced it";
+
+    public const string Expired = "expired";
+    public const string PcStartedAgain = "Not run: Windows on the PC started again after it was sent";
+
+    /// <summary>The power commands: they act on the PC and its Windows session at the moment they run.</summary>
+    public static bool IsPower(string? type) =>
+        string.Equals(type, CommandTypes.Restart, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(type, CommandTypes.Shutdown, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(type, CommandTypes.Logoff, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A restart, shutdown or log off runs only soon after staff sent it (staff clicked Shutdown on a PC that was off, and
+    /// somebody started it by hand 20 minutes later: it shut down at once). Before the queue of one PC is delivered:
+    ///  - "superseded" when Windows on the PC started after the command was queued (bootedUtc: the heartbeat "uptime",
+    ///    DeviceRuntimeState.BootedUtc): the restart or shutdown happened in another way, and the session to log off is
+    ///    gone. This also stops a second run of a delivered restart whose acknowledgement was lost.
+    ///  - "expired" when it is older than limit (Retention:PowerCommandExpireMinutes, 3): also when the start is not known.
+    /// Lock, unlock and the other commands do not change here. Returns how many commands were marked.
+    /// </summary>
+    public static int DropOldPower(IEnumerable<CommandEntity> queued, DateTimeOffset now, TimeSpan limit, DateTimeOffset? bootedUtc)
+    {
+        var count = 0;
+        foreach (var command in queued.Where(c => IsPower(c.Type)))
+        {
+            if (bootedUtc is { } booted && command.CreatedUtc < booted)
+            {
+                command.Status = Superseded;
+                command.Result = PcStartedAgain;
+            }
+            else if (command.CreatedUtc < now - limit)
+            {
+                command.Status = Expired;
+                command.Result = $"Not run: the PC did not take it within {limit.TotalMinutes:0.#} min; a restart, shutdown or log off never runs later";
+            }
+            else continue;
+            count++;
+        }
+        return count;
+    }
 
     /// <summary>The order of delivery: the time of the queue; a "lock" after an "unlock" of the same time.</summary>
     public static IOrderedEnumerable<CommandEntity> InOrder(IEnumerable<CommandEntity> commands) =>

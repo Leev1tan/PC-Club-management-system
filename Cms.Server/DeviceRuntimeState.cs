@@ -15,8 +15,22 @@ public sealed class DeviceRuntimeState
     private readonly ConcurrentDictionary<Guid, bool> _locked = new();
     private readonly ConcurrentDictionary<Guid, string> _lockScreen = new();
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastSample = new();
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _booted = new();
 
     public bool? IsLocked(Guid deviceId) => _locked.TryGetValue(deviceId, out var locked) ? locked : null;
+
+    /// <summary>
+    /// When Windows on the PC started: the time of the last heartbeat minus its "uptime" (every agent version sends
+    /// Environment.TickCount64). null = not known: no heartbeat since the server started, or no uptime in it. A start
+    /// after Windows Fast Startup (a hybrid shutdown) may keep the old uptime; then the start is not seen here.
+    /// </summary>
+    public DateTimeOffset? BootedUtc(Guid deviceId) => _booted.TryGetValue(deviceId, out var booted) ? booted : null;
+
+    /// <summary>Keeps the start time from a heartbeat; an uptime of 0 or less (the field is missing) is ignored.</summary>
+    public void SetUptime(Guid deviceId, DateTimeOffset now, TimeSpan uptime)
+    {
+        if (uptime > TimeSpan.Zero) _booted[deviceId] = now - uptime;
+    }
 
     public void SetLocked(Guid deviceId, bool locked) => _locked[deviceId] = locked;
 
@@ -65,6 +79,7 @@ public sealed class DeviceRuntimeState
         _locked.Clear();
         _lockScreen.Clear();
         _lastSample.Clear();
+        _booted.Clear();
         _gameEvents.Clear();
     }
 }

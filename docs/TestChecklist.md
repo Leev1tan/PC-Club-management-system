@@ -314,8 +314,11 @@ Prepare: Wake-on-LAN on in the BIOS and in Windows (see ClubDeployment.md, Wake-
       "Wake-on-LAN sent to … (MAC) via <broadcast>:<port>"
 - [ ] Set a wrong `Power:WakeBroadcast` (for example `abc`), restart the server: the log says that Wake-on-LAN
       is off; the start button answers "Wake-on-LAN is off: check Power:WakeBroadcast …"; set it back
-- [ ] Shut down a PC that the server cannot reach any more for a while: the queued command runs when the PC is
-      back within an hour; after an hour it expires and never runs
+- [ ] An old power command never runs: shut the PC down in Windows, then ⏻ Shut down in the admin UI (the dialog
+      says "runs only if the PC comes back within a few minutes"); start the PC by hand 5 minutes later: it does not
+      shut down, and agent.log has no "Shutdown scheduled". Again with ↻ Reboot and a start by hand after 1 minute
+      ("Fast startup" off, as in the Wake-on-LAN section; Windows started after the click): no restart. Disconnect the
+      network of a running PC, click Reboot, connect it again within 1 minute: it restarts
 - [ ] UA / EN: the dialog, the buttons and the toasts are in the selected language
 
 ### Test 19: Log Off and Login Lockouts (phase 7)
