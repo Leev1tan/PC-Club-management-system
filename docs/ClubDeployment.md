@@ -261,7 +261,9 @@ Install.cmd -ServerUrl "http://10.3.3.1:5081" -EnrollmentToken "<token>" -KioskM
 - Without the token the PC appears as "pending" in the admin UI (Devices). Approve it there (Owner,
   Manager or Tech). Reject unknown PCs.
 - A reinstalled PC with the same name keeps its record (zone, history) when it registers with the token;
-  its old key stops working. Revoke a PC that leaves the club (Devices, revoke button).
+  its old key stops working. If the name has two records (for example a second one approved from the pending list),
+  the PC takes the approved record that was online last; revoke the record that is not used any more. Revoke a PC
+  that leaves the club (Devices, revoke button).
 - A new PC is locked. A club PC is locked unless a session runs on it or staff unlocked it in the admin UI.
   A staff unlock of a PC without a session ends when the agent or the PC restarts.
 - A PC that was offline gets only its newest lock state when it comes back: an old unlock of a session that ended or

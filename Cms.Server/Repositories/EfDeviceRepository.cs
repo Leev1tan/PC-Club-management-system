@@ -32,7 +32,7 @@ public class EfDeviceRepository : IDeviceRepository
     /// Registration never hands out the key of an existing PC:
     ///  1. With the current device key: updates the PC and returns the same key (re-registration).
     ///  2. With the enrollment token: approved at once; a PC with the same host name gets a NEW key
-    ///     (reinstall), which ends the old key.
+    ///     (reinstall), which ends the old key. Of two records of the host name: the approved one seen last.
     ///  3. Without both: a new "pending" PC that does nothing until staff approve it.
     /// </summary>
     public DeviceRegistrationResult Register(DeviceRegistrationRequest request)
@@ -62,10 +62,16 @@ public class EfDeviceRepository : IDeviceRepository
             if (!_enrollment.TokenMatches(request.Token))
                 return DeviceRegistrationResult.Unauthorized("Wrong enrollment token.");
 
-            // Reinstall of a known PC: keep its zone, position and history, replace the key
+            // Reinstall of a known PC: keep its zone, position and history, replace the key. With two records of the host
+            // name (for example one approved from the pending list), the approved one that the PC used last, then the newest
+            // registration (Windows test 2026-12-01, LOW 6: without an order the oldest record was taken). Sorted in memory:
+            // EF Core cannot sort DateTimeOffset on SQLite.
             var existing = _db.Devices.Where(d => d.Hostname == hostname && d.Status != DeviceStatuses.Revoked)
                 .AsEnumerable()
                 .OrderBy(d => d.Status == DeviceStatuses.Approved ? 0 : 1)
+                .ThenByDescending(d => d.LastSeenUtc ?? DateTimeOffset.MinValue)
+                .ThenByDescending(d => d.RegisteredUtc ?? DateTimeOffset.MinValue)
+                .ThenBy(d => d.Id)
                 .FirstOrDefault();
             if (existing != null)
             {

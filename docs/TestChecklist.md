@@ -62,6 +62,9 @@ C:\ClubLauncher\Cms.Launcher.exe
 - [ ] Device status = "online"
 - [ ] Last seen updates every ~5 seconds
 - [ ] Hostname, OS, agent version displayed
+- [ ] Two approved records of one host name (Windows test 2026-12-01, LOW 6): stop ClubAgent, delete
+      `C:\ProgramData\ClubAgent\private\device.json`, run the PC setup with the fixed server address and the enrollment
+      code: agent.log "Registered device <id>" names the record that was online last (Devices: the newest "last seen")
 
 ### Test 2: Lock/Unlock
 From admin UI, click device's "Lock" button:
