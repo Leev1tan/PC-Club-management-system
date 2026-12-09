@@ -18,15 +18,17 @@ public class DevicesController : ControllerBase
     private readonly DeviceRuntimeState? _runtime;
     private readonly AuditLogger? _audit;
     private readonly Cms.Server.Billing.ClubClock? _clock;
+    private readonly Cms.Server.Devices.AgentHotPath? _hot;
 
     public DevicesController(IDeviceRepository devices, CmsDbContext db, DeviceRuntimeState? runtime = null, AuditLogger? audit = null,
-        Cms.Server.Billing.ClubClock? clock = null)
+        Cms.Server.Billing.ClubClock? clock = null, Cms.Server.Devices.AgentHotPath? hot = null)
     {
         _devices = devices;
         _db = db;
         _runtime = runtime;
         _audit = audit;
         _clock = clock;
+        _hot = hot is { Enabled: true } ? hot : null;
     }
 
     private Task AuditAsync(string action, Guid deviceId, string summary, object? details = null) =>
@@ -37,7 +39,7 @@ public class DevicesController : ControllerBase
     [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
     public async Task<ActionResult<DeviceRegistrationResponse>> Register([FromBody] DeviceRegistrationRequest request)
     {
-        var result = _devices.Register(request);
+        var result = await _devices.RegisterAsync(request);
         // A PC that joins with the enrollment token (new or reinstalled) is locked unless a session runs on it
         if (result.Response != null && result.Kind is DeviceRegistrationKind.Enrolled or DeviceRegistrationKind.ReEnrolled)
             await LockIfNoSessionAsync(result.Response.DeviceId);
@@ -93,7 +95,10 @@ public class DevicesController : ControllerBase
     public async Task<ActionResult<DeviceHeartbeatResponse>> Heartbeat([FromBody] DeviceHeartbeatRequest request)
     {
         var key = Request.Headers[DeviceKeyAuthenticationHandler.HeaderName].ToString();
-        var status = _devices.Heartbeat(key, request);
+        var claimed = User.FindFirst(DeviceKeyAuthenticationHandler.StatusClaim)?.Value;
+        var status = User.DeviceId() is { } self && claimed != null
+            ? await _devices.HeartbeatAsync(key, self, claimed, request)
+            : _devices.Heartbeat(key, request);
         if (status == null) return Unauthorized();
         // The real lock state of the PC in every heartbeat (also a lock of the agent at its start, which no command
         // acknowledges, and a staff PIN unlock on the screen), and the state of the lock screen
@@ -105,15 +110,21 @@ public class DevicesController : ControllerBase
         // Approved PCs get the hash of the staff PIN for the offline emergency unlock (null = no PIN set)
         // and the club settings of the lock screen (language, currency)
         if (status != DeviceStatuses.Approved) return Ok(new DeviceHeartbeatResponse(status, null));
-        var pinHash = await KioskSettings.GetStaffPinHashAsync(_db);
+        // The club settings from memory, and the details (event, reservation, session) only for the PCs that have them
+        // (Devices/AgentHotPath): a free PC gets the same answer without a database read
+        var club = _hot != null ? await _hot.ClubAsync(_db) : null;
+        var pinHash = club != null ? club.StaffPinHash : await KioskSettings.GetStaffPinHashAsync(_db);
         var clock = _clock ?? Cms.Server.Billing.ClubClock.System();
         // An event booking of the PC comes first (events and reservations never overlap on a PC)
-        var booked = User.DeviceId() is { } pc ? await Cms.Server.Events.EventHolds.ActiveAsync(_db, pc, clock) : null;
-        var hold = booked == null && User.DeviceId() is { } held ? await Cms.Server.Reservations.ReservationHolds.ActiveAsync(_db, held, clock) : null;
+        var booked = User.DeviceId() is { } pc && (_hot == null || (await _hot.EventPcsAsync(_db)).Contains(pc))
+            ? await Cms.Server.Events.EventHolds.ActiveAsync(_db, pc, clock, club?.Reservations) : null;
+        var hold = booked == null && User.DeviceId() is { } held && (_hot == null || (await _hot.ReservationPcsAsync(_db)).Contains(held))
+            ? await Cms.Server.Reservations.ReservationHolds.ActiveAsync(_db, held, clock, club?.Reservations) : null;
+        var hasSession = User.DeviceId() is { } occupied && (_hot == null || (await _hot.SessionPcsAsync(_db)).Contains(occupied));
         return Ok(new DeviceHeartbeatResponse(status, pinHash)
         {
-            Client = await Cms.Server.Devices.ClubLanguage.ClientSettingsAsync(_db),
-            Session = User.DeviceId() is { } deviceId ? await Cms.Server.Devices.PlayerSessions.InfoAsync(_db, deviceId) : null,
+            Client = club?.Client ?? await Cms.Server.Devices.ClubLanguage.ClientSettingsAsync(_db),
+            Session = hasSession && User.DeviceId() is { } deviceId ? await Cms.Server.Devices.PlayerSessions.InfoAsync(_db, deviceId) : null,
             Reservation = booked != null
                 ? new ClientReservationInfo { Id = booked.Id, Name = booked.Name, StartUtc = booked.StartUtc, StartLocal = booked.StartLocal, IsEvent = true, EndUtc = booked.EndUtc }
                 : hold == null ? null : new ClientReservationInfo { Id = hold.Id, Name = hold.Name, StartUtc = hold.StartUtc, StartLocal = hold.StartLocal }
@@ -328,18 +339,18 @@ public class DevicesController : ControllerBase
 
     [HttpGet("{deviceId:guid}/commands")]
     [Authorize(Policy = Policies.ApprovedDevice)]
-    public ActionResult<IEnumerable<CommandView>> Poll(Guid deviceId, [FromQuery] int max = 10)
+    public async Task<ActionResult<IEnumerable<CommandView>>> Poll(Guid deviceId, [FromQuery] int max = 10)
     {
         if (User.DeviceId() != deviceId) return Forbid();
-        return Ok(_devices.PollCommands(deviceId, Math.Clamp(max, 1, 50)));
+        return Ok(await _devices.PollCommandsAsync(deviceId, Math.Clamp(max, 1, 50)));
     }
 
     [HttpPost("{deviceId:guid}/commands/{commandId:guid}/ack")]
     [Authorize(Policy = Policies.ApprovedDevice)]
-    public IActionResult Ack(Guid deviceId, Guid commandId, [FromBody] AckCommandRequest request)
+    public async Task<IActionResult> Ack(Guid deviceId, Guid commandId, [FromBody] AckCommandRequest request)
     {
         if (User.DeviceId() != deviceId) return Forbid();
-        var ok = _devices.AckCommand(deviceId, commandId, request);
+        var ok = await _devices.AckCommandAsync(deviceId, commandId, request);
         if (!ok) return NotFound();
         return Ok();
     }

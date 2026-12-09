@@ -61,12 +61,16 @@ public static class EventHolds
         e.Status is EventStatuses.Scheduled or EventStatuses.Running && now >= e.StartUtc.AddMinutes(-holdMinutes) && now < e.EndUtc;
 
     /// <summary>The event that holds the PC now, or null.</summary>
-    public static async Task<EventHold?> ActiveAsync(CmsDbContext db, Guid deviceId, ClubClock clock, CancellationToken ct = default)
+    public static async Task<EventHold?> ActiveAsync(CmsDbContext db, Guid deviceId, ClubClock clock, CancellationToken ct = default) =>
+        await ActiveAsync(db, deviceId, clock, null, ct);
+
+    /// <summary>The event that holds the PC now, or null; <paramref name="settings"/> = the reservation settings when the caller has them.</summary>
+    public static async Task<EventHold?> ActiveAsync(CmsDbContext db, Guid deviceId, ClubClock clock, ReservationSettings? settings, CancellationToken ct = default)
     {
-        var settings = await ReservationSettings.LoadAsync(db, ct);
         var now = clock.UtcNow;
         var ids = await db.EventDevices.AsNoTracking().Where(d => d.DeviceId == deviceId).Select(d => d.EventId).ToListAsync(ct);
         if (ids.Count == 0) return null;
+        settings ??= await ReservationSettings.LoadAsync(db, ct);
         var today = ReservationService.DayOf(now, clock);
         var hold = (await db.Events.AsNoTracking()
                 .Where(e => ids.Contains(e.Id) && (e.Status == EventStatuses.Scheduled || e.Status == EventStatuses.Running) && e.StartDay >= today - 1 && e.StartDay <= today + 1)
