@@ -73,15 +73,20 @@ if (useSqlite)
 {
     (sqlitePath, sqliteCopiedFrom) = paths.ResolveSqlitePath(builder.Configuration);
     var sqliteConnection = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = sqlitePath }.ToString();
-    builder.Services.AddDbContext<CmsDbContext>(options => options.UseSqlite(sqliteConnection).AddInterceptors(hotPath.Interceptors));
+    builder.Services.AddPooledDbContextFactory<CmsDbContext>(options => options.UseSqlite(sqliteConnection).AddInterceptors(hotPath.Interceptors));
 }
 else
 {
     if (string.IsNullOrWhiteSpace(connectionString))
         throw new InvalidOperationException("Database:Provider is postgres but ConnectionStrings:DefaultConnection is empty.");
-    builder.Services.AddDbContext<CmsDbContext>(options =>
+    builder.Services.AddPooledDbContextFactory<CmsDbContext>(options =>
         options.UseNpgsql(connectionString).AddInterceptors(hotPath.Interceptors));
 }
+// One CmsDbContext per request (scope), taken from a pool: a new context built the options and the internal services of
+// EF Core again for every request (2000 PCs: about 2400 requests a second). The scope gives it back to the pool at its end;
+// ForRequest resets the state of CmsDbContext, EF Core resets its own.
+builder.Services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<CmsDbContext>>().CreateDbContext()
+    .ForRequest(sp.GetRequiredService<ShiftOptions>()));
 
 // Cash and card payments need an open shift (Shifts:RequireOpenShift, default true); used by CmsDbContext
 builder.Services.AddSingleton(ShiftOptions.FromConfiguration(builder.Configuration));

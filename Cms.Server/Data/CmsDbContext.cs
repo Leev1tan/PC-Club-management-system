@@ -42,14 +42,32 @@ public partial class CmsDbContext : DbContext
     /// Cash and card rows of the ledger need an open shift (Shifts:RequireOpenShift, default true).
     /// Set by dependency injection; a context created with <c>new</c> (tools, unit tests) does not check.
     /// </summary>
-    public bool RequireOpenShift { get; init; }
+    public bool RequireOpenShift { get => _requireOpenShift; init => _requireOpenShift = value; }
+    private bool _requireOpenShift;
 
     /// <summary>One-time jobs that copy old history (ledger backfill, demo seed) set this to skip the shift check.</summary>
     internal bool SkipShiftCheck { get; set; }
 
-    public CmsDbContext(DbContextOptions<CmsDbContext> options, ShiftOptions shiftOptions) : base(options)
+    // Internal: a pooled context needs exactly one public constructor (the one with the options only); the server sets
+    // the shift check with ForRequest, tests use this one
+    internal CmsDbContext(DbContextOptions<CmsDbContext> options, ShiftOptions shiftOptions) : base(options)
     {
         RequireOpenShift = shiftOptions.RequireOpenShift;
+    }
+
+    /// <summary>
+    /// The server takes its contexts from a pool (Program.cs: AddPooledDbContextFactory), so one instance serves many
+    /// requests. EF Core resets its own state (change tracker, transaction, command timeout) when a context goes back to
+    /// the pool; this resets the state of this class when a request takes it: every field below must be set here.
+    /// </summary>
+    internal CmsDbContext ForRequest(ShiftOptions shiftOptions)
+    {
+        _requireOpenShift = shiftOptions.RequireOpenShift;
+        SkipShiftCheck = false;
+        _currency = null;
+        HotPathSaving = null;
+        HotPathAtCommit = null;
+        return this;
     }
 
     private Cms.Server.Billing.ClubCurrency? _currency;
