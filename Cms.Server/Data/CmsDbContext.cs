@@ -63,6 +63,12 @@ public partial class CmsDbContext : DbContext
 
     internal void SetCurrency(Cms.Server.Billing.ClubCurrency currency) => _currency = currency;
 
+    /// <summary>Agent hot path (Devices/AgentHotPath): the changes of the SaveChanges that runs now.</summary>
+    internal Cms.Server.Devices.AgentHotPath.Changes? HotPathSaving { get; set; }
+
+    /// <summary>Agent hot path: the changes written in the open transaction, published again when it commits.</summary>
+    internal Cms.Server.Devices.AgentHotPath.Changes? HotPathAtCommit { get; set; }
+
     public const string ActiveSessionIndex = "IX_Sessions_DeviceId_Active";
     public const string OpenShiftIndex = "IX_Shifts_Open";
     public const string RefundOfSaleIndex = "IX_Sales_RefundOfSaleId";

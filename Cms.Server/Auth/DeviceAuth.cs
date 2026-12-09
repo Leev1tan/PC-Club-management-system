@@ -156,18 +156,26 @@ public sealed class DeviceKeyAuthenticationHandler : AuthenticationHandler<Authe
         if (string.IsNullOrWhiteSpace(key)) return AuthenticateResult.NoResult();
 
         var hash = DeviceKeys.Hash(key);
-        var db = Context.RequestServices.GetRequiredService<CmsDbContext>();
-        var device = await db.Devices.AsNoTracking()
-            .Where(d => d.DeviceKey == hash)
-            .Select(d => new { d.Id, d.Status })
-            .FirstOrDefaultAsync(Context.RequestAborted);
-        if (device == null || device.Status == DeviceStatuses.Revoked)
-            return AuthenticateResult.Fail("Unknown device key");
+        // The key check of every agent request: from memory while no device key or status changed (Devices/AgentHotPath)
+        var hot = Context.RequestServices.GetService<Cms.Server.Devices.AgentHotPath>();
+        if (hot == null || !hot.TryDevice(hash, out var id, out var status))
+        {
+            var generation = hot?.AuthGeneration ?? 0;
+            var db = Context.RequestServices.GetRequiredService<CmsDbContext>();
+            var device = await db.Devices.AsNoTracking()
+                .Where(d => d.DeviceKey == hash)
+                .Select(d => new { d.Id, d.Status })
+                .FirstOrDefaultAsync(Context.RequestAborted);
+            if (device == null || device.Status == DeviceStatuses.Revoked)
+                return AuthenticateResult.Fail("Unknown device key");
+            (id, status) = (device.Id, device.Status);
+            hot?.RememberDevice(hash, id, status, generation);
+        }
 
         var identity = new ClaimsIdentity(new[]
         {
-            new Claim(DeviceIdClaim, device.Id.ToString()),
-            new Claim(StatusClaim, device.Status),
+            new Claim(DeviceIdClaim, id.ToString()),
+            new Claim(StatusClaim, status),
         }, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }

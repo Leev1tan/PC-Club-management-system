@@ -66,18 +66,21 @@ var useSqlite = provider switch
 };
 string? sqliteCopiedFrom = null;
 string? sqlitePath = null;
+// The agent hot path in memory (Devices/AgentHotPath): every CmsDbContext reports its writes to it
+var hotPath = Cms.Server.Devices.AgentHotPath.FromConfiguration(builder.Configuration);
+builder.Services.AddSingleton(hotPath);
 if (useSqlite)
 {
     (sqlitePath, sqliteCopiedFrom) = paths.ResolveSqlitePath(builder.Configuration);
     var sqliteConnection = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = sqlitePath }.ToString();
-    builder.Services.AddDbContext<CmsDbContext>(options => options.UseSqlite(sqliteConnection));
+    builder.Services.AddDbContext<CmsDbContext>(options => options.UseSqlite(sqliteConnection).AddInterceptors(hotPath.Interceptors));
 }
 else
 {
     if (string.IsNullOrWhiteSpace(connectionString))
         throw new InvalidOperationException("Database:Provider is postgres but ConnectionStrings:DefaultConnection is empty.");
     builder.Services.AddDbContext<CmsDbContext>(options =>
-        options.UseNpgsql(connectionString));
+        options.UseNpgsql(connectionString).AddInterceptors(hotPath.Interceptors));
 }
 
 // Cash and card payments need an open shift (Shifts:RequireOpenShift, default true); used by CmsDbContext
