@@ -108,7 +108,7 @@ public sealed class MessageKeyTests : IDisposable
         }
     }
 
-    private static string RepoFile(string relative)
+    internal static string RepoFile(string relative)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, "ClubManagementSystem.sln"))) return Path.Combine(dir.FullName, relative);

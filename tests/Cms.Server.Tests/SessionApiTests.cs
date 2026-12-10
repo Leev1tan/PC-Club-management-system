@@ -112,4 +112,50 @@ public sealed class SessionApiTests : ApiTestBase, IClassFixture<CmsFactory>
         var rows = await owner.GetFromJsonAsync<JsonElement>($"/api/ledger?userId={player}");
         Assert.Contains(rows.EnumerateArray(), r => r.GetProperty("type").GetString() == LedgerTypes.PackagePurchase);
     }
+
+    /// <summary>
+    /// A deleted tariff made an open session free: the session lost its tariff, and the end billed nothing (audit v1.0.0,
+    /// must fix 1). A tariff of an active session (running or paused, also of an earlier PC of a moved session) stays.
+    /// </summary>
+    [Fact]
+    public async Task A_tariff_that_an_active_session_uses_cannot_be_deleted()
+    {
+        var owner = await _factory.LoginOwnerAsync();
+        var manager = await StaffAsync(StaffRoles.Manager);
+        var cashier = await StaffAsync(StaffRoles.Cashier);
+        async Task<(Guid Zone, string Tariff)> ZoneAsync()
+        {
+            var zone = await JsonAsync(await owner.PostAsJsonAsync("/api/zones", new { name = "Del " + Guid.NewGuid().ToString("N")[..6] }));
+            var zoneId = Guid.Parse(zone.GetProperty("id").GetString()!);
+            var tariff = await JsonAsync(await owner.PostAsJsonAsync("/api/tariffs", new { name = "In use", pricePerHour = 60, isDefault = false, zoneId }));
+            return (zoneId, tariff.GetProperty("id").GetString()!);
+        }
+        var (zoneA, tariffA) = await ZoneAsync();
+        var (zoneB, tariffB) = await ZoneAsync();
+        var pc1 = await AddDeviceAsync(zoneA);
+        var pc2 = await AddDeviceAsync(zoneB);
+        var started = await JsonAsync(await cashier.PostAsJsonAsync("/api/sessions", new { deviceId = pc1, tariffId = tariffA })); // open-ended
+        var id = started.GetProperty("id").GetString();
+
+        var refused = await manager.DeleteAsync($"/api/tariffs/{tariffA}");
+        Assert.Equal((HttpStatusCode.Conflict, "tariff_in_use"), (refused.StatusCode, await CodeAsync(refused)));
+        await JsonAsync(await cashier.PostAsync($"/api/sessions/{id}/pause", null));
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.DeleteAsync($"/api/tariffs/{tariffA}")).StatusCode);
+
+        // Moved to another zone: the session takes tariff B, its first segment still bills tariff A
+        var moved = await JsonAsync(await cashier.PostAsJsonAsync($"/api/sessions/{id}/transfer", new { targetDeviceId = pc2 }));
+        Assert.Equal(tariffB, moved.GetProperty("tariffId").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.DeleteAsync($"/api/tariffs/{tariffA}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.DeleteAsync($"/api/tariffs/{tariffB}")).StatusCode);
+
+        await JsonAsync(await cashier.PostAsync($"/api/sessions/{id}/end", null));
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/tariffs/{tariffA}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/tariffs/{tariffB}")).StatusCode);
+
+        // The admin UI shows the refusal in both languages (it translates errors.<code>)
+        var i18n = File.ReadAllText(MessageKeyTests.RepoFile("admin-ui/app/i18n.ts"));
+        var en = i18n.IndexOf("export const en", StringComparison.Ordinal);
+        Assert.Contains("tariff_in_use:", i18n[..en]);
+        Assert.Contains("tariff_in_use:", i18n[en..]);
+    }
 }

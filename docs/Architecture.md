@@ -139,7 +139,7 @@ GET  /api/sessions               → The last 200 sessions (active open-ended: c
 GET  /api/sessions/search?status=&player=&pc=&from=&to=&page=&pageSize= → Sessions tab: pages, total  [front desk]
 GET  /api/sessions/revenue       → Revenue (PC time + bar net) of today, 7 and 30 club days, from the ledger  [Owner, Manager]
 GET  /api/tariffs, POST /api/tariffs/quote        → Tariffs with rules, price of prepaid minutes   [front desk]
-POST/PUT/DELETE /api/tariffs     → Tariff with its rule list                      [Owner, Manager]
+POST/PUT/DELETE /api/tariffs     → Tariff with its rule list; DELETE: 409 tariff_in_use while an active session uses it  [Owner, Manager]
 GET  /api/packages[?zoneId|deviceId]              → Package catalog, "on sale now" and end time    [front desk]
 POST/PUT/DELETE /api/packages    → Package catalog                                [Owner, Manager]
 GET  /api/billing/settings, PUT  → Club time zone, cashback tiers (PUT: Owner, Manager)

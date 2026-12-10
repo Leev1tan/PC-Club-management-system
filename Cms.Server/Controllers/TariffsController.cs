@@ -89,6 +89,10 @@ public class TariffsController : ControllerBase
         var cur = await _db.CurrencySymbolAsync();
         var tariff = await _db.Tariffs.FindAsync(id);
         if (tariff == null) return NotFound();
+        // An open session bills its tariff at the end (also a paused one, and the segments of a moved one): without it the time is free
+        if (await _db.Sessions.AnyAsync(s => s.Status == "active"
+                && (s.TariffId == id || _db.SessionSegments.Any(g => g.SessionId == s.Id && g.TariffId == id))))
+            return Conflict(new { error = "The tariff is in use by an active session. Delete it after the session ends.", code = "tariff_in_use" });
         _db.Tariffs.Remove(tariff);
         await _db.SaveChangesAsync();
         await _audit.WriteAsync(AuditActions.TariffDeleted, "tariff", id, $"Tariff '{tariff.Name}' deleted ({MoneyText.Of(tariff.PricePerHour)} {cur}/h)",
