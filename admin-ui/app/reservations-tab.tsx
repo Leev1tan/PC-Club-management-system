@@ -403,7 +403,7 @@ export function CheckInDialog({ reservation, reservationId, toast, onClose, onDo
         <QuoteBox quote={quote} loading={loading} />
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>{t.cancel}</button>
-          <button className="btn btn-success" disabled={busy || !quote || quote.insufficient || (overrun && overrunReason.trim().length < 3)} onClick={go}>{t.resv.checkIn}</button>
+          <button className="btn btn-success" disabled={busy || loading || !quote || quote.insufficient || (overrun && overrunReason.trim().length < 3)} onClick={go}>{t.resv.checkIn}</button>
         </div>
       </div>
     </div>

@@ -300,7 +300,8 @@ export function StartSessionDialog({ device, tariffs, toast, onClose, onDone, ca
 
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>{t.cancel}</button>
-          <button className="btn btn-primary" disabled={busy || !ready || !quote || quote.insufficient || debtBlocks || (free && reason.trim().length < 3)
+          {/* Never while a new quote loads: the box still shows the old price (audit v1.0.0, must fix 3) */}
+          <button className="btn btn-primary" disabled={busy || loading || !ready || !quote || quote.insufficient || debtBlocks || (free && reason.trim().length < 3)
             || (held && !override) || (overrun && overrunReason.trim().length < 3)} onClick={start}>{t.session.start}</button>
         </div>
       </div>
