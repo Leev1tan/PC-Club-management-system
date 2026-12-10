@@ -7,8 +7,16 @@
 
 /* ── Shared by every style: the user menu of the top bar and the pcs-online text ── */
 .top-online { font-size: 12px; color: var(--text-muted); }
+.theme-tile[data-theme] { font-variant-numeric: lining-nums tabular-nums; }
 .user-menu { position: relative; }
-.user-menu-button { font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.user-menu-button { font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 4px 6px; border-radius: var(--radius-sm); color: var(--text-secondary); }
+.user-menu-button:hover { background: var(--bg-hover); color: var(--text-primary); }
+/* On a phone the chip of the classic top bar is hidden (globals.css); the menu button stays as an icon, because it holds
+   the style of the panel and the sign-out */
+@media (max-width: 768px) {
+  .top-bar-actions .user-menu .user-chip.user-menu-button { display: inline-flex; }
+  .user-menu-name, .user-menu-role { display: none; }
+}
 .user-menu-list { right: 0; left: auto; top: calc(100% + 6px); min-width: 260px; max-height: min(70vh, 560px); overflow-y: auto; z-index: 60; }
 .user-menu-head { padding: 10px 12px 8px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--border); display: grid; gap: 2px; }
 .user-menu-head span, .user-menu-label span { font-size: 12px; font-weight: 400; color: var(--text-muted); }
@@ -117,7 +125,7 @@
 :root[data-theme="plan"] {
   & .topnav { background: var(--bg-abyss); border-bottom: 0; }
   & .topnav-tab.active { border-bottom-color: var(--text-primary); }
-  & .content-area { padding: 0 16px 16px; }
+  & .content-area { padding: 12px 16px 16px; }
   & .section-card, & .stat-card { border-radius: 0; border-color: var(--border-strong); box-shadow: none; }
   & .section-card-header { border-bottom-color: var(--border); }
   & .data-table tbody tr { border-bottom-color: var(--border); }

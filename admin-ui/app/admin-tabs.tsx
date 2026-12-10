@@ -354,8 +354,8 @@ function ClubThemeSettings({ toast }: { toast: ToastFn }) {
 
   return (
     <div className="section-card theme-card">
-      <div className="section-card-header"><span className="section-card-title">{t.settings.themeTitle}</span></div>
-      <p className="auth-sub">{t.settings.themeHint}</p>
+      <div className="section-card-header"><span className="section-card-title">{t.styles.clubTitle}</span></div>
+      <p className="auth-sub">{t.settings.themeHint} {t.styles.clubHint}</p>
       <StyleTiles value={theme} onPick={setTheme} />
       {isNewStyle(theme) && <p className="form-hint">{fmt(t.styles.lockScreen, { name: t.styles.names[launcherOf(theme)] })}</p>}
       <form className="theme-form" onSubmit={e => { e.preventDefault(); if (!busy) save(); }}>

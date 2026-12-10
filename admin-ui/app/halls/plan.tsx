@@ -48,13 +48,16 @@ function Desk({ p, s }: { p: HallProps; s: Seat }) {
 
 export function PlanHall({ p, banner }: { p: HallProps; banner?: ReactNode }) {
   const c = p.hall.counts;
+  // The half rooms stand in pairs; an odd last one takes the whole width (no empty wall area beside it)
+  const halves = p.hall.zones.filter(z => !wideRoom(z.seats.length));
+  const lastHalf = halves.length % 2 === 1 ? halves[halves.length - 1] : null;
   return (
     <div className="hv hv-plan">
       <div className="plan-sheet">
         {banner}
         <div className="plan-walls">
           {p.hall.zones.map((z, i) => (
-            <section key={z.id ?? 'none'} className={`plan-room room-${(i % 4) + 1} ${wideRoom(z.seats.length) ? 'wide' : 'half'}`} aria-label={z.name}>
+            <section key={z.id ?? 'none'} className={`plan-room room-${(i % 4) + 1} ${wideRoom(z.seats.length) || z === lastHalf ? 'wide' : 'half'}`} aria-label={z.name}>
               <div className="plan-rows">
                 {chunk(z.seats, wideRoom(z.seats.length) ? 6 : 4).map((row, r) => (
                   <div key={r} className={`plan-row ${r % 2 === 0 ? 'chairs-up' : 'chairs-down'}`}>

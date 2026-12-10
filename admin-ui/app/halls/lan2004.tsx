@@ -30,7 +30,7 @@ function Row({ p, s, selected, onSelect }: { p: HallProps; s: Seat; selected: bo
       <td className="lan-num">{s.num}{p.menu(s)}</td>
       <td className="lan-who">{busy ? who(s) : s.state === 'free' ? t.styles.free : t.styles.offline}</td>
       <td className="lan-game">{busy ? s.game ?? '' : freeNote(s) ?? ''}</td>
-      <td className="lan-left">{busy ? (s.open ? t.styles.open : <span className={s.soon ? 'lan-soon' : ''}>{clockText(s)}</span>) : ''}</td>
+      <td className="lan-left">{busy ? (s.open ? t.styles.open : <span className={s.soon ? 'lan-soon-tag' : ''}>{clockText(s)}</span>) : ''}</td>
       <td className="lan-end">{busy ? (s.state === 'paused' ? t.styles.paused : s.open ? '—' : endClock(s)) : ''}</td>
       <td className="lan-pay">{busy ? (selected ? <Keys p={p} s={s} /> : `${s.label ?? ''}${paymentText(s) ? `, ${paymentText(s)}` : ''}`)
         : s.state === 'free' && price !== null ? fmt(t.styles.perHour, { price: money(price) }) : ''}</td>

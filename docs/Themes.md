@@ -95,6 +95,45 @@ and the Cyrillic letters of Ukrainian.
 The licence of each family is in `Cms.Launcher/Fonts/<Family>-OFL.txt`, and the release zip of the launcher has it in
 `launcher\Fonts\`. `Cms.Launcher/Fonts/SOURCES.txt` tells where each file comes from.
 
+## Styles (phase 1)
+
+A style is a named bundle of the admin UI: the design tokens (colours, fonts, radii, spacing), the hall view (how the PC
+map is drawn) and small signature parts. The four themes above are styles too. Six new styles came from the design
+mockups (x/design3 and x/design4). Each new style has one mode, so the dark/light button is not shown for it.
+
+| Style | Id | Mode | Navigation | Hall view | Signature |
+| --- | --- | --- | --- | --- | --- |
+| Креслення залу (A) | `plan` | light | top | floor plan: rooms per zone, desks with chairs, a dimension line for the time left | red revision cloud around a desk with 10 minutes or less, and around the cash variance on the Z-report |
+| Табло відправлень (B) | `board` | dark | side | departure board sorted by the end time, a seat mini-map in the rail | split-flap tiles for times and key amounts |
+| Зошит адміністратора (C) | `notebook` | light | side | hour chart on squared paper, one square = 15 minutes | red margin line (the current time, the dialogs, the Z-report) |
+| Зал в ефірі (D) | `onair` | dark | side | player name plates by zone in team colours, the "Далі" rail | red time tag for 10 minutes or less |
+| Зал на клавішах (E) | `keycaps` | light | top | a keyboard: one keycap per PC, the space bar starts a session (also the Space key) | the keycap |
+| Локалка 2004 (F) | `lan2004` | dark (olive) | top | the Tab scoreboard with team sections, a radar, the money in the HUD | yellow number keys 1-4 (+30 min, +1 h, pause, end) |
+
+Every hall view draws the same data as the PC map and calls the same actions: a click on a seat opens the same PC menu
+(start, +30 min, pause, transfer, end, check-in, lock, power, message). On a phone every new style has a bottom tab bar.
+
+**Who chooses.** The Owner chooses the club style in Settings, together with the accent and the logo
+(`PUT /api/settings/theme`). A Manager sees only the style card in Settings (`PUT /api/settings/style`); the accent stays
+when it suits the new style, else it is removed. Each staff member can use another style in the user menu of the top
+bar. That choice stays in this browser only (`ccms.style`), and "Стиль клубу" goes back to the club style. The owner
+accent applies only to the club style.
+
+**The lock screens.** The launcher of this version knows only the four themes. The server sends the PCs the nearest
+theme: `light` for plan, notebook and keycaps, `pro-dark` for board, onair and lan2004 (`ClubStyles.LauncherTheme`). An
+agent that still gets an unknown name reads it as `cyber` (`ClubThemes.Normalize`), so nothing breaks. An accent of a new
+style must reach 3:1 on its own surface and on the surface of that lock screen theme.
+
+**Fonts of the new styles** (admin UI only, self-hosted by next/font, SIL OFL 1.1, Cyrillic and the ₴ sign checked in the
+mockups): Geologica (plan); Fira Sans Extra Condensed and Martian Mono (board); Alegreya Sans with lining figures
+(notebook); Fira Sans and Fira Sans Extra Condensed (onair); Onest and Martian Mono (keycaps); PT Sans and PT Sans Narrow
+(lan2004). Money and timers use tabular figures.
+
+**Checks.** `admin-ui/scripts/check-tokens.mjs` checks that every style of `admin-ui/app/styles.json` has its token
+block, that every block defines the same tokens, and that the text colours reach 4.5:1 (the same rule as
+`ThemeTokensParityTests`). `ClubStylesTests` and `BrandingTests` cover the names, the modes, the lock screen theme and the
+manager endpoint.
+
 ## Readability rules
 
 - Every text colour has a contrast of at least 4.5:1 on every surface of its theme and mode, also on a soft fill of
