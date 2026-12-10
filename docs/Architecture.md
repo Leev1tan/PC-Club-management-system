@@ -319,6 +319,8 @@ heartbeat at once, so the session screen shows the player, the balances, the tar
 at the end like any post-paid session. The server computes when the played time would cost the balances
 (bonus + real; the exact post-paid price with rules, step rounding and minimum charge, by binary search over
 minutes) and sends that time as the session end, so the agent locks the PC on time also without the server.
+A player who starts without the bonus (`useBonus` false, stored as `Sessions.KeepBonus`) gets the end, the automatic
+end and the final charge from the real balance only; the bonus stays untouched, also when staff end the session.
 Every 5 s the expiry service re-computes it: a top-up moves the end (sent when it moved by 30 s or more), and when
 the money is used up the session ends, paid from the balances (a rest after a bar purchase from the balance
 becomes debt), audited "balance used up". Pause keeps the end; resume and transfer send the new one. The end

@@ -126,6 +126,68 @@ public sealed class BalanceLimitTests : IDisposable
         }
     }
 
+    private StartSessionRequest NoBonus(Guid player) =>
+        new(_pc, null, player, null, PaymentMethod: PaymentMethods.Balance, UseBonus: false, LimitToBalance: true);
+
+    [Fact]
+    public async Task Without_the_bonus_the_quote_the_end_and_the_automatic_end_use_the_real_balance_only()
+    {
+        // Audit item 4: 45 ₴ real balance = 1 h; with the 90 ₴ bonus it would be 3 h
+        var player = await PlayerAsync(45m, bonus: 90m);
+        Guid id;
+        await using (var db = _testDb.NewContext())
+        {
+            var quote = await Service(db).QuoteStartAsync(NoBonus(player));
+            Assert.Equal(Local(0, 11), quote.Value!.EndUtc); // the start dialog shows the same end
+            var started = await Service(db).StartAsync(NoBonus(player));
+            Assert.True(started.Ok, started.Error?.Message);
+            Assert.Equal(Local(0, 11), started.Value!.BalanceEndUtc);
+            id = started.Value.Id;
+        }
+
+        // The 5 s check keeps the end of the real balance and sends nothing new
+        At(Local(0, 10, 30));
+        Assert.Equal(0, await TickAsync());
+        await using (var db = _testDb.NewContext())
+            Assert.Equal(Local(0, 11), (await db.Sessions.AsNoTracking().SingleAsync(s => s.Id == id)).BalanceEndUtc);
+        Assert.Single(await SessionSetsAsync(_pc));
+
+        // At 11:00 the real balance is used up: the session ends, the bonus stays untouched
+        At(Local(0, 11));
+        Assert.Equal(1, await TickAsync());
+        await using (var db = _testDb.NewContext())
+        {
+            var ended = await db.Sessions.AsNoTracking().SingleAsync(s => s.Id == id);
+            Assert.Equal(("ended", 45m), (ended.Status, ended.TotalCost));
+            var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == player);
+            Assert.Equal((0m, 90m, 0m), (user.Balance, user.BonusPoints, user.Debt));
+            var charge = await db.Ledger.AsNoTracking().SingleAsync(l => l.SessionId == id);
+            Assert.Equal((-45m, 0m), (charge.BalanceDelta, charge.BonusDelta));
+            Assert.Empty(await Ledger.ReconcileAsync(db));
+        }
+    }
+
+    [Fact]
+    public async Task Without_the_bonus_an_end_by_the_staff_keeps_the_bonus_too()
+    {
+        var player = await PlayerAsync(45m, bonus: 90m);
+        Guid id;
+        await using (var db = _testDb.NewContext()) id = (await Service(db).StartAsync(NoBonus(player))).Value!.Id;
+        At(Local(0, 10, 30));
+        await using (var db = _testDb.NewContext())
+        {
+            // The end dialog sends useBonus true by default: the choice of the player at the start wins
+            var ended = await Service(db).EndAsync(id, new EndSessionRequest());
+            Assert.True(ended.Ok, ended.Error?.Message);
+            Assert.Equal((22.5m, 0m), (ended.Value!.FromBalances.FromBalance, ended.Value.FromBalances.FromBonus));
+        }
+        await using (var db = _testDb.NewContext())
+        {
+            var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == player);
+            Assert.Equal((22.5m, 90m), (user.Balance, user.BonusPoints));
+        }
+    }
+
     [Fact]
     public async Task Money_spent_elsewhere_ends_the_session_early_and_a_rest_becomes_debt()
     {

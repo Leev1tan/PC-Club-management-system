@@ -472,6 +472,7 @@ public partial class CmsDbContext : DbContext
             entity.Property(e => e.PaymentMethod).HasMaxLength(16);
             // A default, so rows written without the column (older code, raw SQL) stay valid
             entity.Property(e => e.LimitToBalance).HasDefaultValue(false);
+            entity.Property(e => e.KeepBonus).HasDefaultValue(false);
             entity.Property(e => e.DiscountPercent).HasColumnType("decimal(5,2)").HasDefaultValue(0m);
             entity.HasIndex(e => new { e.DeviceId, e.Status });
             // At most ONE active session per PC, enforced by the database (partial unique index)
@@ -688,6 +689,11 @@ public class SessionEntity
     public bool LimitToBalance { get; set; }
     /// <summary>LimitToBalance: when the balances run out at the tariff prices (re-computed every 5 s; kept while paused).</summary>
     public DateTimeOffset? BalanceEndUtc { get; set; }
+    /// <summary>
+    /// LimitToBalance: the player chose not to use the bonus at the start (UseBonus false). The end, the automatic end and the
+    /// final charge then use the real balance only, and the bonus stays untouched. False (old rows): the bonus is used first.
+    /// </summary>
+    public bool KeepBonus { get; set; }
     /// <summary>Loyalty discount on the PC time of this session, in percent, from the player's tier at the start (0 = none).</summary>
     public decimal DiscountPercent { get; set; }
 }

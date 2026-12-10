@@ -451,6 +451,7 @@ public sealed class SessionService
             PaidMinutes = minutes,
             LimitToBalance = balanceEnd.HasValue,
             BalanceEndUtc = balanceEnd,
+            KeepBonus = balanceEnd.HasValue && !req.UseBonus,
             DiscountPercent = discountPercent
         };
         var discountText = discount > 0 ? $" (знижка {discountName} {discountPercent:0.##}%: -{MoneyText.Of(discount)} {cur})" : "";
@@ -602,7 +603,9 @@ public sealed class SessionService
                 var minutesText = $"{quote?.BilledMinutes ?? 0} хв" + (session.DiscountPercent > 0 ? $", знижка {session.DiscountPercent:0.##}%" : "");
                 if (method == PaymentMethods.Balance)
                 {
-                    charge = await Wallet.ChargeUpToAsync(_db, session.UserId!.Value, session.TotalCost, SpendPurpose.PcTime, req?.UseBonus ?? true);
+                    // A session from the balance that the player started without the bonus never spends it (audit item 4)
+                    charge = await Wallet.ChargeUpToAsync(_db, session.UserId!.Value, session.TotalCost, SpendPurpose.PcTime,
+                        (req?.UseBonus ?? true) && !session.KeepBonus);
                     if (charge.Total > 0)
                     {
                         await Ledger.AppendAsync(_db, new LedgerEntryEntity
@@ -1138,7 +1141,7 @@ public sealed class SessionService
         return now.AddMinutes(lo);
     }
 
-    /// <summary>When the balances of the player run out for this session (null: no tariff or no player).</summary>
+    /// <summary>When the balances of the player run out for this session (null: no tariff or no player); KeepBonus: the real balance only.</summary>
     public async Task<DateTimeOffset?> ProjectBalanceEndAsync(SessionEntity session, DateTimeOffset now)
     {
         if (!session.UserId.HasValue) return null;
@@ -1151,7 +1154,7 @@ public sealed class SessionService
         decimal Cost(DateTimeOffset until) => Loyalty.Apply(TariffCalculator.QuotePlayed(
             segments.Select(s => (s.TariffId.HasValue && pricing.TryGetValue(s.TariffId.Value, out var p) ? p : billing, s.StartUtc, s.EndUtc ?? until)),
             billing, _clock.Zone).Total, session.DiscountPercent);
-        return ProjectEnd(Cost, accounts.Balance + accounts.Bonus, now);
+        return ProjectEnd(Cost, accounts.Balance + (session.KeepBonus ? 0m : accounts.Bonus), now);
     }
 
     /// <summary>

@@ -1445,6 +1445,11 @@ namespace Cms.Server.Migrations
                     b.Property<bool>("IsPrepaid")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("KeepBonus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("LimitToBalance")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
