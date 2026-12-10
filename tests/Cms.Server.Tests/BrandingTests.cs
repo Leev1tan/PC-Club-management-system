@@ -228,6 +228,115 @@ public sealed class BrandingTests : ApiTestBase, IClassFixture<CmsFactory>
         }
     }
 
+    [Theory]
+    [InlineData("plan", "light")]
+    [InlineData("board", "pro-dark")]
+    [InlineData("notebook", "light")]
+    [InlineData("onair", "pro-dark")]
+    [InlineData("keycaps", "light")]
+    [InlineData("lan2004", "pro-dark")]
+    public async Task A_new_style_reaches_the_pages_and_the_PCs_get_the_nearest_theme(string style, string launcher)
+    {
+        var owner = await OwnerWithDefaultsAsync();
+        var pc = await TestPc.AddAsync(_factory);
+        try
+        {
+            var set = await JsonAsync(await owner.PutAsJsonAsync("/api/settings/theme", new { theme = style.ToUpperInvariant(), accent = (string?)null }));
+            Assert.Equal(style, set.GetProperty("theme").GetString());
+            Assert.Equal(style, (await PublicThemeAsync()).GetProperty("theme").GetString());
+            // An older launcher knows only the four themes: it gets the nearest one, never the style name
+            Assert.Equal(launcher, (await pc.HeartbeatAsync()).GetProperty("client").GetProperty("theme").GetString());
+        }
+        finally
+        {
+            await OwnerWithDefaultsAsync();
+        }
+    }
+
+    [Fact]
+    public async Task The_accent_of_a_new_style_must_suit_the_lock_screen_too()
+    {
+        var owner = await OwnerWithDefaultsAsync();
+        try
+        {
+            // Amber is fine on the navy board and on the Pro Dark lock screen
+            var set = await JsonAsync(await owner.PutAsJsonAsync("/api/settings/theme", new { theme = "board", accent = "#F2B63E" }));
+            Assert.Equal("#F2B63E", set.GetProperty("accent").GetString());
+            // Amber on the white sheet of plan is refused (one mode, plus the Light lock screen)
+            var res = await owner.PutAsJsonAsync("/api/settings/theme", new { theme = "plan", accent = "#F2B63E" });
+            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+            Assert.Equal("accent_low_contrast", await CodeAsync(res));
+            Assert.Equal("board", (await PublicThemeAsync()).GetProperty("theme").GetString());
+        }
+        finally
+        {
+            await OwnerWithDefaultsAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Owner_and_manager_set_the_style_and_a_cashier_may_not()
+    {
+        var owner = await OwnerWithDefaultsAsync();
+        var manager = await StaffAsync(StaffRoles.Manager);
+        var cashier = await StaffAsync(StaffRoles.Cashier);
+        var anonymous = _factory.NewClient();
+        var pc = await TestPc.AddAsync(_factory);
+        try
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PutAsJsonAsync("/api/settings/style", new { style = "board" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PutAsJsonAsync("/api/settings/style", new { style = "board" })).StatusCode);
+            var unknown = await manager.PutAsJsonAsync("/api/settings/style", new { style = "neon" });
+            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+            Assert.Equal("bad_theme", await CodeAsync(unknown));
+
+            // The owner accent stays when it suits the new style
+            await JsonAsync(await owner.PutAsJsonAsync("/api/settings/theme", new { theme = "pro-dark", accent = "#E0457B" }));
+            var set = await JsonAsync(await manager.PutAsJsonAsync("/api/settings/style", new { style = "onair" }));
+            Assert.Equal(("onair", "#E0457B"), (set.GetProperty("theme").GetString(), set.GetProperty("accent").GetString()));
+            Assert.Equal("pro-dark", (await pc.HeartbeatAsync()).GetProperty("client").GetProperty("theme").GetString());
+
+            // An accent that does not suit the new style is removed (dark grey on the navy board)
+            await JsonAsync(await owner.PutAsJsonAsync("/api/settings/theme", new { theme = "plan", accent = "#4B535E" }));
+            set = await JsonAsync(await manager.PutAsJsonAsync("/api/settings/style", new { style = "board" }));
+            Assert.Equal("board", set.GetProperty("theme").GetString());
+            Assert.Equal(JsonValueKind.Null, set.GetProperty("accent").ValueKind);
+
+            // A club theme from the manager: the PCs get it as it is
+            set = await JsonAsync(await manager.PutAsJsonAsync("/api/settings/style", new { style = "arcade" }));
+            Assert.Equal("arcade", set.GetProperty("theme").GetString());
+            Assert.Equal("arcade", (await pc.HeartbeatAsync()).GetProperty("client").GetProperty("theme").GetString());
+        }
+        finally
+        {
+            await OwnerWithDefaultsAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Stored_new_style_reads_as_the_style_and_the_PCs_get_its_theme()
+    {
+        await OwnerWithDefaultsAsync();
+        var pc = await TestPc.AddAsync(_factory);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
+            var row = await db.ClubSettings.FindAsync(ClubSettingKeys.Theme);
+            if (row == null) db.ClubSettings.Add(new ClubSettingEntity { Key = ClubSettingKeys.Theme, Value = " Keycaps " });
+            else row.Value = " Keycaps ";
+            await db.SaveChangesAsync();
+        }
+        try
+        {
+            Assert.Equal("keycaps", (await PublicThemeAsync()).GetProperty("theme").GetString());
+            Assert.Equal("light", (await pc.HeartbeatAsync()).GetProperty("client").GetProperty("theme").GetString());
+        }
+        finally
+        {
+            await OwnerWithDefaultsAsync();
+        }
+    }
+
     [Fact]
     public async Task Png_and_jpeg_logos_are_accepted_by_bytes()
     {

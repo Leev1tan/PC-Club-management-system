@@ -12,7 +12,7 @@ using Microsoft.Net.Http.Headers;
 namespace Cms.Server.Controllers;
 
 /// <summary>
-/// Club theme, accent colour and logo (themes phase). Everybody may read them (the login screen, the public booking
+/// Club theme (or style), accent colour and logo (themes phase). Everybody may read them (the login screen, the public booking
 /// page /book and the lock screens need them); only the Owner changes them, and every change is audited. The logo is
 /// an untrusted file: it is judged by its bytes (Branding/LogoImage) and served with the detected type and nosniff.
 /// </summary>
@@ -57,25 +57,27 @@ public class BrandingController : ControllerBase
     }
 
     /// <summary>
-    /// Theme and accent together. The accent is "#RRGGBB" or empty (the accent of the theme); it must reach a contrast of
-    /// 3:1 against the surface of BOTH modes of the theme, because every staff member may switch to the other mode.
+    /// Theme (or style) and accent together. The theme is one of the ten ids of ClubStyles.All. The accent is "#RRGGBB"
+    /// or empty (the accent of the theme); it must reach a contrast of 3:1 against the surface of BOTH modes of a club
+    /// theme, because every staff member may switch to the other mode. A new style has one mode; its accent must also
+    /// suit the surface of the lock screen theme that the PCs show (ClubStyles.AccentSurfaces).
     /// </summary>
     [HttpPut("settings/theme")]
     public async Task<ActionResult<ThemeView>> SetTheme([FromBody] SetThemeRequest req)
     {
-        var theme = ClubThemes.Find(req.Theme);
+        var theme = ClubStyles.Find(req.Theme);
         if (theme == null)
-            return BadRequest(new { error = "Theme must be cyber, pro-dark, light or arcade.", code = "bad_theme" });
+            return BadRequest(new { error = $"Theme must be one of: {string.Join(", ", ClubStyles.All)}.", code = "bad_theme" });
         string? accent = null;
         if (!string.IsNullOrWhiteSpace(req.Accent))
         {
             if (!ColorContrast.TryParseHex(req.Accent, out var hex))
                 return BadRequest(new { error = "The accent must be a colour written as #RRGGBB.", code = "bad_accent" });
-            var worst = ClubThemes.Modes.Select(m => (Mode: m, Ratio: ColorContrast.Ratio(hex, ClubThemes.SurfaceHex(theme, m)))).MinBy(x => x.Ratio);
+            var worst = ClubStyles.WorstAccentContrast(theme, hex);
             if (worst.Ratio < ClubThemes.MinAccentContrast)
                 return BadRequest(new
                 {
-                    error = $"The accent {hex} has a contrast of {worst.Ratio:0.00}:1 on the {worst.Mode} surface of {theme}; at least {ClubThemes.MinAccentContrast:0.0}:1 is needed in both modes.",
+                    error = $"The accent {hex} has a contrast of {worst.Ratio:0.00}:1 on the {worst.Mode} surface of {theme}; at least {ClubThemes.MinAccentContrast:0.0}:1 is needed on every surface.",
                     code = "accent_low_contrast", mode = worst.Mode, ratio = Math.Round(worst.Ratio, 2), minimum = ClubThemes.MinAccentContrast
                 });
             accent = hex;
@@ -133,3 +135,43 @@ public class BrandingController : ControllerBase
 }
 
 public record SetThemeRequest(string? Theme, string? Accent);
+
+/// <summary>
+/// The club style alone (styles phase 1): the Owner and a Manager choose the default style of the club. The accent of
+/// the Owner stays when it suits the new style (ClubStyles.AccentFits); else it is removed, and the answer has no accent.
+/// The logo is not touched. Every change is audited like a theme change.
+/// </summary>
+[ApiController]
+[Route("api")]
+[Authorize(Policy = Policies.Management)]
+public class ClubStyleController : ControllerBase
+{
+    private readonly CmsDbContext _db;
+    private readonly AuditLogger _audit;
+    private readonly ClubClock _clock;
+
+    public ClubStyleController(CmsDbContext db, AuditLogger audit, ClubClock? clock = null)
+    {
+        _db = db;
+        _audit = audit;
+        _clock = clock ?? ClubClock.System();
+    }
+
+    [HttpPut("settings/style")]
+    public async Task<ActionResult<ThemeView>> SetStyle([FromBody] SetStyleRequest req)
+    {
+        var style = ClubStyles.Find(req.Style);
+        if (style == null)
+            return BadRequest(new { error = $"Style must be one of: {string.Join(", ", ClubStyles.All)}.", code = "bad_theme" });
+        var current = await ClubBranding.LoadAsync(_db);
+        var accent = current.Accent != null && ClubStyles.AccentFits(style, current.Accent) ? current.Accent : null;
+        var before = await ClubBranding.SaveThemeAsync(_db, style, accent, User.Identity?.Name, _clock.UtcNow);
+        if (before.Theme != style || before.Accent != accent)
+            await _audit.WriteAsync(AuditActions.ThemeChanged, "setting", ClubSettingKeys.Theme,
+                $"Club style changed: {before.Theme} -> {style}; accent: {before.Accent ?? "theme default"} -> {accent ?? "theme default"}",
+                new { before = before.Theme, after = style, accentBefore = before.Accent, accentAfter = accent });
+        return Ok(await ClubBranding.LoadAsync(_db));
+    }
+}
+
+public record SetStyleRequest(string? Style);

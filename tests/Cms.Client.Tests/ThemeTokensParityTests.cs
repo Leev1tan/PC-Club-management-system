@@ -5,8 +5,9 @@ using Xunit;
 namespace Cms.Client.Tests;
 
 /// <summary>
-/// admin-ui/app/themes.css: every theme has a dark and a light block, every block defines the same design tokens,
-/// and the panel surface of each block is the value that the server uses for the accent check (ClubThemes.SurfaceHex).
+/// admin-ui/app/themes.css: every theme has a dark and a light block, every new style (ClubStyles.New) has the block of
+/// its one mode, every block defines the same design tokens, and the panel surface of each block is the value that the
+/// server uses for the accent check (ClubStyles.SurfaceHex).
 /// </summary>
 public sealed class ThemeTokensParityTests
 {
@@ -23,6 +24,8 @@ public sealed class ThemeTokensParityTests
         "--chart-time", "--chart-bar", "--chart-cash", "--chart-card", "--chart-balance", "--chart-bonus", "--chart-debt",
         "--ramp-0", "--ramp-1", "--ramp-2", "--ramp-3", "--ramp-4", "--ramp-5", "--ramp-6", "--ramp-7", "--ramp-8", "--ramp-9",
         "--ramp-ink-low", "--ramp-ink-high",
+        // styles phase 1
+        "--sig", "--sig-ink", "--soon", "--soon-fill", "--soon-ink", "--zone-1", "--zone-2", "--zone-3", "--zone-4", "--font-figures",
     };
 
     internal static string RepoFile(string relative)
@@ -42,7 +45,7 @@ public sealed class ThemeTokensParityTests
         var blocks = new Dictionary<(string, string), Dictionary<string, string>>();
         foreach (Match rule in Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}"))
         {
-            var selector = Regex.Match(rule.Groups[1].Value, "\\[data-theme=\"([a-z-]+)\"\\]\\[data-mode=\"(dark|light)\"\\]");
+            var selector = Regex.Match(rule.Groups[1].Value, "\\[data-theme=\"([a-z0-9-]+)\"\\]\\[data-mode=\"(dark|light)\"\\]");
             if (!selector.Success) continue;
             // A component rule such as [data-theme="arcade"][data-mode="dark"] .btn is not a token block
             if (Regex.IsMatch(rule.Groups[1].Value, "\\[data-mode=\"(dark|light)\"\\]\\s*[.#a-z]")) continue;
@@ -55,10 +58,11 @@ public sealed class ThemeTokensParityTests
     }
 
     [Fact]
-    public void Every_theme_has_a_dark_and_a_light_block()
+    public void Every_theme_has_a_dark_and_a_light_block_and_every_new_style_its_one_mode()
     {
         var blocks = Blocks();
-        var expected = ClubThemes.All.SelectMany(t => ClubThemes.Modes.Select(m => (t, m))).OrderBy(x => x).ToList();
+        var expected = ClubStyles.All.SelectMany(t => ClubStyles.Modes(t).Select(m => (t, m))).OrderBy(x => x).ToList();
+        Assert.Equal(ClubThemes.All.Count * 2 + ClubStyles.New.Count, expected.Count);
         Assert.Equal(expected, blocks.Keys.OrderBy(x => x).ToList());
     }
 
@@ -80,7 +84,7 @@ public sealed class ThemeTokensParityTests
     public void The_panel_surface_of_every_block_is_the_server_surface()
     {
         foreach (var ((theme, mode), tokens) in Blocks())
-            Assert.Equal(ClubThemes.SurfaceHex(theme, mode), tokens["--bg-panel"].ToUpperInvariant());
+            Assert.Equal(ClubStyles.SurfaceHex(theme, mode), tokens["--bg-panel"].ToUpperInvariant());
     }
 
     [Fact]
@@ -88,10 +92,10 @@ public sealed class ThemeTokensParityTests
     {
         var surfaces = new[] { "--bg-abyss", "--bg-dark", "--bg-panel", "--bg-card", "--bg-elevated" };
         foreach (var (key, tokens) in Blocks())
-            foreach (var text in new[] { "--text-primary", "--text-secondary", "--text-muted", "--accent-text", "--ok", "--warn", "--danger", "--info", "--event" })
+            foreach (var text in new[] { "--text-primary", "--text-secondary", "--text-muted", "--accent-text", "--ok", "--warn", "--danger", "--info", "--event", "--soon" })
                 foreach (var surface in surfaces)
                 {
-                    var fg = tokens[text] == "var(--accent)" ? tokens["--accent"] : tokens[text];
+                    var fg = Resolve(tokens, tokens[text]);
                     var ratio = ColorContrast.Ratio(fg, tokens[surface]);
                     Assert.True(ratio >= 4.5, $"{key}: {text} {fg} on {surface} {tokens[surface]} is {ratio:0.00}:1");
                     // Badges, banners and selected chips put the colour on a soft fill of itself (up to 20 %)
@@ -100,6 +104,18 @@ public sealed class ThemeTokensParityTests
                     var onTint = ColorContrast.Ratio(fg, tint);
                     Assert.True(onTint >= 4.5, $"{key}: {text} {fg} on its 20 % fill over {surface} ({tint}) is {onTint:0.00}:1");
                 }
+    }
+
+    /// <summary>A value of the form var(--name) is the value of that token of the block (up to five steps).</summary>
+    internal static string Resolve(Dictionary<string, string> tokens, string value)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            var m = Regex.Match(value, @"^var\((--[a-z0-9-]+)\)$");
+            if (!m.Success) break;
+            value = tokens[m.Groups[1].Value];
+        }
+        return value;
     }
 
     /// <summary>The colour fg at the given opacity over bg (sRGB, as color-mix(in srgb, fg w, transparent) over bg).</summary>

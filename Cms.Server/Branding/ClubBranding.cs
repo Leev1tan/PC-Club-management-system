@@ -5,13 +5,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cms.Server.Branding;
 
-/// <summary>What every page and every PC gets: the club theme, the owner accent (or null) and the SHA-256 of the logo (or null).</summary>
+/// <summary>
+/// What every page gets: the club style (a club theme or one of the new styles of Cms.Shared.ClubStyles), the owner
+/// accent (or null) and the SHA-256 of the logo (or null). The PCs get the nearest club theme (ClubLanguage.ClientSettingsAsync).
+/// </summary>
 public sealed record ThemeView(string Theme, string? Accent, string? LogoSha256);
 
 /// <summary>
-/// Club theme, accent colour and logo (themes phase). The Owner changes them; the admin UI, the public booking page
-/// and the lock screens follow. A stored value that this version does not know reads as the default (theme cyber,
-/// no accent), so a manual database edit or a downgrade never breaks a page.
+/// Club theme or style, accent colour and logo (themes phase, styles phase 1). The Owner changes them (a Manager may
+/// change the style); the admin UI, the public booking page and the lock screens follow. A stored value that this
+/// version does not know reads as the default (theme cyber, no accent), so a manual database edit or a downgrade never
+/// breaks a page.
 /// </summary>
 public static class ClubBranding
 {
@@ -20,7 +24,7 @@ public static class ClubBranding
         var rows = await db.ClubSettings.AsNoTracking()
             .Where(s => s.Key == ClubSettingKeys.Theme || s.Key == ClubSettingKeys.Accent)
             .Select(s => new { s.Key, s.Value }).ToListAsync(ct);
-        var theme = ClubThemes.Normalize(rows.FirstOrDefault(r => r.Key == ClubSettingKeys.Theme)?.Value);
+        var theme = ClubStyles.Normalize(rows.FirstOrDefault(r => r.Key == ClubSettingKeys.Theme)?.Value);
         var accent = ColorContrast.TryParseHex(rows.FirstOrDefault(r => r.Key == ClubSettingKeys.Accent)?.Value, out var a) ? a : null;
         var logo = await db.ClubLogos.AsNoTracking().Select(l => l.Sha256).FirstOrDefaultAsync(ct);
         return new ThemeView(theme, accent, logo);

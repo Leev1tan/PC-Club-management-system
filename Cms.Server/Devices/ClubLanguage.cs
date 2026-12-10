@@ -41,7 +41,8 @@ public static class ClubLanguage
         {
             Language = await LoadAsync(db, ct),
             Currency = (await db.CurrencyAsync(ct)).Code,
-            Theme = branding.Theme,
+            // The lock screens know only the four club themes: a new style sends its nearest theme (styles phase 1)
+            Theme = ClubStyles.LauncherTheme(branding.Theme),
             Accent = branding.Accent,
             LogoSha256 = branding.LogoSha256
         };
