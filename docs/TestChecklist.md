@@ -909,8 +909,9 @@ administrator (Windows asks for consent).
 - [ ] Result: "The server runs (version ...)"; the admin page address of the LAN card with Open (the browser opens the
       admin page) and Copy; a first install shows the one-time setup code and the enrollment code with Copy; an update says
       the enrollment code did not change. "Save the log..." writes a file that has NO setup code and NO enrollment code
-- [ ] Firewall: `Get-NetFirewallRule -DisplayName 'ClubServer*'` shows TCP 5081 and UDP 5082; a gaming PC reaches
-      `http://<server>:5081/health`
+- [ ] Firewall: `Get-NetFirewallRule -DisplayName 'ClubServer*'` shows TCP 5081 and UDP 5082, each once, and
+      `Get-NetFirewallRule -DisplayName 'ClubServer*' | Get-NetFirewallAddressFilter` shows RemoteAddress LocalSubnet (also
+      after an update of a v1.0.0 server); a gaming PC reaches `http://<server>:5081/health`
 - [ ] A server on port 6000 updated without a port change stays on 6000; a PostgreSQL server stays on PostgreSQL
 - [ ] `/quiet /log=C:\club\srv.log` as SYSTEM: exit code 0; the log has the steps, not the codes
 

@@ -45,7 +45,7 @@ public partial class MainWindow
         SrvPlanText.Text =
             "1. Installs the server in C:\\ClubServer as the Windows service ClubServer. It starts with Windows.\n" +
             "2. Keeps the club data in C:\\ProgramData\\PCClub" + (DbPostgres.IsChecked == true ? " (the database is on the PostgreSQL server)" : "") + ".\n" +
-            "3. Opens the Windows firewall: TCP " + port + " for the admin page and the club PCs, UDP 5082 for the search of the club PCs.";
+            "3. Opens the Windows firewall to the local subnet: TCP " + port + " for the admin page and the club PCs, UDP 5082 for the search of the club PCs.";
     }
 
     private async Task ServerLoadedAsync()

@@ -144,7 +144,7 @@ Every version tag (`v1.2.3`) creates a [GitHub release](https://github.com/Leev1
    PowerShell `Get-FileHash .\PCClub-PC-Setup-v1.2.3.exe`, Linux `sha256sum -c SHA256SUMS`.
    The files are not code-signed, so Windows SmartScreen says "unknown publisher": choose **More info**, then **Run anyway**.
 2. Server PC: run `PCClub-Server-Setup-<tag>.exe` (Windows asks for an administrator). It installs the server, opens
-   the firewall (TCP 5081, UDP 5082) and shows the admin page address, the one-time setup code and the enrollment code
+   the firewall to the local subnet (TCP 5081, UDP 5082) and shows the admin page address, the one-time setup code and the enrollment code
    with Copy buttons. It warns when another club server already answers on the network.
 3. Every gaming PC: run `PCClub-PC-Setup-<tag>.exe`. It searches the club server on the network at once and shows
    the result next to the address field (found, or "type the address" with a Check button). Type the enrollment code if

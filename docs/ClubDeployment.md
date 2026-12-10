@@ -110,6 +110,10 @@ The installer:
 - prints the one-time setup code for the first Owner account.
 - sets the club time zone for tariff rules and packages (`-TimeZone`, default Europe/Kyiv; an earlier
   install keeps its value). Docker: `CMS_TIMEZONE` in `.env`.
+- opens TCP 5081 and UDP 5082 in the Windows firewall to the local subnet only (rules "ClubServer HTTP" and "ClubServer
+  Discovery"). An update makes these two rules again, so it also restricts the open rules of v1.0.0. If staff or club
+  PCs are in another subnet (a routed VLAN), add a rule with another name, which an update keeps, for example
+  `New-NetFirewallRule -DisplayName "ClubServer HTTP VLAN 20" -Direction Inbound -Protocol TCP -LocalPort 5081 -RemoteAddress 10.3.20.0/24 -Action Allow`.
 
 Check locally:
 

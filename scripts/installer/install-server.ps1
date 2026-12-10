@@ -376,18 +376,19 @@ $config | ConvertTo-Json -Depth 5 | Set-Content -Path $appsettings
 # appsettings.json holds the enrollment token (and maybe a database password): admins and the service only
 icacls $appsettings /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" | Out-Null
 
-# Step 4: Open firewall ports
+# Step 4: Open firewall ports, to the local subnet only (v1.0.0 opened them to every network, also a public uplink).
+# An update runs this step again: it removes the rules of the earlier version by name, then adds the new ones.
 Write-Host "[4/5] Configuring firewall..." -ForegroundColor Yellow
 try {
     # HTTP API port
     Remove-NetFirewallRule -DisplayName "ClubServer HTTP" -ErrorAction SilentlyContinue
-    New-NetFirewallRule -DisplayName "ClubServer HTTP" -Direction Inbound -Protocol TCP -LocalPort $HttpPort -Action Allow | Out-Null
+    New-NetFirewallRule -DisplayName "ClubServer HTTP" -Direction Inbound -Protocol TCP -LocalPort $HttpPort -RemoteAddress LocalSubnet -Action Allow | Out-Null
     
     # UDP Discovery port
     Remove-NetFirewallRule -DisplayName "ClubServer Discovery" -ErrorAction SilentlyContinue
-    New-NetFirewallRule -DisplayName "ClubServer Discovery" -Direction Inbound -Protocol UDP -LocalPort $DiscoveryPort -Action Allow | Out-Null
+    New-NetFirewallRule -DisplayName "ClubServer Discovery" -Direction Inbound -Protocol UDP -LocalPort $DiscoveryPort -RemoteAddress LocalSubnet -Action Allow | Out-Null
     
-    Write-Host "   Opened ports: TCP $HttpPort, UDP $DiscoveryPort" -ForegroundColor Gray
+    Write-Host "   Opened ports: TCP $HttpPort, UDP $DiscoveryPort (local subnet only)" -ForegroundColor Gray
 } catch {
     Write-Warning "Failed to configure firewall. You may need to manually open ports $HttpPort (TCP) and $DiscoveryPort (UDP)."
 }
@@ -453,7 +454,7 @@ if ($tokenIsNew) {
     Write-Host "  Keep it secret. Without it a PC waits for approval in the admin UI (Devices)." -ForegroundColor Gray
 }
 Write-Host "Then set the staff PIN for the lock screens in the admin UI (Settings)." -ForegroundColor White
-Write-Host "Firewall rules have been created for ports $HttpPort and $DiscoveryPort." -ForegroundColor White
+Write-Host "Firewall rules have been created for ports $HttpPort and $DiscoveryPort (local subnet only)." -ForegroundColor White
 Write-Host ""
 # An explicit exit code: the setup program (Cms.Setup) and RMM tools read it
 exit 0
