@@ -123,7 +123,8 @@ POST/PUT/DELETE /api/games       → Catalog entries (delete only without plays)
 
 POST /api/sessions               → Start: tariff (prepaid minutes or open-ended) or packageId;   [Owner, Manager, Cashier]
                                    paymentMethod balance | cash | card, useBonus; free + reason [Owner, Manager];
-                                   into a later reservation: 409 session_into_reservation, or
+                                   into a later reservation or event: 409 session_into_reservation /
+                                   session_into_event, or
                                    overrideReservation + overrideReason [Owner, Manager; audited]
 POST /api/sessions/quote         → The price of a start before the start (same rules; nothing changes)  [front desk]
 POST /api/sessions/{id}/end      → End; open-ended: billed per segment, balances first, rest at the desk
@@ -324,9 +325,10 @@ end and the final charge from the real balance only; the bonus stays untouched, 
 Every 5 s the expiry service re-computes it: a top-up moves the end (sent when it moved by 30 s or more), and when
 the money is used up the session ends, paid from the balances (a rest after a bar purchase from the balance
 becomes debt), audited "balance used up". Pause keeps the end; resume and transfer send the new one. The end
-never goes past the hold of a later reservation of the PC (phase 23): a top-up, a resume or a move cannot take it
-into the hold, and at the hold the session ends, audited "the hold of reservation #N begins". A reservation whose
-hold or overrun the Owner or a Manager allowed for this session (audited) does not stop it.
+never goes past the hold of a later reservation or event of the PC (phase 23, v1.0.1): a top-up, a resume or a move
+cannot take it into the hold, and at the hold the session ends, audited "the hold of reservation #N begins" (or
+"event #N"). A reservation or event whose hold or overrun the Owner or a Manager allowed for this session (audited)
+does not stop it.
 
 **Warnings**: at 10, 5 and 1 minute left the lock screen plays a sound and shows a small window on top of other
 windows (also over a game in borderless mode) for 10 s; the banner on the session screen stays in the last 10
@@ -553,7 +555,10 @@ erDiagram
   end and the most minutes. The check-in of a reservation must also end before the hold of the next reservation: its
   own booked end does not win over that hold (phase 23). The Owner or a Manager
   overrides it with `overrideReservation` and `overrideReason` (audited `reservation.overrun_overridden`). Any-PC
-  reservations without an assigned PC and events are not part of this check. The admin UI has the override for a
+  reservations without an assigned PC are not part of this check. An event limits its PCs the same way (v1.0.1,
+  `EventHolds.NextAsync`, hold from the hold time before the start until the end): 409 `session_into_event` with
+  the same arguments, the same override (audited `event.overrun_overridden`); the earlier hold of a reservation and
+  an event counts, and the own event of a session of a player of the event does not limit it. The admin UI has the override for a
   start, a check-in, an extension, a resume and a move (phase 25), for the Owner and a Manager only. A move also
   shows the override of a held target PC (`pc_reserved`, `pc_event`), and its quote asks with
   `overrideReservation=true`, so the price shows before the move.

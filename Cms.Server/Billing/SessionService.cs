@@ -37,6 +37,8 @@ public sealed record StartQuote(
 {
     /// <summary>A manager override of a later reservation is part of this start (its id).</summary>
     public long? OverrunReservationId { get; init; }
+    /// <summary>A manager override of a later event is part of this start (its id).</summary>
+    public long? OverrunEventId { get; init; }
 }
 
 /// <summary>Price difference of a move to another PC (see SessionService.QuoteTransferAsync).</summary>
@@ -176,43 +178,63 @@ public sealed class SessionService
         public TariffPricing? Pricing { get; init; }
     }
 
-    /// <summary>A session or an extension that runs into the hold of a later reservation, allowed by a manager with a reason.</summary>
+    /// <summary>A session or an extension that runs into the hold of a later reservation or event, allowed by a manager with a reason.</summary>
     private sealed record Overrun(NextHold Hold, DateTimeOffset Limit, string Reason);
 
     private string Local(DateTimeOffset utc) => _clock.ToLocal(utc).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A session (from <paramref name="from"/> until <paramref name="end"/>; null = open-ended, looked at 12 hours ahead) may
-    /// not run into the hold of a later confirmed reservation of the PC. That is true for the check-in of a reservation too:
-    /// its own booked end does not win over the hold of the next reservation (review phase 23). Refused with the latest end
-    /// and the most minutes from <paramref name="from"/>; the owner or a manager overrides it with a reason (audited by the
-    /// caller). A quote does not need the reason yet.
+    /// not run into the hold of a later confirmed reservation or of a later event of the PC (audit item 5: an event holds its
+    /// PCs like a reservation; the earlier hold of the two counts). That is true for the check-in of a reservation too: its
+    /// own booked end does not win over the hold of the next reservation (review phase 23). Refused with the latest end and
+    /// the most minutes from <paramref name="from"/> (session_into_reservation or session_into_event); the owner or a manager
+    /// overrides it with a reason (audited by the caller). A quote does not need the reason yet. <paramref name="held"/>: the
+    /// hold of now that a manager overrode for this start or move; <paramref name="sessionId"/>: its own event does not stop
+    /// the session of a player of the event.
     /// </summary>
     private async Task<BillingResult<Overrun?>> CheckOverrunAsync(Guid deviceId, DateTimeOffset from, DateTimeOffset? end, bool overrideRequested,
-        string? reason, bool quote, long? skip = null)
+        string? reason, bool quote, HoldOverride? held = null, Guid? sessionId = null)
     {
         if (Event != null) return BillingResult<Overrun?>.Success(null); // the event owns its PCs until its end
         var until = end ?? _clock.UtcNow + ReservationMap.LookAhead;
         var except = new List<long>();
         if (CheckInReservationId is { } own) except.Add(own);
-        if (skip is { } overridden) except.Add(overridden);
-        var next = await ReservationHolds.NextAsync(_db, deviceId, _clock, until, except);
+        if (held?.Reservation is { } overridden) except.Add(overridden.Id);
+        var exceptEvents = sessionId is { } id
+            ? await _db.EventPlayers.AsNoTracking().Where(p => p.SessionId == id).Select(p => p.EventId).ToListAsync()
+            : new List<long>();
+        if (held?.Event is { } overriddenEvent) exceptEvents.Add(overriddenEvent.Id);
+        var next = await NextHoldAsync(deviceId, until, except, exceptEvents);
         if (next == null) return BillingResult<Overrun?>.Success(null);
         var limit = next.HoldUtc;
         if (end.HasValue && end.Value <= limit) return BillingResult<Overrun?>.Success(null);
         if (!overrideRequested)
-            return ReservationErrors.SessionIntoReservation.With(next.Name, next.StartLocal, Local(limit),
-                Math.Max(0, (int)Math.Floor((limit - from).TotalMinutes)), next.Id);
+            return (next.IsEvent ? Cms.Server.Events.EventErrors.SessionIntoEvent : ReservationErrors.SessionIntoReservation).With(next.Name, next.StartLocal,
+                Local(limit), Math.Max(0, (int)Math.Floor((limit - from).TotalMinutes)), next.Id);
         if (!CanOverrideReservation) return ReservationErrors.OverrideNeedsManager;
         var why = reason?.Trim() ?? string.Empty;
         if (why.Length < 3 && !quote) return BillingErrors.ReasonRequired;
         return BillingResult<Overrun?>.Success(new Overrun(next, limit, why.Length > 300 ? why[..300] : why));
     }
 
+    /// <summary>The earlier of the next reservation hold and the next event hold of the PC that begin before <paramref name="until"/>.</summary>
+    private async Task<NextHold?> NextHoldAsync(Guid deviceId, DateTimeOffset until, IReadOnlyCollection<long> exceptReservations, IReadOnlyCollection<long> exceptEvents)
+    {
+        var reservation = await ReservationHolds.NextAsync(_db, deviceId, _clock, until, exceptReservations);
+        var ev = await Cms.Server.Events.EventHolds.NextAsync(_db, deviceId, _clock, until, exceptEvents);
+        return ev == null || (reservation != null && reservation.HoldUtc <= ev.HoldUtc) ? reservation : ev;
+    }
+
     private Task AuditOverrunAsync(Overrun o, string hostname, Guid sessionId, DateTimeOffset? end, string? player, string what)
     {
         if (_audit == null) return Task.CompletedTask;
         var endText = end.HasValue ? Local(end.Value) : "open-ended";
+        if (o.Hold.IsEvent) // never the name of the event in the audit log
+            return _audit.WriteAsync(AuditActions.EventOverrunOverridden, "event", o.Hold.Id,
+                $"{what} on {hostname} runs into event #{o.Hold.Id} ({o.Hold.StartLocal}): until {endText}, the hold begins {Local(o.Limit)}; overridden: {o.Reason}",
+                new { eventId = o.Hold.Id, device = hostname, sessionId, player, endUtc = end, limitUtc = o.Limit, eventStartUtc = o.Hold.StartUtc, reason = o.Reason },
+                message: AuditMessages.EventOverrunOverridden(what == "An extension", hostname, o.Hold.Id, o.Hold.StartLocal, endText, Local(o.Limit), o.Reason));
         return _audit.WriteAsync(AuditActions.ReservationOverrunOverridden, "reservation", o.Hold.Id,
             $"{what} on {hostname} runs into reservation #{o.Hold.Id} ({o.Hold.StartLocal}): until {endText}, the hold begins {Local(o.Limit)}; overridden: {o.Reason}",
             new { reservation = o.Hold.Id, device = hostname, sessionId, player, endUtc = end, limitUtc = o.Limit, reservedAt = o.Hold.StartUtc, reason = o.Reason },
@@ -342,8 +364,7 @@ public sealed class SessionService
 
         // A later reservation of this PC: the session must end before its hold (or a manager overrides it with a reason)
         var end = Event?.EndUtc ?? terms?.EndUtc ?? (minutes.HasValue ? now.AddMinutes(minutes.Value) : null);
-        var overrun = await CheckOverrunAsync(device.Id, now, end ?? balanceEnd, req.OverrideReservation, req.OverrideReason, quote,
-            held.Value?.Reservation?.Id);
+        var overrun = await CheckOverrunAsync(device.Id, now, end ?? balanceEnd, req.OverrideReservation, req.OverrideReason, quote, held.Value);
         if (!overrun.Ok) return overrun.Error!;
 
         string? method = null;
@@ -418,7 +439,8 @@ public sealed class SessionService
             (p.StartQuote?.Slices ?? Array.Empty<PriceSlice>()).Select(s => new QuoteSliceView(s.StartUtc, s.EndUtc, s.PricePerHour, s.RuleName,
                 (int)Math.Round((s.EndUtc - s.StartUtc).TotalMinutes), TariffCalculator.Round(s.Amount)) { HappyHour = s.HappyHour }).ToList())
         {
-            OverrunReservationId = p.Overrun?.Hold.Id
+            OverrunReservationId = p.Overrun?.Hold is { IsEvent: false } r ? r.Id : null,
+            OverrunEventId = p.Overrun?.Hold is { IsEvent: true } e ? e.Id : null
         });
     }
 
@@ -707,7 +729,7 @@ public sealed class SessionService
         if (session.CutoffUtc.HasValue && newEnd > session.CutoffUtc.Value)
             return BillingErrors.PastCutoff.With($"{_clock.ToLocal(session.CutoffUtc.Value):HH:mm}");
         // A later reservation of this PC: the extension must end before its hold (or a manager overrides it with a reason)
-        var overrun = await CheckOverrunAsync(session.DeviceId, baseEnd, newEnd, req.OverrideReservation, req.OverrideReason, quote: false);
+        var overrun = await CheckOverrunAsync(session.DeviceId, baseEnd, newEnd, req.OverrideReservation, req.OverrideReason, quote: false, sessionId: session.Id);
         if (!overrun.Ok) return overrun.Error!;
 
         var tariff = session.TariffId.HasValue ? await _db.Tariffs.AsNoTracking().FirstOrDefaultAsync(t => t.Id == session.TariffId.Value) : null;
@@ -841,7 +863,7 @@ public sealed class SessionService
         }
         // A later reservation of this PC (review phase 23): the same check as a start
         var overrun = await CheckOverrunAsync(session.DeviceId, now, session.LimitToBalance ? now.AddMinutes(MinBalanceMinutes) : newEnd,
-            req.OverrideReservation, req.OverrideReason, quote: false);
+            req.OverrideReservation, req.OverrideReason, quote: false, sessionId: session.Id);
         if (!overrun.Ok) return overrun.Error!;
 
         if (newEnd.HasValue) session.EndUtc = newEnd;
@@ -1047,7 +1069,7 @@ public sealed class SessionService
         var held = await CheckHoldAsync(targetDeviceId, req.OverrideReservation);
         if (!held.Ok) return held.Error!;
         var movedEnd = session.IsPrepaid && session.EndUtc.HasValue ? now + remaining : session.LimitToBalance ? session.BalanceEndUtc : null;
-        var overrun = await CheckOverrunAsync(targetDeviceId, now, movedEnd, req.OverrideReservation, req.OverrideReason, quote, held.Value?.Reservation?.Id);
+        var overrun = await CheckOverrunAsync(targetDeviceId, now, movedEnd, req.OverrideReservation, req.OverrideReason, quote, held.Value, session.Id);
         if (!overrun.Ok) return overrun.Error!;
 
         return BillingResult<TransferPlan>.Success(new TransferPlan(new TransferQuote(
@@ -1158,31 +1180,34 @@ public sealed class SessionService
     }
 
     /// <summary>
-    /// The end of a session from the balance: when the balances run out, but never past the hold of a later reservation of
-    /// the PC, so a top-up, a resume or a move does not take it into that hold (review phase 23). A reservation whose hold
-    /// or overrun the owner or a manager allowed for this session (audited) does not stop it. Hold: the reservation that
-    /// sets the end, else null. Null: no tariff or no player.
+    /// The end of a session from the balance: when the balances run out, but never past the hold of a later reservation or
+    /// event of the PC, so a top-up, a resume or a move does not take it into that hold (review phase 23, audit item 5). A
+    /// hold or overrun that the owner or a manager allowed for this session (audited) does not stop it. Hold: the
+    /// reservation or event that sets the end, else null. Null: no tariff or no player.
     /// </summary>
     private async Task<(DateTimeOffset End, NextHold? Hold)?> BalanceEndAsync(SessionEntity session, DateTimeOffset now)
     {
         var end = await ProjectBalanceEndAsync(session, now);
         if (end == null) return null;
         if (end.Value <= now) return (end.Value, null); // the balances are used up
-        var allowed = new List<long>();
-        while (await ReservationHolds.NextAsync(_db, session.DeviceId, _clock, end.Value, allowed) is { } next)
+        var (allowed, allowedEvents) = (new List<long>(), new List<long>());
+        while (await NextHoldAsync(session.DeviceId, end.Value, allowed, allowedEvents) is { } next)
         {
-            if (!await OverriddenForAsync(next.Id, session.Id)) return (next.HoldUtc > now ? next.HoldUtc : now, next);
-            allowed.Add(next.Id);
+            if (!await OverriddenForAsync(next, session.Id)) return (next.HoldUtc > now ? next.HoldUtc : now, next);
+            (next.IsEvent ? allowedEvents : allowed).Add(next.Id);
         }
         return (end.Value, null);
     }
 
-    /// <summary>True when the audit log has the override of the hold or of the overrun of this reservation for this session.</summary>
-    private async Task<bool> OverriddenForAsync(long reservationId, Guid sessionId)
+    /// <summary>True when the audit log has the override of the hold or of the overrun of this reservation or event for this session.</summary>
+    private async Task<bool> OverriddenForAsync(NextHold hold, Guid sessionId)
     {
-        var target = reservationId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var target = hold.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var (overrun, holdNow) = hold.IsEvent
+            ? (AuditActions.EventOverrunOverridden, AuditActions.EventHoldOverridden)
+            : (AuditActions.ReservationOverrunOverridden, AuditActions.ReservationHoldOverridden);
         var details = await _db.AuditLog.AsNoTracking()
-            .Where(a => (a.Action == AuditActions.ReservationOverrunOverridden || a.Action == AuditActions.ReservationHoldOverridden) && a.TargetId == target)
+            .Where(a => (a.Action == overrun || a.Action == holdNow) && a.TargetId == target)
             .Select(a => a.DetailsJson).ToListAsync();
         var id = sessionId.ToString();
         return details.Any(d => d != null && d.Contains(id, StringComparison.OrdinalIgnoreCase));
@@ -1225,7 +1250,7 @@ public sealed class SessionService
                 if (l.End <= now)
                 {
                     var result = await EndAsync(session.Id, new EndSessionRequest(PaymentMethods.Balance, true, PaymentMethods.Debt),
-                        l.Hold is { } hold ? $"the hold of reservation #{hold.Id} begins" : "balance used up");
+                        l.Hold is { } hold ? $"the hold of {(hold.IsEvent ? "event" : "reservation")} #{hold.Id} begins" : "balance used up");
                     if (result.Ok) ended++;
                     continue;
                 }

@@ -4,7 +4,7 @@ import { AuthStatus, Me, api, apiError, errorText, getJson, isOffline, permissio
 import { LangSwitch, LoginScreen, SetupScreen, roleLabel } from './auth';
 import { AnalyticsTab } from './analytics-tab';
 import { AuditTab, SettingsTab, StaffTab } from './admin-tabs';
-import { ApiError, Tariff } from './billing';
+import { ApiError, Tariff, isOverrun } from './billing';
 import { cash, clock, dateOnly, dateTime, fmt as fmtText, lang, locale, methodLabel, money, setClubZone, setCurrency, t } from './i18n';
 import { PlayerCard } from './player-card';
 import { PosTab } from './pos-tab';
@@ -322,7 +322,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     const res = await postJson(`/api/sessions/${sessionId}/extend`, { minutes });
     if (res.ok) { toast(fmtText(t.session.extended, { minutes }), 'success'); fetchAll(); return; }
     const error = await apiError(res);
-    if (error.code === 'session_into_reservation') { setExtendConflict({ sessionId, host, minutes, error }); return; }
+    if (isOverrun(error)) { setExtendConflict({ sessionId, host, minutes, error }); return; }
     toast(`${t.common.errorPrefix}: ${error.text}`, 'error');
   };
 
@@ -333,7 +333,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     const res = await postJson(`/api/sessions/${sessionId}/${paused ? 'resume' : 'pause'}`);
     if (res.ok) { toast(paused ? t.session.resumedToast : t.session.pausedToast, 'success'); fetchAll(); return; }
     const error = await apiError(res);
-    if (paused && error.code === 'session_into_reservation') { setResumeConflict({ sessionId, host, error }); return; }
+    if (paused && isOverrun(error)) { setResumeConflict({ sessionId, host, error }); return; }
     toast(`${t.common.errorPrefix}: ${error.text}`, 'error');
   };
 

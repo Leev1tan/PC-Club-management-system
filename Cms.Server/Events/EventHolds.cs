@@ -80,6 +80,30 @@ public static class EventHolds
             hold.Status == EventStatuses.Running);
     }
 
+    /// <summary>
+    /// The first open event of the PC whose hold begins before <paramref name="until"/> and that has not ended, except the ids
+    /// in <paramref name="except"/>. A session, an extension, a resume or a move must end before that hold, like before the
+    /// hold of a reservation (SessionService, audit item 5).
+    /// </summary>
+    public static async Task<NextHold?> NextAsync(CmsDbContext db, Guid deviceId, ClubClock clock, DateTimeOffset until,
+        IReadOnlyCollection<long>? except = null, CancellationToken ct = default)
+    {
+        var ids = await db.EventDevices.AsNoTracking().Where(d => d.DeviceId == deviceId).Select(d => d.EventId).ToListAsync(ct);
+        if (except != null) ids.RemoveAll(except.Contains);
+        if (ids.Count == 0) return null;
+        var settings = await ReservationSettings.LoadAsync(db, ct);
+        var now = clock.UtcNow;
+        var from = ReservationService.DayOf(now.AddMinutes(-EventLimits.MaxMinutes), clock);
+        var to = ReservationService.DayOf(until.AddMinutes(settings.HoldMinutes), clock);
+        var next = (await db.Events.AsNoTracking()
+                .Where(e => ids.Contains(e.Id) && (e.Status == EventStatuses.Scheduled || e.Status == EventStatuses.Running) && e.StartDay >= from && e.StartDay <= to)
+                .ToListAsync(ct))
+            .Where(e => e.EndUtc > now && e.StartUtc.AddMinutes(-settings.HoldMinutes) < until)
+            .OrderBy(e => e.StartUtc).FirstOrDefault();
+        return next == null ? null
+            : new NextHold(next.Id, null, next.Name, next.StartUtc, next.StartUtc.AddMinutes(-settings.HoldMinutes), Local(clock, next.StartUtc), IsEvent: true);
+    }
+
     /// <summary>The next open event of each PC: held now or starting within 12 hours.</summary>
     public static async Task<Dictionary<Guid, PcEventView>> NextByPcAsync(CmsDbContext db, ClubClock clock, CancellationToken ct = default)
     {

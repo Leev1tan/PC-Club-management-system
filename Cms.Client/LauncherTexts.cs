@@ -51,6 +51,8 @@ public sealed class LauncherTexts
     public required string ReservedFor { get; init; }
     /// <summary>A login on a PC booked for an event: event name, club time.</summary>
     public required string PcEvent { get; init; }
+    /// <summary>A later event of this PC: {0} event name, {1} its start (club time), {2} the most minutes a session may take now.</summary>
+    public required string PcEventLater { get; init; }
     /// <summary>On the lock screen before an event that books the PC: event name, start in club time.</summary>
     public required string EventAt { get; init; }
     /// <summary>On the lock screen while the event runs: event name, time left (hh:mm:ss).</summary>
@@ -195,6 +197,7 @@ public sealed class LauncherTexts
         PcReservedLater = "Цей ПК заброньовано на {0}. Оберіть не більше {1} хв або інший ПК.",
         ReservedFor = "> ЗАБРОНЬОВАНО ДЛЯ {0} НА {1}",
         PcEvent = "Цей ПК зайнятий для події «{0}» о {1}. Гравці події грають з початку події; зверніться до адміністратора.",
+        PcEventLater = "Цей ПК зайнятий для події «{0}» о {1}. Оберіть не більше {2} хв або інший ПК.",
         EventAt = "> ПОДІЯ «{0}» О {1}",
         EventRunning = "> ПОДІЯ «{0}»: ЗАЛИШИЛОСЬ {1}",
         EventLine = "🏆 Подія: {0}",
@@ -324,6 +327,7 @@ public sealed class LauncherTexts
         PcReservedLater = "This PC is reserved at {0}. Choose at most {1} min or another PC.",
         ReservedFor = "> RESERVED FOR {0} AT {1}",
         PcEvent = "This PC is booked for the event «{0}» at {1}. The players of the event play from its start; ask the staff.",
+        PcEventLater = "This PC is booked for the event «{0}» at {1}. Choose at most {2} min or another PC.",
         EventAt = "> EVENT «{0}» AT {1}",
         EventRunning = "> EVENT «{0}»: {1} LEFT",
         EventLine = "🏆 Event: {0}",

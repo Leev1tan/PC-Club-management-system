@@ -43,6 +43,7 @@ public static class LoginMessages
             "pc_reserved" => LauncherTexts.Format(t.PcReserved, ReservationNotice.CleanName(r.Arg(0)), r.Arg(1) ?? "?"),
             "session_into_reservation" => LauncherTexts.Format(t.PcReservedLater, r.Arg(1) ?? "?", r.Arg(3) ?? "0"),
             "pc_event" => LauncherTexts.Format(t.PcEvent, EventNotice.CleanName(r.Arg(0)), r.Arg(1) ?? "?"),
+            "session_into_event" => LauncherTexts.Format(t.PcEventLater, EventNotice.CleanName(r.Arg(0)), r.Arg(1) ?? "?", r.Arg(3) ?? "0"),
             "device_busy" => t.DeviceBusy,
             "no_tariff" => t.NoTariff,
             "bad_offer" or "package_not_found" or "package_inactive" or "package_other_zone" or "package_outside_window"

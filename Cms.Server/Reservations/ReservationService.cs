@@ -64,8 +64,11 @@ public sealed record ReservationJobResult(int NoShows, int Expired, int Assigned
 /// <summary>The hold of a PC: the confirmed reservation it is kept for now. Name = nickname or first name only.</summary>
 public sealed record ReservationHold(long Id, Guid? UserId, string Name, DateTimeOffset StartUtc, string StartLocal);
 
-/// <summary>The next confirmed reservation of a PC: its start and the start of its hold (HoldUtc).</summary>
-public sealed record NextHold(long Id, Guid? UserId, string Name, DateTimeOffset StartUtc, DateTimeOffset HoldUtc, string StartLocal);
+/// <summary>
+/// The next confirmed reservation of a PC: its start and the start of its hold (HoldUtc). IsEvent: the next event of the PC
+/// instead (Id = the event id, Name = the event name; see EventHolds.NextAsync).
+/// </summary>
+public sealed record NextHold(long Id, Guid? UserId, string Name, DateTimeOffset StartUtc, DateTimeOffset HoldUtc, string StartLocal, bool IsEvent = false);
 
 public static class ReservationHolds
 {

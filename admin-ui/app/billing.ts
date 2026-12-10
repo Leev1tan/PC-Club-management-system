@@ -38,6 +38,9 @@ export type StartQuote = {
 };
 /** An error answer of the API: the code and its arguments (session_into_reservation: name, start, latest end, minutes, id). */
 export type ApiError = { code: string | null; args: string[]; text: string };
+/** A later reservation or event of the PC refuses the session (same arguments; a manager overrides both with a reason). */
+export const isOverrun = (e: ApiError | null | undefined): boolean =>
+  e?.code === 'session_into_reservation' || e?.code === 'session_into_event';
 
 export type LedgerEntry = {
   id: number; createdUtc: string; userId: string | null; type: string; method: string; amount: number;

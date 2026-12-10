@@ -92,7 +92,7 @@ public static class AuditMessages
     {
         "a.session.started", "a.p.paid", "a.p.discount", "a.p.promo_bonus", "a.session.free_time", "a.p.reason", "a.p.price_zero",
         "a.session.extended", "a.session.ended", "a.p.due", "a.p.debt", "a.session.transferred", "a.p.surcharge",
-        "a.session.paused", "a.session.resumed", "a.overrun.session", "a.overrun.extension",
+        "a.session.paused", "a.session.resumed", "a.overrun.session", "a.overrun.extension", "a.overrun.event", "a.overrun.event_extension",
         "a.sale.refunded", "a.p.other_shift",
     };
 
@@ -119,6 +119,9 @@ public static class AuditMessages
 
     public static TextMessage OverrunOverridden(bool extension, string host, long reservation, string start, string end, string limit, string reason) =>
         TextMessage.Of(extension ? "a.overrun.extension" : "a.overrun.session", new { host, reservation, start, end, limit, reason });
+
+    public static TextMessage EventOverrunOverridden(bool extension, string host, long eventId, string start, string end, string limit, string reason) =>
+        TextMessage.Of(extension ? "a.overrun.event_extension" : "a.overrun.event", new { host, eventId, start, end, limit, reason });
 
     public static TextMessage SaleRefunded(long sale, long? refund, decimal total, string method, string reason, long? shift, bool otherShift) =>
         TextMessage.Of("a.sale.refunded", new { sale, refund, total, method, reason, shift }).Plus("a.p.other_shift", otherShift && shift.HasValue);

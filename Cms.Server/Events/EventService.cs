@@ -37,6 +37,9 @@ public static class EventErrors
     public static readonly BillingError SeatRunning = new("event_seat_running", "The session of this player runs already.", Conflict);
     public static readonly BillingError SeatFailed = new("event_seat_failed", "The session of @{0} did not start: {1}.", Conflict);
     public static readonly BillingError PcEvent = new("pc_event", "This PC is booked for the event «{0}» at {1}. A manager can override it.", Conflict);
+    /// <summary>Like ReservationErrors.SessionIntoReservation. Args: name, start of the event (club time), the latest end (club time), the most minutes, the event id.</summary>
+    public static readonly BillingError SessionIntoEvent = new("session_into_event",
+        "This PC is booked for the event «{0}» at {1}: the session may run until {2} at the latest ({3} min). A manager can override it with a reason.", Conflict);
     public static readonly BillingError Changed = new("event_changed", "The event was changed at the same time. Reload and try again.", Conflict);
 }
 

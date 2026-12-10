@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText, getJson, postJson } from './api';
-import { ApiError } from './billing';
+import { ApiError, isOverrun } from './billing';
 import { cash, clubToday, fmt, methodLabel, t } from './i18n';
 import { PickedPlayer, PlayerPicker } from './player-picker';
 import { OverrunBox, QuoteBox, useQuote } from './session-dialogs';
@@ -346,7 +346,7 @@ export function CheckInDialog({ reservation, reservationId, toast, onClose, onDo
     overrideReservation: overrun, overrideReason: overrun ? overrunReason : null,
   };
   const { quote, error, loading } = useQuote(r ? `/api/reservations/${r.id}/check-in-quote` : null, body);
-  const overrunError = error?.code === 'session_into_reservation' ? error : null;
+  const overrunError = isOverrun(error) ? error : null;
   const [overrunInfo, setOverrunInfo] = useState<ApiError | null>(null);
   useEffect(() => {
     if (overrunError) setOverrunInfo(overrunError);

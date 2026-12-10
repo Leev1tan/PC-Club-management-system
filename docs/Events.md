@@ -68,6 +68,11 @@ again.
 - From 15 minutes before the start (the hold time of the reservation settings), the PCs of the event are held. The lock
   screen shows "EVENT «name» AT 18:00". A walk-in session or a player login on such a PC is refused. The owner or a
   manager can override this hold for one session; the audit log records `event.hold_overridden`.
+- Before the hold, the event limits the sessions on its PCs like a reservation: a start, an extension, a resume or a
+  move must end before the hold begins. The server refuses a longer session with `session_into_event`, the latest end
+  and the most minutes. The owner or a manager can allow it with a reason; the audit log records
+  `event.overrun_overridden`. A session from the balance ends at the hold. The session of a player of the event is not
+  limited by its own event.
 - At the start time a background job starts the event. A manager can also click "Start now" earlier.
 - At the start, each player with a PC gets a session that ends at the end of the event (a common timer). The PC
   unlocks. The session panel shows "🏆 Event: name" and the time left.
@@ -118,7 +123,7 @@ bracket that has no results yet. A bracket with results cannot be made again.
 
 The audit log records every change: `event.created`, `event.updated`, `event.team_registered`, `event.team_withdrawn`,
 `event.started`, `event.seat_started`, `event.bracket_created`, `event.result`, `event.finished`, `event.cancelled` and
-`event.hold_overridden`. The rows contain the event id, the team ids, the nicknames of the players, the PCs, the times
+`event.hold_overridden`, `event.overrun_overridden`. The rows contain the event id, the team ids, the nicknames of the players, the PCs, the times
 and the amounts. They never contain the name of an event or a team, because staff type these names and the audit log
 cannot be erased.
 

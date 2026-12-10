@@ -154,6 +154,8 @@ public static class AuditActions
     public const string EventResult = "event.result";
     /// <summary>A manager or the owner started a session on a PC booked for an event.</summary>
     public const string EventHoldOverridden = "event.hold_overridden";
+    /// <summary>A manager or the owner let a session or an extension run into the hold of a later event (with a reason).</summary>
+    public const string EventOverrunOverridden = "event.overrun_overridden";
 
     /// <summary>Club game-account pool: platform and masked login only, never the login or the secret.</summary>
     public const string GameAccountAdded = "game_account.added";

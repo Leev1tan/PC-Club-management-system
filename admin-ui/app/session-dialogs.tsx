@@ -2,7 +2,7 @@
 import { pressable } from './pressable';
 import { useEffect, useMemo, useState } from 'react';
 import { api, apiError, errorText, getJson, postJson } from './api';
-import { ApiError, Package, StartQuote, Tariff, TransferQuote, clockTime } from './billing';
+import { ApiError, Package, StartQuote, Tariff, TransferQuote, clockTime, isOverrun } from './billing';
 import { cash, fmt, methodLabel, money, t } from './i18n';
 import { Icon } from './icons';
 import { PickedPlayer, PlayerPicker } from './player-picker';
@@ -82,7 +82,8 @@ export function QuoteBox({ quote, loading }: { quote: StartQuote | null; loading
 }
 
 /**
- * A later reservation of the PC (409 session_into_reservation, UX review open 3): the latest end and the most minutes,
+ * A later reservation or event of the PC (409 session_into_reservation / session_into_event, UX review open 3, audit
+ * item 5): the latest end and the most minutes,
  * a button that sells them (or, for a resume or a move, a hint), and for a manager the override with a reason (audited
  * by the server).
  */
@@ -92,17 +93,19 @@ export function OverrunBox({ error, onSell, sellLabel, hint, canOverride, overri
 }) {
   const [name, start, end, minutesText] = error.args;
   const minutes = Number(minutesText) || 0;
+  const event = error.code === 'session_into_event';
   return (
     <div className="resv-hold-box" role="alert">
-      <div><strong>{t.overrun.title}.</strong> {fmt(t.overrun.text, { name: name ?? '', start: start ?? '', end: end ?? '', minutes })}</div>
+      <div><strong>{event ? t.overrun.eventTitle : t.overrun.title}.</strong> {fmt(event ? t.overrun.eventText : t.overrun.text,
+        { name: name ?? '', start: start ?? '', end: end ?? '', minutes })}</div>
       {onSell && sellLabel
         ? (minutes > 0
           ? <button type="button" className="btn btn-sm btn-primary" style={{ marginTop: 6 }} onClick={() => onSell(minutes)}>{fmt(sellLabel, { minutes })}</button>
-          : <div className="auth-sub">{t.overrun.none}</div>)
+          : <div className="auth-sub">{event ? t.overrun.eventNone : t.overrun.none}</div>)
         : hint && <div className="auth-sub">{hint}</div>}
       {canOverride && (
         <>
-          <label className="check-row"><input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} /> {t.overrun.override}</label>
+          <label className="check-row"><input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} /> {event ? t.overrun.eventOverride : t.overrun.override}</label>
           {override && <input className="form-input" placeholder={t.overrun.reason} aria-label={t.overrun.reason} value={reason} onChange={e => setReason(e.target.value)} />}
         </>
       )}
@@ -175,7 +178,7 @@ export function StartSessionDialog({ device, tariffs, toast, onClose, onDone, ca
         reason: free ? reason : null, overrideReservation: (held && override) || overrun, overrideReason: overrun ? overrunReason : null, promoCode };
   const ready = mode === 'package' ? !!packageId : !!tariffId;
   const { quote, error, loading } = useQuote(ready ? '/api/sessions/quote' : null, body);
-  const overrunError = error?.code === 'session_into_reservation' ? error : null;
+  const overrunError = isOverrun(error) ? error : null;
   // The box stays while a manager allows the overrun and types the reason (the quote then answers with a price)
   const [overrunInfo, setOverrunInfo] = useState<ApiError | null>(null);
   useEffect(() => {
@@ -420,7 +423,7 @@ export function TransferDialog({ session, devices, players, toast, onClose, onDo
   }, [session.id, target, override]);
 
   const holdError = quoteError?.code === 'pc_reserved' || quoteError?.code === 'pc_event' ? quoteError : null;
-  const overrunError = quoteError?.code === 'session_into_reservation' ? quoteError : null;
+  const overrunError = isOverrun(quoteError) ? quoteError : null;
   // The boxes stay while a manager overrides (the quote then answers with a price)
   useEffect(() => {
     if (holdError) setHoldInfo(holdError);

@@ -54,6 +54,15 @@ public sealed class EventNoticeTests
     }
 
     [Fact]
+    public void A_login_that_would_run_into_a_later_event_says_which_event_when_and_how_many_minutes_are_left()
+    {
+        // Audit item 5: the server refuses a session that runs into the hold of a later event like one of a reservation
+        var res = new PipeResponse(409, "{\"code\":\"session_into_event\",\"args\":[\"CS2 Cup\",\"18:00\",\"17:45\",\"45\",\"4\"]}");
+        Assert.Equal("This PC is booked for the event «CS2 Cup» at 18:00. Choose at most 45 min or another PC.", LoginMessages.For(res, LauncherTexts.En));
+        Assert.Equal("Цей ПК зайнятий для події «CS2 Cup» о 18:00. Оберіть не більше 45 хв або інший ПК.", LoginMessages.For(res, LauncherTexts.Uk));
+    }
+
+    [Fact]
     public void The_event_fields_of_the_heartbeat_reach_the_lock_screen_through_state_json()
     {
         // The agent copies the objects of the heartbeat into state.json with the shared classes (camelCase)
