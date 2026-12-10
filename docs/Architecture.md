@@ -190,7 +190,7 @@ GET  /api/public/theme/logo      → the logo bytes with the detected type, nosn
 GET  /api/public/booking/availability?date=&duration= → free capacity per zone and start, nothing else  [public]
 POST /api/public/booking         → request (zone, date, time, duration, name, phone; honeypot "website")  [public, 5 per
                                    10 min per IP, 3 a day and 2 open per phone, body <= 2 KB]
-POST /api/users/login            → Check a player password or PIN (older launchers; starts nothing)   [public, rate limited]
+POST /api/users/login            → Check a player password or PIN (older launchers; starts nothing)   [public; the limits of /api/player/login]
 GET  /api/player/status, POST /api/player/login | logout → the player page /player (off by default)   [public; login 10/min per IP]
 GET  /api/player/me              → own balances, sessions, last 50 ledger rows, reservations   [player cookie ccms_player]
 GET  /api/devices/{id}/login-offers → Zone tariff now (with its happy hour), 1 / 2 / 3 h prices, packages on sale  [X-Device-Key, approved, own PC]

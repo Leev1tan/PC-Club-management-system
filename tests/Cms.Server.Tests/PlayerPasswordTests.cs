@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Cms.Server.Auth;
 using Cms.Server.Data;
+using Cms.Server.Devices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -95,8 +96,60 @@ public sealed class PlayerPasswordTests : IClassFixture<CmsFactory>
     public async Task Pin_guessing_is_locked_after_five_failures()
     {
         await AddPlayerAsync("pin-guess", Passwords.Hash("2580"));
-        for (var i = 0; i < LoginThrottle.MaxFailures; i++)
+        for (var i = 0; i < PlayerLoginLimiter.AccountMaxFailures; i++)
             Assert.Equal(HttpStatusCode.Unauthorized, (await PlayerLoginAsync("pin-guess", $"000{i}")).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await PlayerLoginAsync("pin-guess", "2580")).StatusCode);
+    }
+}
+
+/// <summary>
+/// POST /api/users/login (older launchers) counted failures per name and IP only, so one IP could try a PIN on every name
+/// (audit v1.0.0, must fix 2). It now has the limits of the player page: per IP, per name and for all failures together.
+/// </summary>
+public sealed class UsersLoginLimitTests
+{
+    private static Task<HttpResponseMessage> LoginAsync(CmsFactory factory, string username, string password) =>
+        factory.NewClient(csrfHeader: false).PostAsJsonAsync("/api/users/login", new { username, password });
+
+    private static async Task<string> PlayerAsync(CmsFactory factory, string pin)
+    {
+        var owner = await factory.LoginOwnerAsync();
+        var username = "ul" + Guid.NewGuid().ToString("N")[..10];
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsJsonAsync("/api/users/register", new { username, password = pin })).StatusCode);
+        return username;
+    }
+
+    [Fact]
+    public async Task One_ip_cannot_try_a_pin_on_many_names()
+    {
+        await using var factory = new PlayerPortalLimitFactory(); // 3 sign-ins per IP and minute
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 4; i++) codes.Add((await LoginAsync(factory, $"name{i}", "1234")).StatusCode);
+        Assert.Equal(new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, (HttpStatusCode)429 }, codes);
+    }
+
+    [Fact]
+    public async Task Failures_lock_the_name_with_the_counters_of_the_player_page_but_never_the_club_pcs()
+    {
+        await using var factory = new PlayerPortalFactory();
+        var username = await PlayerAsync(factory, "2580");
+        for (var i = 0; i < PlayerLoginLimiter.AccountMaxFailures; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(factory, username, $"000{i}")).StatusCode);
+
+        Assert.Equal((HttpStatusCode)429, (await LoginAsync(factory, username, "2580")).StatusCode);
+        var page = await factory.NewClient().PostAsJsonAsync("/api/player/login", new { username, pin = "2580" });
+        Assert.Equal((HttpStatusCode)429, page.StatusCode); // the same lockout as the player page
+        Assert.Null(factory.Services.GetRequiredService<PlayerLoginLimiter>().LockedFor(Guid.NewGuid(), username, DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public async Task Many_failures_from_anywhere_pause_the_login()
+    {
+        await using var factory = new PlayerPortalFactory(); // 1000 sign-ins per IP and minute: only the cap of all failures stops
+        var username = await PlayerAsync(factory, "2580");
+        for (var i = 0; i < PlayerLoginLimiter.WebMaxFailuresPerMinute; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(factory, $"guess{i}", "2580")).StatusCode);
+
+        Assert.Equal((HttpStatusCode)429, (await LoginAsync(factory, username, "2580")).StatusCode);
     }
 }

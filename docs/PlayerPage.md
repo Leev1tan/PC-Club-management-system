@@ -25,7 +25,7 @@ The page is off by default. While it is off, the sign-in answers 404 and the pag
 | --- | --- | --- |
 | `PlayerPortal__Enabled` | `false` (`true` with `DEMO_MODE=true`) | Turns the page on. |
 | `PlayerPortal__SessionMinutes` | `30` | Lifetime of a sign-in, 5 to 240 minutes. It does not grow with use. |
-| `PlayerPortal__LoginsPerIpPerMinute` | `10` | Sign-in attempts per client IP and minute. |
+| `PlayerPortal__LoginsPerIpPerMinute` | `10` | Sign-in attempts per client IP and minute (also for `POST /api/users/login`). |
 
 Before you turn the page on for the internet, put the server behind HTTPS and set `Auth__CookieSecure=always`.
 
@@ -48,6 +48,9 @@ Before you turn the page on for the internet, put the server behind HTTPS and se
   while it is paused: if it did, the guesses would go on and the cap would protect nothing. The pause stops only
   this page; the lock screens, the PCs and the staff admin UI are not affected. If an attack goes on, turn the page
   off (`PlayerPortal__Enabled=false`). The balances of the players are worth more than the page.
+- **The older player login.** `POST /api/users/login` (older launchers; it checks a PIN and starts nothing) has the
+  same three limits and shares their counters with the page, also while the page is off. Its answers stay: 401, and
+  429 with a text.
 - **CSRF.** The sign-in and the sign-out need the header `X-CCMS-CSRF: 1` from the same origin, like every
   state-changing call.
 - **New PIN.** When staff set a new PIN or password, every sign-in of the page for this account ends at once.

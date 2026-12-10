@@ -37,6 +37,7 @@ public class CmsFactory : WebApplicationFactory<Program>
         builder.UseSetting("Storage:DataDirectory", DataDirectory);
         builder.UseSetting("Discovery:Enabled", "false");
         builder.UseSetting("Auth:LoginRateLimitPerMinute", "10000");
+        builder.UseSetting("PlayerPortal:LoginsPerIpPerMinute", "10000"); // also POST /api/users/login
         foreach (var (key, value) in Settings)
             builder.UseSetting(key, value);
     }

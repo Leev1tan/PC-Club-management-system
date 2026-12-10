@@ -1,6 +1,7 @@
 using Cms.Server.Auth;
 using Cms.Server.Billing;
 using Cms.Server.Data;
+using Cms.Server.Devices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
@@ -14,14 +15,14 @@ namespace Cms.Server.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly CmsDbContext _db;
-    private readonly LoginThrottle _throttle;
+    private readonly PlayerLoginLimiter _limiter;
     private readonly AuditLogger _audit;
     private readonly ClubClock _clock;
 
-    public UsersController(CmsDbContext db, LoginThrottle throttle, AuditLogger audit, ClubClock? clock = null)
+    public UsersController(CmsDbContext db, PlayerLoginLimiter limiter, AuditLogger audit, ClubClock? clock = null)
     {
         _db = db;
-        _throttle = throttle;
+        _limiter = limiter;
         _audit = audit;
         _clock = clock ?? ClubClock.System();
     }
@@ -108,17 +109,18 @@ public class UsersController : ControllerBase
     /// Player login on the lock screen. A password or PIN is always required: an account without one
     /// cannot log in until staff set it (POST /api/users/{id}/password). Old unsalted SHA-256 hashes
     /// are replaced by a salted hash at the first successful login.
+    /// The limits and the counters of the player page (PlayerPortalController.Login): per client IP, per name (a lockout of
+    /// the lock screens also counts; failures here never lock the club PCs) and all failures per minute.
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous] // player login on the lock screen (Cms.Launcher)
-    [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
+    [EnableRateLimiting(PlayerAuth.LoginRateLimitPolicy)]
     public async Task<ActionResult<UserView>> Login([FromBody] LoginRequest req)
     {
-        var username = (req.Username ?? string.Empty).Trim().ToLowerInvariant();
-        var key = LoginThrottle.Key("player", username, HttpContext.ClientIp());
-        var now = DateTimeOffset.UtcNow;
-        if (_throttle.IsLockedOut(key, now))
-            return StatusCode(StatusCodes.Status429TooManyRequests, "Too many failed attempts. Try again in 15 minutes.");
+        var username = PlayerLoginLimiter.AccountKey(req.Username);
+        var now = Now;
+        if ((_limiter.WebBusyFor(now) ?? _limiter.LockedForAccount(username, now)) is { } wait)
+            return StatusCode(StatusCodes.Status429TooManyRequests, $"Too many failed attempts. Try again in {(int)Math.Ceiling(wait.TotalMinutes)} min.");
 
         var user = username.Length == 0 ? null : await _db.Users.FirstOrDefaultAsync(u => u.Username == username);
         var check = PasswordCheck.Failed;
@@ -129,11 +131,11 @@ public class UsersController : ControllerBase
 
         if (check == PasswordCheck.Failed)
         {
-            _throttle.RecordFailure(key, now);
+            _limiter.RecordAccountFailure(username, now);
             return Unauthorized("Invalid credentials");
         }
 
-        _throttle.Reset(key);
+        _limiter.RecordAccountSuccess(username);
         if (check == PasswordCheck.SuccessRehashNeeded)
         {
             user!.PasswordHash = Passwords.Hash(req.Password!);

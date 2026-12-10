@@ -250,7 +250,7 @@ Logins (they exist **only in demo mode**; outside demo mode the server never cre
 | `demo-cashier` | `demo` | Cashier |
 | `demo-tech` | `demo` | Tech |
 
-The login page shows these accounts as buttons. The demo player account **`demo` / `demo`** exists only in the demo database; the other seeded players use the same password. All demo data is fictional. Real lock screens log in with `POST /api/devices/{id}/player-login` (device key); the older public `POST /api/users/login` only checks a player password and starts nothing.
+The login page shows these accounts as buttons. The demo player account **`demo` / `demo`** exists only in the demo database; the other seeded players use the same password. All demo data is fictional. Real lock screens log in with `POST /api/devices/{id}/player-login` (device key); the older public `POST /api/users/login` only checks a player password and starts nothing (with the limits of the player page, [docs/PlayerPage.md](docs/PlayerPage.md#security)).
 
 Public demo behind an ingress (for example k3s): run one server replica, route `/` to `admin-ui:3000` and `/api` to `server:8080` (or route everything to `admin-ui:3000`), and add rate limiting at the ingress.
 
