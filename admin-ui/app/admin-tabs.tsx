@@ -4,7 +4,8 @@ import { Me, api, errorText, getJson, postJson } from './api';
 import { roleLabel } from './auth';
 import { currency, dateTime, fmt, locale, messageText, t } from './i18n';
 import { AuditVerify } from './pos';
-import { DEFAULT_MODE, THEMES, ThemeId, isHex, useClubTheme } from './theme';
+import { DEFAULT_MODE, ThemeId, isHex, useClubTheme } from './theme';
+import { CLUB_THEMES, NEW_STYLES, isNewStyle, launcherOf } from './styles';
 import { ACCENT_PICKER_START } from './palettes';
 import { Icon } from './icons';
 
@@ -255,25 +256,80 @@ async function themeProblem(res: Response): Promise<string> {
   return failed(res);
 }
 
+/** The style tiles of Settings: the four club themes, then the six hall styles. Each tile carries its own tokens (a true preview). */
+function StyleTiles({ value, onPick }: { value: ThemeId; onPick: (id: ThemeId) => void }) {
+  const tile = (id: ThemeId) => (
+    <button key={id} type="button" role="radio" aria-checked={value === id} className={`theme-choice ${value === id ? 'active' : ''}`} onClick={() => onPick(id)}>
+      <span className="theme-tile" data-theme={id} data-mode={DEFAULT_MODE[id]}>
+        <span className="theme-tile-sample">{t.settings.themeSample}</span>
+        <span className="theme-tile-name">{t.styles.names[id]}</span>
+        <span className="theme-tile-text">{t.settings.themeTexts[id] ?? t.styles.texts[id]}</span>
+        <span className="theme-swatches" aria-hidden="true">
+          {['--bg-panel', '--accent', '--sig', '--ok', '--danger'].map(v => <i key={v} style={{ background: `var(${v})` }} />)}
+        </span>
+      </span>
+      {value === id && <span className="badge badge-blue theme-chosen">✓ {t.settings.themeChosen}</span>}
+    </button>
+  );
+  return <>
+    <div className="form-label theme-group">{t.styles.groupThemes}</div>
+    <div className="theme-tiles" role="radiogroup" aria-label={t.styles.groupThemes}>{CLUB_THEMES.map(tile)}</div>
+    <div className="form-label theme-group">{t.styles.groupStyles}</div>
+    <div className="theme-tiles" role="radiogroup" aria-label={t.styles.groupStyles}>{NEW_STYLES.map(tile)}</div>
+  </>;
+}
+
+/** The club style for a Manager (styles phase 1): the style only; the accent and the logo stay with the Owner. */
+function ClubStyleSettings({ toast }: { toast: ToastFn }) {
+  const club = useClubTheme();
+  const [style, setStyle] = useState<ThemeId>(club.clubTheme);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setStyle(club.clubTheme); }, [club.clubTheme]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const res = await postJson('/api/settings/style', { style }, 'PUT');
+      if (!res.ok) { toast(await themeProblem(res), 'error'); return; }
+      const view: { theme: string; accent: string | null } = await res.json();
+      toast(fmt(t.styles.saved, { name: t.styles.names[style] }), 'success');
+      if (club.clubAccent && !view.accent) toast(t.styles.accentDropped, 'info');
+      await club.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="section-card theme-card">
+      <div className="section-card-header"><span className="section-card-title">{t.styles.clubTitle}</span></div>
+      <p className="auth-sub">{t.styles.clubHint} {t.styles.managerHint}</p>
+      <StyleTiles value={style} onPick={setStyle} />
+      {isNewStyle(style) && <p className="form-hint">{fmt(t.styles.lockScreen, { name: t.styles.names[launcherOf(style)] })}</p>}
+      <div className="modal-actions">
+        <button className="btn btn-primary theme-save" type="button" disabled={busy || style === club.clubTheme} onClick={save}>{t.styles.save}</button>
+      </div>
+    </div>
+  );
+}
+
 function ClubThemeSettings({ toast }: { toast: ToastFn }) {
   const club = useClubTheme();
-  const [theme, setTheme] = useState<ThemeId>(club.theme);
-  const [accent, setAccent] = useState(club.accent ?? '');
+  const [theme, setTheme] = useState<ThemeId>(club.clubTheme);
+  const [accent, setAccent] = useState(club.clubAccent ?? '');
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
-  useEffect(() => { setTheme(club.theme); setAccent(club.accent ?? ''); }, [club.theme, club.accent]);
+  useEffect(() => { setTheme(club.clubTheme); setAccent(club.clubAccent ?? ''); }, [club.clubTheme, club.clubAccent]);
   useEffect(() => { getJson<{ enabled: boolean }>('/api/demo').then(d => setDemo(!!d?.enabled)); }, []);
 
   const typed = accent.trim();
   const accentValid = typed === '' || isHex(typed);
-  const changed = theme !== club.theme || (typed ? typed.toUpperCase() : null) !== club.accent;
+  const changed = theme !== club.clubTheme || (typed ? typed.toUpperCase() : null) !== club.clubAccent;
 
   const save = async () => {
     setBusy(true);
     try {
       const res = await postJson('/api/settings/theme', { theme, accent: typed || null }, 'PUT');
       if (!res.ok) { toast(await themeProblem(res), 'error'); return; }
-      toast(fmt(t.settings.themeSaved, { name: t.settings.themeNames[theme] }), 'success');
+      toast(fmt(t.settings.themeSaved, { name: t.styles.names[theme] }), 'success');
       await club.refresh();
     } finally {
       setBusy(false);
@@ -300,22 +356,8 @@ function ClubThemeSettings({ toast }: { toast: ToastFn }) {
     <div className="section-card theme-card">
       <div className="section-card-header"><span className="section-card-title">{t.settings.themeTitle}</span></div>
       <p className="auth-sub">{t.settings.themeHint}</p>
-      <div className="theme-tiles" role="radiogroup" aria-label={t.settings.themeTitle}>
-        {THEMES.map(id => (
-          <button key={id} type="button" role="radio" aria-checked={theme === id} className={`theme-choice ${theme === id ? 'active' : ''}`} onClick={() => setTheme(id)}>
-            {/* The tile carries the tokens of its own theme (default mode): a true preview */}
-            <span className="theme-tile" data-theme={id} data-mode={DEFAULT_MODE[id]}>
-              <span className="theme-tile-sample">{t.settings.themeSample}</span>
-              <span className="theme-tile-name">{t.settings.themeNames[id]}</span>
-              <span className="theme-tile-text">{t.settings.themeTexts[id]}</span>
-              <span className="theme-swatches" aria-hidden="true">
-                {['--bg-panel', '--accent', '--ok', '--warn', '--danger'].map(v => <i key={v} style={{ background: `var(${v})` }} />)}
-              </span>
-            </span>
-            {theme === id && <span className="badge badge-blue theme-chosen">✓ {t.settings.themeChosen}</span>}
-          </button>
-        ))}
-      </div>
+      <StyleTiles value={theme} onPick={setTheme} />
+      {isNewStyle(theme) && <p className="form-hint">{fmt(t.styles.lockScreen, { name: t.styles.names[launcherOf(theme)] })}</p>}
       <form className="theme-form" onSubmit={e => { e.preventDefault(); if (!busy) save(); }}>
         <label className="form-label" htmlFor="club-accent">{t.settings.accentLabel}</label>
         <div className="accent-row">
@@ -436,7 +478,13 @@ function RefundSettings({ settings, toast, onSaved }: { settings: Settings | nul
   );
 }
 
-export function SettingsTab({ toast, onCurrency }: { toast: ToastFn; onCurrency: (code: string) => void }) {
+export function SettingsTab({ toast, onCurrency, owner = true }: { toast: ToastFn; onCurrency: (code: string) => void; owner?: boolean }) {
+  // A Manager may change the club style only (styles phase 1); every other club setting stays with the Owner
+  if (!owner) return <ClubStyleSettings toast={toast} />;
+  return <OwnerSettings toast={toast} onCurrency={onCurrency} />;
+}
+
+function OwnerSettings({ toast, onCurrency }: { toast: ToastFn; onCurrency: (code: string) => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');

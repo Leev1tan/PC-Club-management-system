@@ -11,14 +11,18 @@ import { PosTab } from './pos-tab';
 import { EndSessionDialog, ExtendConflictDialog, ResumeConflictDialog, StartSessionDialog, TransferDialog } from './session-dialogs';
 import { ZONE_COLORS } from './palettes';
 import { pressable } from './pressable';
-import { ClubLogo, ClubThemeProvider, ModeToggle } from './theme';
+import { ClubLogo, ClubThemeProvider, ModeToggle, useClubTheme } from './theme';
+import { isNewStyle, navOf } from './styles';
+import { NavTab, TabBar, TopNav, UserMenu } from './style-nav';
+import { HallView, StyleDashboard } from './halls';
+import { Seat, buildHall } from './halls/model';
 import { GamesTab } from './games-tab';
 import { LoginLockouts } from './lockouts';
 import { CheckInDialog, ReservationsTab } from './reservations-tab';
 import { EventsTab, PcEvent } from './events-tab';
 import { AccountsTab } from './accounts-tab';
 import { PcReservation } from './reservations';
-import { OrderQueue, OrdersTab, orderChime } from './orders-tab';
+import { BarOrder, OrderQueue, OrdersTab, orderChime } from './orders-tab';
 import { PowerAction, PowerDialog, PowerTarget } from './power-dialog';
 import { ProcessesDialog, ProcessTarget } from './processes-dialog';
 import { SessionsTab } from './sessions-tab';
@@ -84,7 +88,7 @@ const allTabs: { id: Tab; label: string; icon: IconName; section?: string; need:
   { id: 'analytics', label: t.analytics.title, icon: 'analytics', section: t.nav.sectionAnalytics, need: 'management' },
   { id: 'audit', label: t.nav.audit, icon: 'audit', need: 'management' },
   { id: 'staff', label: t.nav.staff, icon: 'staff', section: t.nav.sectionAdmin, need: 'owner' },
-  { id: 'settings', label: t.nav.settings, icon: 'settings', need: 'owner' },
+  { id: 'settings', label: t.nav.settings, icon: 'settings', need: 'management' },
 ];
 
 // ===== Helpers =====
@@ -199,6 +203,11 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [checkInId, setCheckInId] = useState<number | null>(null);
   // New bar orders from the PCs: a badge on the tab and a short tone when one more arrives
   const [newOrders, setNewOrders] = useState(0);
+  const [openOrders, setOpenOrders] = useState<BarOrder[]>([]);
+  // Styles phase 1: a new style has its own navigation, hall view and dashboard (app/halls/)
+  const { theme } = useClubTheme();
+  const styled = isNewStyle(theme);
+  const nav = navOf(theme);
   const lastNewOrders = useRef<number | null>(null);
   const [transferTarget, setTransferTarget] = useState<Session | null>(null);
   const [endTarget, setEndTarget] = useState<Session | null>(null);
@@ -223,6 +232,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
         if (lastNewOrders.current !== null && q.newCount > lastNewOrders.current) orderChime();
         lastNewOrders.current = q.newCount;
         setNewOrders(q.newCount);
+        setOpenOrders(q.open);
       });
     }
     const [d, z, t, u, s, r, meRes] = await Promise.all([
@@ -266,7 +276,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       if (top) { if (!top.querySelector('.proc-modal, .proc-confirm')) top.click(); return; }
       setPcPopover(null);
     };
-    const onDown = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.pc-card')) setPcPopover(null); };
+    const onDown = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.pc-card, [data-pc]')) setPcPopover(null); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onDown);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown); };
@@ -409,6 +419,74 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const freeDevices = devices.filter(d => d.occupancyStatus === 'free');
   const occupiedDevices = devices.filter(d => d.occupancyStatus === 'occupied');
 
+  // The start dialog of a free PC; a held event of the PC is passed like a reservation (the dialog warns about it)
+  const startOn = (d: Device) => setStartDialog({ id: d.id, hostname: d.hostname, zoneId: d.zoneId,
+    reservation: d.event?.held ? { id: d.event.id, name: d.event.name, startUtc: d.event.startUtc, startLocal: d.event.startLocal, endLocal: d.event.endLocal, held: true, isEvent: true } : d.reservation });
+
+  // The PC menu with every action of a PC (the map and the hall views of the new styles share it)
+  const pcMenu = (d: Device) => (
+      <div className="popover" role="menu" ref={keepPopoverOnScreen} onClick={e => e.stopPropagation()}>
+        {can.frontDesk && !d.activeSessionId && d.reservation?.held && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); setCheckInId(d.reservation!.id); }}><Icon name="reservations" /> {t.resv.checkIn}</button>
+        )}
+        {can.frontDesk && d.occupancyStatus === 'free' && d.enrollment !== 'pending' && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); startOn(d); }}>
+            {t.map.start}
+          </button>
+        )}
+        {can.frontDesk && d.activeSessionId && d.sessionEndUtc && !d.sessionPausedUtc && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); extendSession(d.activeSessionId!, 30, d.hostname); }}>
+            {t.session.extend30}
+          </button>
+        )}
+        {can.frontDesk && d.activeSessionId && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); pauseOrResume(d.activeSessionId!, !!d.sessionPausedUtc, d.hostname); }}>
+            {d.sessionPausedUtc ? t.session.resume : t.session.pause}
+          </button>
+        )}
+        {can.frontDesk && d.activeSessionId && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); transferSession(d.activeSessionId!); }}>
+            {t.session.transfer}
+          </button>
+        )}
+        {can.frontDesk && d.activeSessionId && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); endSession(d.activeSessionId!); }}>
+            {t.map.end}
+          </button>
+        )}
+        <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'lock'); }}>{t.map.lock}</button>
+        <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'unlock'); }}>{t.map.unlock}</button>
+        {can.deviceAdmin && d.status === 'online' && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'reboot'); }}>{t.power.reboot.menu}</button>
+        )}
+        {can.deviceAdmin && d.status === 'online' && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'shutdown'); }}>{t.power.shutdown.menu}</button>
+        )}
+        {can.deviceAdmin && d.status !== 'online' && d.macAddress && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'wake'); }}>{t.power.wake.menu}</button>
+        )}
+        {can.deviceAdmin && d.status === 'online' && d.enrollment === 'approved' && (
+          <button className="popover-item" onClick={() => { setPcPopover(null); openProcesses(d); }}>{t.processes.menu}</button>
+        )}
+        <button className="popover-item" onClick={() => { setPcPopover(null); sendMessage(d.id, d.hostname); }}>{t.map.message}</button>
+        <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'logoff'); }}>{t.map.logoff}</button>
+      </div>
+  );
+
+  // ===== Hall views of the new styles (styles phase 1): the same data and the same actions as the PC map =====
+  const now = Date.now();
+  const hall = styled ? buildHall(devices, zones, sessions, tariffs, now) : null;
+  const deviceOf = (s: Seat) => devices.find(d => d.id === s.id);
+  const hallProps = hall ? {
+    hall, can, now, revenue, orders: openOrders, menuFor: pcPopover,
+    toggleMenu: (id: string) => setPcPopover(p => (p === id ? null : id)),
+    menu: (s: Seat) => { const d = pcPopover === s.id ? deviceOf(s) : undefined; return d ? pcMenu(d) : null; },
+    start: (s: Seat) => { const d = deviceOf(s); setPcPopover(null); if (d) startOn(d); },
+    extend: (s: Seat, minutes: number) => { if (s.d.activeSessionId) extendSession(s.d.activeSessionId, minutes, s.host); },
+    end: (s: Seat) => { if (s.d.activeSessionId) endSession(s.d.activeSessionId); },
+    pause: (s: Seat) => { if (s.d.activeSessionId) pauseOrResume(s.d.activeSessionId, !!s.d.sessionPausedUtc, s.host); },
+  } : null;
+
   // ===== Render Helpers =====
   const sessionLabel = (s: Session) => s.packageName
     ? <><span className="badge badge-amber">{t.session.packageBadge}</span> {s.packageName}</>
@@ -453,12 +531,13 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       case 'analytics': return <AnalyticsTab />;
       case 'audit': return <AuditTab owner={can.owner} />;
       case 'staff': return <StaffTab me={me} toast={toast} />;
-      case 'settings': return <SettingsTab toast={toast} onCurrency={code => { if (setCurrency(code)) setCurrencyRev(v => v + 1); }} />;
+      case 'settings': return <SettingsTab toast={toast} owner={can.owner} onCurrency={code => { if (setCurrency(code)) setCurrencyRev(v => v + 1); }} />;
     }
   };
 
   // ===== Dashboard Tab =====
   function DashboardTab() {
+    if (hallProps) return <StyleDashboard style={theme} p={hallProps} sessions={ActiveSessionsCard()} zones={ZonesCard()} />;
     return (
       <>
         <div className="stats-grid">
@@ -496,71 +575,80 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
         </div>
 
-        {/* Active Sessions */}
-        <div className="section-card">
-          <div className="section-card-header">
-            <span className="section-card-title">{t.dashboard.activeTitle}</span>
-          </div>
-          {activeSessions.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon"><Icon name="sleep" /></div>
-              <div className="empty-state-title">{t.dashboard.noActive}</div>
-              <div className="empty-state-sub">{t.dashboard.noActiveHint}</div>
-            </div>
-          ) : (
-            <div className="table-wrapper">
-              <table className="data-table">
-                <thead><tr>
-                  <th>{t.sessions.col.pc}</th><th>{t.sessions.col.player}</th><th>{t.sessions.col.tariff}</th><th>{t.sessions.col.left}</th><th>{t.sessions.col.cost}</th><th></th>
-                </tr></thead>
-                <tbody>
-                  {activeSessions.map(s => (
-                    <tr key={s.id}>
-                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.deviceHostname || '—'}</td>
-                      <td>{s.username || t.guest}</td>
-                      <td>{sessionLabel(s)}</td>
-                      <td>{sessionLeft(s)}</td>
-                      <td>{sessionCost(s)}</td>
-                      <td>{sessionActions(s)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        {ActiveSessionsCard()}
+        {ZonesCard()}
+      </>
+    );
+  }
 
-        {/* Zone Summary */}
-        {zones.length > 0 && (
-          <div className="section-card">
-            <div className="section-card-header">
-              <span className="section-card-title">{t.dashboard.zones}</span>
-            </div>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              {zones.map(z => {
-                const zoneDevices = devices.filter(d => d.zoneId === z.id);
-                const zoneFree = zoneDevices.filter(d => d.occupancyStatus === 'free').length;
-                return (
-                  <div key={z.id} className="stat-card" style={{ minWidth: 150, flex: '1 1 150px', borderLeftColor: z.color, borderLeftWidth: 3 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <span className="zone-dot" style={{ background: z.color }} />
-                      <span style={{ fontWeight: 600, fontSize: 14 }}>{z.name}</span>
-                    </div>
-                    <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                      {fmtText(t.dashboard.zoneSummary, { pcs: zoneDevices.length, free: zoneFree })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+  function ActiveSessionsCard() {
+    return (
+      <div className="section-card">
+        <div className="section-card-header">
+          <span className="section-card-title">{t.dashboard.activeTitle}</span>
+        </div>
+        {activeSessions.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon"><Icon name="sleep" /></div>
+            <div className="empty-state-title">{t.dashboard.noActive}</div>
+            <div className="empty-state-sub">{t.dashboard.noActiveHint}</div>
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead><tr>
+                <th>{t.sessions.col.pc}</th><th>{t.sessions.col.player}</th><th>{t.sessions.col.tariff}</th><th>{t.sessions.col.left}</th><th>{t.sessions.col.cost}</th><th></th>
+              </tr></thead>
+              <tbody>
+                {activeSessions.map(s => (
+                  <tr key={s.id}>
+                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.deviceHostname || '—'}</td>
+                    <td>{s.username || t.guest}</td>
+                    <td>{sessionLabel(s)}</td>
+                    <td>{sessionLeft(s)}</td>
+                    <td>{sessionCost(s)}</td>
+                    <td>{sessionActions(s)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-      </>
+      </div>
+    );
+  }
+
+  function ZonesCard() {
+    if (zones.length === 0) return null;
+    return (
+      <div className="section-card">
+          <div className="section-card-header">
+            <span className="section-card-title">{t.dashboard.zones}</span>
+          </div>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            {zones.map(z => {
+              const zoneDevices = devices.filter(d => d.zoneId === z.id);
+              const zoneFree = zoneDevices.filter(d => d.occupancyStatus === 'free').length;
+              return (
+                <div key={z.id} className="stat-card" style={{ minWidth: 150, flex: '1 1 150px', borderLeftColor: z.color, borderLeftWidth: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <span className="zone-dot" style={{ background: z.color }} />
+                    <span style={{ fontWeight: 600, fontSize: 14 }}>{z.name}</span>
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                    {fmtText(t.dashboard.zoneSummary, { pcs: zoneDevices.length, free: zoneFree })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
     );
   }
 
   // ===== PC Map Tab =====
   function MapTab() {
+    if (hallProps) return <HallView style={theme} p={hallProps} banner={<HappyHourStrip zones={zones} tariffs={tariffs} />} />;
     // By zone (in the zone order), then by name: STD-01 ... STD-12, VIP-01 ...
     const zoneOrder = (id: string | null) => { const z = zones.find(x => x.id === id); return z ? z.sortOrder : Number.MAX_SAFE_INTEGER; };
     const filtered = (zoneFilter ? devices.filter(d => d.zoneId === zoneFilter) : devices).slice()
@@ -635,55 +723,7 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
                   {(d.pendingCommands ?? 0) > 0 && <span title={t.map.pendingCommands}><Icon name="pending" /> {d.pendingCommands}</span>}
                 </div>
 
-                {pcPopover === d.id && (
-                  <div className="popover" role="menu" ref={keepPopoverOnScreen} onClick={e => e.stopPropagation()}>
-                    {can.frontDesk && !d.activeSessionId && d.reservation?.held && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); setCheckInId(d.reservation!.id); }}><Icon name="reservations" /> {t.resv.checkIn}</button>
-                    )}
-                    {can.frontDesk && d.occupancyStatus === 'free' && d.enrollment !== 'pending' && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); setStartDialog({ id: d.id, hostname: d.hostname, zoneId: d.zoneId,
-                        reservation: d.event?.held ? { id: d.event.id, name: d.event.name, startUtc: d.event.startUtc, startLocal: d.event.startLocal, endLocal: d.event.endLocal, held: true, isEvent: true } : d.reservation }); }}>
-                        {t.map.start}
-                      </button>
-                    )}
-                    {can.frontDesk && d.activeSessionId && d.sessionEndUtc && !d.sessionPausedUtc && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); extendSession(d.activeSessionId!, 30, d.hostname); }}>
-                        {t.session.extend30}
-                      </button>
-                    )}
-                    {can.frontDesk && d.activeSessionId && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); pauseOrResume(d.activeSessionId!, !!d.sessionPausedUtc, d.hostname); }}>
-                        {d.sessionPausedUtc ? t.session.resume : t.session.pause}
-                      </button>
-                    )}
-                    {can.frontDesk && d.activeSessionId && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); transferSession(d.activeSessionId!); }}>
-                        {t.session.transfer}
-                      </button>
-                    )}
-                    {can.frontDesk && d.activeSessionId && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); endSession(d.activeSessionId!); }}>
-                        {t.map.end}
-                      </button>
-                    )}
-                    <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'lock'); }}>{t.map.lock}</button>
-                    <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'unlock'); }}>{t.map.unlock}</button>
-                    {can.deviceAdmin && d.status === 'online' && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'reboot'); }}>{t.power.reboot.menu}</button>
-                    )}
-                    {can.deviceAdmin && d.status === 'online' && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'shutdown'); }}>{t.power.shutdown.menu}</button>
-                    )}
-                    {can.deviceAdmin && d.status !== 'online' && d.macAddress && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); openPower(d, 'wake'); }}>{t.power.wake.menu}</button>
-                    )}
-                    {can.deviceAdmin && d.status === 'online' && d.enrollment === 'approved' && (
-                      <button className="popover-item" onClick={() => { setPcPopover(null); openProcesses(d); }}>{t.processes.menu}</button>
-                    )}
-                    <button className="popover-item" onClick={() => { setPcPopover(null); sendMessage(d.id, d.hostname); }}>{t.map.message}</button>
-                    <button className="popover-item" onClick={() => { setPcPopover(null); sendCommand(d.id, 'logoff'); }}>{t.map.logoff}</button>
-                  </div>
-                )}
+                {pcPopover === d.id && pcMenu(d)}
               </div>
             ))}
           </div>
@@ -831,24 +871,45 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     );
   }
 
+  // Navigation: the sidebar (club themes and the side styles), the top navigation (plan, keycaps, lan2004) and on a
+  // phone the bottom tab bar of every new style. All of them show the same tabs of the role.
+  const navTabs: NavTab[] = tabs.map(x => ({
+    id: x.id, label: styled && x.id === 'map' ? t.styles.hallTab : x.label, icon: x.icon, section: x.section,
+    badge: x.id === 'sessions' && activeSessions.length > 0 ? activeSessions.length : x.id === 'orders' && newOrders > 0 ? newOrders : undefined,
+    alert: x.id === 'orders',
+  }));
+  const pickTab = (id: string) => { setActiveTab(id as Tab); setPcPopover(null); };
+  const brand = (
+    <div className="sidebar-logo">
+      <div className="sidebar-logo-icon"><ClubLogo alt={t.theme.logoAlt} /></div>
+      <div>
+        <div className="sidebar-logo-text">PC Club</div>
+        <div className="sidebar-logo-sub">Management</div>
+      </div>
+    </div>
+  );
+  const topActions = (
+    <>
+      <span className="top-online">{fmtText(t.top.pcsOnline, { online: onlineDevices.length, total: devices.length })}</span>
+      {styled && <span className="top-clock" aria-label={t.time}>{fmtTime(new Date(now).toISOString())}</span>}
+      <ModeToggle />
+      <LangSwitch />
+      <UserMenu name={me.displayName} role={roleLabel(me.role)} onLogout={onLogout} />
+      <button className="btn btn-sm top-logout" onClick={onLogout}>{t.nav.logout}</button>
+    </>
+  );
+
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${styled ? `styled nav-${nav} tab-${activeTab}` : ''}`}>
       {/* Sidebar */}
+      {(!styled || nav === 'side') && (
       <aside className="sidebar">
-        <div className="sidebar-header">
-          <div className="sidebar-logo">
-            <div className="sidebar-logo-icon"><ClubLogo alt={t.theme.logoAlt} /></div>
-            <div>
-              <div className="sidebar-logo-text">PC Club</div>
-              <div className="sidebar-logo-sub">Management</div>
-            </div>
-          </div>
-        </div>
+        <div className="sidebar-header">{brand}</div>
         <nav className="sidebar-nav">
-          {tabs.map(tab => (
+          {navTabs.map(tab => (
             <div key={tab.id}>
               {tab.section && <div className="sidebar-section">{tab.section}</div>}
-              <button className={`nav-item ${activeTab === tab.id ? 'active' : ''}`} onClick={() => { setActiveTab(tab.id); setPcPopover(null); }}>
+              <button className={`nav-item ${activeTab === tab.id ? 'active' : ''}`} onClick={() => pickTab(tab.id)}>
                 <span className="icon"><Icon name={tab.icon} /></span>
                 <span>{tab.label}</span>
                 {tab.id === 'sessions' && activeSessions.length > 0 && (
@@ -861,10 +922,13 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
             </div>
           ))}
         </nav>
+        {styled && <div className="sidebar-foot"><strong>{me.displayName}</strong><span>{roleLabel(me.role)}</span></div>}
       </aside>
+      )}
 
       {/* Main */}
       <main className="main-content">
+        {styled && nav === 'top' && <TopNav brand={brand} tabs={navTabs} active={activeTab} onPick={pickTab} right={topActions} />}
         {demo?.enabled && (
           <div className="demo-banner">
             <strong>LIVE DEMO</strong> · {demo.resetIntervalHours
@@ -875,24 +939,19 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </div>
         )}
         {offline && <div className="auth-error offline-banner" role="alert">{t.common.offline}</div>}
+        {!(styled && nav === 'top') && (
         <div className="top-bar">
           <span className="top-bar-title">
-            {(() => { const tab = tabs.find(x => x.id === activeTab); return tab ? <><Icon name={tab.icon} /> {tab.label}</> : null; })()}
+            {(() => { const tab = navTabs.find(x => x.id === activeTab); return tab ? <><Icon name={tab.icon} /> {tab.label}</> : null; })()}
           </span>
-          <div className="top-bar-actions">
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {fmtText(t.top.pcsOnline, { online: onlineDevices.length, total: devices.length })}
-            </span>
-            <ModeToggle />
-            <LangSwitch />
-            <span className="user-chip" title={roleLabel(me.role)}><Icon name="user" /> {me.displayName} · {roleLabel(me.role)}</span>
-            <button className="btn btn-sm" onClick={onLogout}>{t.nav.logout}</button>
-          </div>
+          <div className="top-bar-actions">{topActions}</div>
         </div>
+        )}
         <div className="content-area">
           <Fragment key={activeTab}>{renderTabContent()}</Fragment>
         </div>
       </main>
+      {styled && <TabBar tabs={navTabs} active={activeTab} onPick={pickTab} />}
 
       {/* Modals */}
       {zoneModal && <ZoneModal onClose={() => setZoneModal(false)} onCreate={createZone} />}

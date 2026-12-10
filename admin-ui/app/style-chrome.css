@@ -1,0 +1,205 @@
+/* ═══════════════════════════════════════════════════════════════
+   STYLES PHASE 1: the chrome of the six new styles (app/styles.json): navigation, top bar, cards, tables, dialogs,
+   buttons, the user menu and the phone tab bar. Colours only through the tokens of app/themes.css
+   (scripts/check-tokens.mjs). Rules for the page use :root[data-theme=…], so the preview tiles in Settings (which carry
+   data-theme too) are not touched. The four club themes keep globals.css as it is; only the user menu below is shared.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Shared by every style: the user menu of the top bar and the pcs-online text ── */
+.top-online { font-size: 12px; color: var(--text-muted); }
+.user-menu { position: relative; }
+.user-menu-button { font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.user-menu-list { right: 0; left: auto; top: calc(100% + 6px); min-width: 260px; max-height: min(70vh, 560px); overflow-y: auto; z-index: 60; }
+.user-menu-head { padding: 10px 12px 8px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--border); display: grid; gap: 2px; }
+.user-menu-head span, .user-menu-label span { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.user-menu-label { padding: 10px 12px 4px; font-size: 12px; color: var(--text-secondary); display: grid; gap: 2px; }
+.user-menu-list .popover-item { display: flex; align-items: center; gap: 8px; }
+.user-menu-check { width: 16px; display: inline-flex; color: var(--accent-text); }
+.user-menu-swatch i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--bg-panel); border: 4px solid var(--sig); vertical-align: middle; }
+.user-menu-logout { border-top: 1px solid var(--border); }
+
+/* ── Layout of the new styles ── */
+.app-layout.styled { --nav-h: 56px; }
+.app-layout.styled .main-content { min-width: 0; }
+.app-layout.styled.nav-top { display: block; }
+.app-layout.styled.nav-top .main-content { min-height: 100vh; }
+.app-layout.styled :is(.top-bar-actions, .topnav-right) .top-logout { display: none; }
+.app-layout.styled.nav-top .topnav-right .top-online { display: none; }
+.app-layout.styled .top-clock { font-family: var(--font-figures); font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 500; color: var(--text-primary); }
+.app-layout.styled .top-bar-title .icon { display: none; }
+.app-layout.styled .sidebar { width: 232px; min-width: 232px; }
+.app-layout.styled .sidebar-section { font-family: var(--font-body); font-size: 12px; font-weight: 400; letter-spacing: 0; padding: 20px 20px 6px; }
+.app-layout.styled .nav-item { font-weight: 400; font-size: 15px; border-left: 0; margin: 2px 12px; width: calc(100% - 24px); padding: 8px 10px; border-radius: var(--radius-md); }
+.app-layout.styled .nav-item.active { font-weight: 500; text-shadow: none; }
+.app-layout.styled .sidebar-foot { padding: 16px 20px 20px; border-top: 1px solid var(--border); display: grid; gap: 2px; font-size: 13px; color: var(--text-secondary); }
+.app-layout.styled .sidebar-foot strong { color: var(--text-primary); font-weight: 500; }
+.app-layout.styled .sidebar-logo-sub { display: none; }
+.app-layout.styled .sidebar-logo-text { font-family: var(--font-display); font-size: 19px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-primary); text-shadow: none; }
+
+/* The top navigation (plan, keycaps, lan2004) */
+.topnav { display: flex; align-items: center; gap: 24px; min-height: var(--nav-h); padding: 0 24px; background: var(--bg-dark); border-bottom: 1px solid var(--border); position: relative; z-index: 30; }
+.topnav-brand .sidebar-logo { display: flex; align-items: center; gap: 8px; }
+.topnav-brand .sidebar-logo-icon { width: 28px; height: 28px; }
+.topnav-tabs { display: flex; align-items: stretch; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+.topnav-tabs::-webkit-scrollbar { display: none; }
+.topnav-tab { font: inherit; font-size: 14px; color: var(--text-secondary); background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.topnav-tab:hover { color: var(--text-primary); }
+.topnav-tab.active { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 500; }
+.topnav-tab .nav-badge { margin-left: 2px; }
+.topnav-more { position: relative; display: flex; }
+.topnav-more-list { top: calc(100% + 4px); left: 0; min-width: 220px; z-index: 60; }
+.topnav-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+
+/* The phone tab bar (every new style) */
+.tabbar { display: none; }
+@media (max-width: 768px) {
+  .app-layout.styled { display: block; }
+  .app-layout.styled .sidebar { display: none; }
+  .app-layout.styled .topnav { padding: 0 16px; gap: 8px; }
+  .app-layout.styled .topnav-tabs { display: none; }
+  .app-layout.styled .topnav-right { margin-left: auto; gap: 8px; }
+  .app-layout.styled .top-bar { padding: 10px 16px; min-height: 52px; gap: 8px; }
+  .app-layout.styled .top-bar-actions { gap: 8px; }
+  .app-layout.styled .top-online, .app-layout.styled .user-menu-name, .app-layout.styled .user-menu-role, .app-layout.styled .lang-switch { display: none; }
+  .app-layout.styled .content-area { padding: 16px 16px 96px; }
+  .app-layout.styled .sidebar-logo-text { font-size: 18px; }
+  .tabbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--bg-dark); border-top: 1px solid var(--border); }
+  .tabbar-row { display: grid; grid-template-columns: repeat(5, 1fr); height: 60px; }
+  .tabbar-tab { font: inherit; font-size: 12px; background: none; border: 0; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative; cursor: pointer; min-width: 0; }
+  .tabbar-tab span:not(.tabbar-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+  .tabbar-tab.active { color: var(--text-primary); font-weight: 500; }
+  .tabbar-tab.active .icon { color: var(--accent-text); }
+  .tabbar-badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--bg-elevated); color: var(--text-primary); }
+  .tabbar-badge.alert { background: var(--sig); color: var(--sig-ink); }
+  .tabbar-sheet { position: absolute; bottom: 100%; left: 8px; right: 8px; max-height: 70vh; overflow-y: auto; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px; box-shadow: 0 -8px 24px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .tabbar-sheet .popover-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .tabbar-sheet .popover-item.active { color: var(--accent-text); font-weight: 500; }
+  .tabbar-sheet .nav-badge { margin-left: auto; }
+  .app-layout.styled .toast-container { bottom: 76px; }
+}
+
+/* ── Common look of the new styles: sentence case, two weights, quiet tables, filled primary buttons ── */
+:root:is([data-theme="plan"], [data-theme="board"], [data-theme="notebook"], [data-theme="onair"], [data-theme="keycaps"], [data-theme="lan2004"]) {
+  & body { font-weight: 400; font-variant-numeric: lining-nums tabular-nums; }
+  & .demo-banner { font-family: var(--font-body); }
+  & .page-title { font-size: 26px; font-weight: 500; letter-spacing: 0; }
+  & .page-sub { font-size: 14px; color: var(--text-secondary); flex: 1; min-width: 0; }
+  & .page-header { justify-content: flex-start; align-items: baseline; gap: 12px 16px; }
+  & .page-header .hv-start { margin-left: auto; align-self: center; }
+  & .top-bar-title { font-size: 20px; font-weight: 500; letter-spacing: 0; }
+  & .section-card { border-radius: var(--radius-md); clip-path: none; }
+  & .section-card-title { font-size: 15px; font-weight: 500; color: var(--text-primary); letter-spacing: 0; }
+  & .stat-card { clip-path: none; border-radius: var(--radius-md); }
+  & .stat-card:hover { border-color: var(--border); }
+  & .stat-card-value { font-weight: 500; color: var(--text-primary); text-shadow: none; font-family: var(--font-figures); }
+  & .stat-card-label, & .stat-card-sub { font-family: var(--font-body); font-size: 13px; letter-spacing: 0; }
+  & .data-table { font-family: var(--font-body); font-size: 14px; }
+  & .data-table thead th { font-family: var(--font-body); font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--text-muted); background: transparent; border-bottom: 1px solid var(--border); }
+  & .data-table tbody td { color: var(--text-primary); }
+  & .btn { font-weight: 500; letter-spacing: 0; clip-path: none; border-radius: var(--radius-sm); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  & .btn-sm { font-size: 13px; padding: 4px 12px; }
+  & .btn:hover { box-shadow: none; }
+  & .btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); text-shadow: none; }
+  & .btn-primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text-primary)); color: var(--accent-contrast); }
+  & .badge { font-family: var(--font-body); font-weight: 500; font-size: 12px; letter-spacing: 0; border-radius: var(--radius-sm); }
+  & .modal { clip-path: none; border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 16px 48px color-mix(in srgb, var(--ink) 24%, transparent); }
+  & .modal-title { font-size: 20px; font-weight: 500; color: var(--text-primary); letter-spacing: 0; text-shadow: none; }
+  & .form-label { font-family: var(--font-body); font-size: 13px; letter-spacing: 0; font-weight: 400; color: var(--text-secondary); }
+  & .form-input, & .form-select { clip-path: none; border-radius: var(--radius-sm); font-family: var(--font-body); }
+  & .popover { border-radius: var(--radius-md); clip-path: none; }
+  & .nav-badge { font-family: var(--font-body); font-size: 12px; font-weight: 500; border-radius: var(--radius-sm); border: 0; }
+  & .filter-chip { clip-path: none; border-radius: var(--radius-sm); font-family: var(--font-body); letter-spacing: 0; }
+  & .empty-state-title { letter-spacing: 0; }
+  & .demo-banner { font-weight: 400; letter-spacing: 0; text-transform: none; }
+}
+
+/* ── A. Plan: the drawing sheet on a cool grey table, black ink, hairlines, a ruled title block ── */
+:root[data-theme="plan"] {
+  & .topnav { background: var(--bg-abyss); border-bottom: 0; }
+  & .topnav-tab.active { border-bottom-color: var(--text-primary); }
+  & .content-area { padding: 0 16px 16px; }
+  & .section-card, & .stat-card { border-radius: 0; border-color: var(--border-strong); box-shadow: none; }
+  & .section-card-header { border-bottom-color: var(--border); }
+  & .data-table tbody tr { border-bottom-color: var(--border); }
+  & .modal { border-radius: 0; border: 1px solid var(--text-primary); padding: 0; }
+  & .modal > * { margin-left: 24px; margin-right: 24px; }
+  & .modal-title { padding: 18px 0; margin-bottom: 16px; border-bottom: 1px solid var(--text-primary); }
+  & .modal-actions { padding-bottom: 20px; }
+  & .btn:not(.btn-primary) { border-color: var(--text-primary); background: var(--bg-card); }
+}
+
+/* ── B. Board: a navy departure board, amber, condensed type ── */
+:root[data-theme="board"] {
+  & body { font-size: 15px; }
+  & .sidebar { background: var(--bg-dark); border-right: 1px solid var(--border); }
+  & .nav-item:hover { background: var(--bg-hover); border-left-color: transparent; }
+  & .nav-item.active { background: var(--bg-elevated); color: var(--text-primary); }
+  & .top-bar { background: var(--bg-abyss); border-bottom: 1px solid var(--border); }
+  & .section-card { background: var(--bg-panel); }
+  & .stat-card { background: var(--bg-panel); }
+  & .modal { background: var(--bg-panel); border-color: var(--border-strong); }
+  & .btn:not(.btn-primary) { background: var(--bg-elevated); border-color: var(--border-strong); }
+  & .btn-primary { background: var(--accent); border-color: var(--accent); }
+}
+
+/* ── C. Notebook: white sheets on grey, ballpoint blue, the red margin line on dialogs ── */
+:root[data-theme="notebook"] {
+  & .sidebar { background: var(--bg-abyss); border-right: 0; }
+  & .nav-item:hover { background: var(--bg-hover); border-left-color: transparent; }
+  & .nav-item.active { background: var(--bg-card); color: var(--text-primary); }
+  & .top-bar { background: var(--bg-abyss); border-bottom: 0; }
+  & .section-card, & .stat-card { border: 0; }
+  & .section-card-header { border-bottom: 1px solid var(--grid-faint); }
+  & .data-table tbody tr { border-bottom-color: var(--grid-faint); }
+  & .modal { border: 0; padding-left: 48px;
+    background: linear-gradient(90deg, transparent 31px, var(--sig) 31px, var(--sig) 32px, transparent 32px), var(--bg-panel); }
+  & .btn:not(.btn-primary) { background: var(--bg-card); border-color: var(--border); }
+}
+
+/* ── D. On air: studio ink, a white primary action, condensed names and clocks ── */
+:root[data-theme="onair"] {
+  & .sidebar { background: var(--bg-dark); }
+  & .nav-item:hover { background: var(--bg-hover); border-left-color: transparent; }
+  & .nav-item.active { background: var(--bg-elevated); color: var(--text-primary); }
+  & .top-bar { background: var(--bg-glass); }
+  & .page-title, & .top-bar-title, & .section-card-title { font-family: var(--font-display); }
+  & .section-card, & .stat-card { background: var(--bg-card); }
+  & .btn:not(.btn-primary) { background: var(--bg-elevated); border-color: var(--border); }
+}
+
+/* ── E. Keycaps: aluminium and white caps; every button is a key with a bottom edge ── */
+:root[data-theme="keycaps"] {
+  & .topnav { background: var(--bg-dark); }
+  & .topnav-tab { margin: 10px 0; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 0 12px; }
+  & .topnav-tab.active { border-color: var(--border); background: var(--bg-elevated); box-shadow: 0 2px 0 var(--bg-glass); }
+  & .section-card, & .stat-card { border-radius: var(--radius-md); box-shadow: var(--card-shadow); }
+  & .btn:not(.btn-primary) { background: var(--bg-card); border: 1px solid var(--border); box-shadow: 0 2px 0 var(--bg-glass); }
+  & .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--bg-glass); }
+  & .btn-primary { background: var(--accent); border-color: var(--accent); box-shadow: 0 2px 0 var(--zone-3); }
+  & .modal { border-radius: var(--radius-md); }
+  & .data-table td .badge, & .data-table td { font-variant-numeric: tabular-nums; }
+}
+
+/* ── F. LAN 2004: olive panels with bevels, folder tabs, yellow number keys ── */
+:root[data-theme="lan2004"] {
+  & .topnav { background: var(--bg-dark); border-bottom: 1px solid var(--border-strong); align-items: flex-end; padding-top: 8px; }
+  & .topnav-brand, & .topnav-right { align-self: center; padding-bottom: 8px; }
+  & .topnav-tabs { gap: 2px; align-self: flex-end; }
+  & .topnav-tab { padding: 8px 14px; margin-bottom: -1px; background: var(--bg-card); border: 1px solid var(--border-strong); border-bottom: 0; color: var(--text-secondary); }
+  & .topnav-tab.active { background: var(--bg-abyss); color: var(--text-primary); border-bottom: 1px solid var(--bg-abyss); }
+  & .section-card, & .stat-card, & .popover, & .modal { border-radius: 0; border: 1px solid var(--bg-glass); box-shadow: var(--card-shadow); background: var(--bg-panel); }
+  & .btn { border-radius: 0; border: 1px solid var(--bg-glass); box-shadow: var(--card-shadow); }
+  & .btn:not(.btn-primary) { background: var(--bg-hover); color: var(--text-primary); }
+  & .btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--bg-glass); }
+  & .data-table thead th { background: var(--bg-dark); }
+  & .page-title, & .top-bar-title { font-family: var(--font-display); }
+}
+
+/* The hall and the dashboard of a new style have their own page title: the side styles hide the top-bar title there on a
+   wide screen, and on a phone the top bar keeps the title and the page hides its own */
+@media (min-width: 769px) {
+  .app-layout.styled.nav-side:is(.tab-map, .tab-dashboard) .top-bar-title { visibility: hidden; }
+}
+@media (max-width: 768px) {
+  .app-layout.styled.nav-side:is(.tab-map, .tab-dashboard) :is(.hv, .style-dash) .page-title { display: none; }
+}

@@ -3,24 +3,27 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { API } from './api';
 import { t } from './i18n';
 import { Icon } from './icons';
+import { DEFAULT_MODE, Mode, STYLES, StyleId, fixedMode, isStyle } from './styles';
 
-// The club theme (Owner setting, GET /api/public/theme) on this page: <html data-theme data-mode> select a token block of
-// app/themes.css. The provider asks the server on start, every 10 s and when the window gets the focus, so an Owner change
-// reaches every open page without a reload. Staff may switch only their own admin panel between dark and light (ccms.mode);
-// the public booking page always shows the default mode. A copy of the last answer (ccms.theme) lets the <head> script
-// (app/theme-script.ts) set the theme before the first paint.
+// The club style (Owner or Manager setting, GET /api/public/theme) on this page: <html data-theme data-mode> select a token
+// block of app/themes.css. The provider asks the server on start, every 10 s and when the window gets the focus, so a
+// change reaches every open page without a reload. Staff may switch only their own admin panel: between dark and light
+// (ccms.mode, club themes only) and to another style (ccms.style, styles phase 1; the club accent applies only to the club
+// style). The public booking page always shows the club style in its default mode. A copy of the last answer
+// (ccms.theme) lets the <head> script (app/theme-script.ts) set the style before the first paint.
 
-export const THEMES = ['cyber', 'pro-dark', 'light', 'arcade'] as const;
-export type ThemeId = (typeof THEMES)[number];
-export type Mode = 'dark' | 'light';
-export const DEFAULT_MODE: Record<ThemeId, Mode> = { cyber: 'dark', 'pro-dark': 'dark', light: 'light', arcade: 'dark' };
+export const THEMES = STYLES;
+export type ThemeId = StyleId;
+export { DEFAULT_MODE };
+export type { Mode };
 export type ThemeView = { theme: string; accent: string | null; logoSha256: string | null };
 
 const THEME_KEY = 'ccms.theme';
 const MODE_KEY = 'ccms.mode';
+const STYLE_KEY = 'ccms.style';
 const ACCENT_VARS = ['--accent', '--accent-contrast', '--accent-text'] as const;
 
-export const normalizeTheme = (t: unknown): ThemeId => ((THEMES as readonly string[]).includes(t as string) ? (t as ThemeId) : 'cyber');
+export const normalizeTheme = (t: unknown): ThemeId => (isStyle(t) ? t : 'cyber');
 export const isHex = (s: unknown): s is string => typeof s === 'string' && /^#[0-9A-Fa-f]{6}$/.test(s);
 const clean = (v: Partial<ThemeView> | null | undefined): ThemeView => ({
   theme: normalizeTheme(v?.theme),
@@ -74,49 +77,74 @@ function readStaffMode(): Mode | null {
   }
 }
 
-/** Sets the attributes and the accent on <html> and keeps a copy for the next page load. */
-function apply(view: ThemeView, mode: Mode) {
+function readStaffStyle(): StyleId | null {
+  try {
+    const s = localStorage.getItem(STYLE_KEY);
+    return isStyle(s) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sets the attributes and the accent on <html> and keeps a copy of the club view for the next page load. The accent
+ * shades are kept per style and mode ("style:mode"), because they depend on the surfaces of the style.
+ */
+function apply(view: ThemeView, style: StyleId, mode: Mode) {
   const d = document.documentElement;
-  const theme = normalizeTheme(view.theme);
-  if (d.dataset.theme !== theme) d.dataset.theme = theme;
+  const club = normalizeTheme(view.theme);
+  if (d.dataset.theme !== style) d.dataset.theme = style;
   if (d.dataset.mode !== mode) d.dataset.mode = mode;
   ACCENT_VARS.forEach(k => d.style.removeProperty(k));
-  const vars = view.accent ? accentVars(view.accent) : {};
+  // The club accent belongs to the club style; another style of a staff member shows its own colours
+  const vars = view.accent && style === club ? accentVars(view.accent) : {};
   Object.entries(vars).forEach(([k, v]) => d.style.setProperty(k, v));
   try {
     const old = readCache();
-    const keep = old.accent === view.accent && old.theme === theme ? old.vars ?? {} : {};
-    localStorage.setItem(THEME_KEY, JSON.stringify({ ...view, theme, vars: { ...keep, [mode]: vars } }));
+    const keep = old.accent === view.accent && old.theme === club ? old.vars ?? {} : {};
+    const next = style === club ? { ...keep, [`${style}:${mode}`]: vars } : keep;
+    localStorage.setItem(THEME_KEY, JSON.stringify({ ...view, theme: club, vars: next }));
   } catch { /* private mode: no copy, the server answer still applies */ }
 }
 
 type ClubTheme = {
+  /** The style on this page: the staff member's own style, else the club style. */
   theme: ThemeId; mode: Mode; accent: string | null; logoUrl: string | null; logoSha256: string | null;
-  /** The staff member's own mode (admin UI only); null = the default mode of the club theme. */
+  /** The style of the club (Settings) and its accent (also while this staff member uses another style). */
+  clubTheme: ThemeId;
+  clubAccent: string | null;
+  /** The staff member's own style (admin UI only); null = the club style. */
+  staffStyle: ThemeId | null;
+  setStaffStyle: (s: ThemeId | null) => void;
+  /** The staff member's own mode (admin UI only); null = the default mode of the style. A new style has one mode. */
   setStaffMode: (m: Mode | null) => void;
-  /** Asks the server again (after the Owner saved a change). */
+  /** Asks the server again (after a change was saved). */
   refresh: () => Promise<void>;
 };
 
 const Ctx = createContext<ClubTheme>({
-  theme: 'cyber', mode: 'dark', accent: null, logoUrl: null, logoSha256: null, setStaffMode: () => undefined, refresh: async () => undefined,
+  theme: 'cyber', mode: 'dark', accent: null, logoUrl: null, logoSha256: null, clubTheme: 'cyber', clubAccent: null, staffStyle: null,
+  setStaffStyle: () => undefined, setStaffMode: () => undefined, refresh: async () => undefined,
 });
 
 export function ClubThemeProvider({ staff, children }: { staff: boolean; children: React.ReactNode }) {
   const [view, setView] = useState<ThemeView>(clean(null));
   const [staffMode, setStaffModeState] = useState<Mode | null>(null);
+  const [staffStyle, setStaffStyleState] = useState<ThemeId | null>(null);
   const [ready, setReady] = useState(false);
 
   // The copy first (the <head> script already applied it), then the server
   useEffect(() => {
     setView(clean(readCache()));
     setStaffModeState(staff ? readStaffMode() : null);
+    setStaffStyleState(staff ? readStaffStyle() : null);
     setReady(true);
   }, [staff]);
 
-  const theme = normalizeTheme(view.theme);
-  const mode: Mode = staffMode ?? DEFAULT_MODE[theme];
-  useEffect(() => { if (ready) apply(view, mode); }, [ready, view, mode]);
+  const clubTheme = normalizeTheme(view.theme);
+  const theme = staffStyle ?? clubTheme;
+  const mode: Mode = fixedMode(theme) ?? staffMode ?? DEFAULT_MODE[theme];
+  useEffect(() => { if (ready) apply(view, theme, mode); }, [ready, view, theme, mode]);
 
   const refresh = useCallback(async () => {
     try {
@@ -141,11 +169,17 @@ export function ClubThemeProvider({ staff, children }: { staff: boolean; childre
     setStaffModeState(m);
   }, [staff]);
 
+  const setStaffStyle = useCallback((s: ThemeId | null) => {
+    if (!staff) return;
+    try { if (s) localStorage.setItem(STYLE_KEY, s); else localStorage.removeItem(STYLE_KEY); } catch { /* this page load only */ }
+    setStaffStyleState(s);
+  }, [staff]);
+
   const value = useMemo<ClubTheme>(() => ({
-    theme, mode, accent: view.accent, logoSha256: view.logoSha256,
+    theme, mode, accent: theme === clubTheme ? view.accent : null, logoSha256: view.logoSha256, clubTheme, clubAccent: view.accent, staffStyle,
     logoUrl: view.logoSha256 ? `${API}/api/public/theme/logo?v=${view.logoSha256.slice(0, 12)}` : null,
-    setStaffMode, refresh,
-  }), [theme, mode, view.accent, view.logoSha256, setStaffMode, refresh]);
+    setStaffStyle, setStaffMode, refresh,
+  }), [theme, mode, clubTheme, staffStyle, view.accent, view.logoSha256, setStaffStyle, setStaffMode, refresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -161,9 +195,10 @@ export function ClubLogo({ alt }: { alt: string }) {
   return <img className="club-logo" src={logoUrl} alt={alt} onError={() => setBroken(logoUrl)} />;
 }
 
-/** Top bar: this staff member's own dark or light variant of the club theme (saved in this browser only). */
+/** Top bar: this staff member's own dark or light variant of the club theme (saved in this browser only). A new style has one mode. */
 export function ModeToggle() {
-  const { mode, setStaffMode } = useClubTheme();
+  const { theme, mode, setStaffMode } = useClubTheme();
+  if (fixedMode(theme)) return null;
   const next: Mode = mode === 'dark' ? 'light' : 'dark';
   const label = next === 'light' ? t.theme.toLight : t.theme.toDark;
   return (

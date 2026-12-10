@@ -93,6 +93,17 @@
   --ramp-9: #cde2fb;
   --ramp-ink-low: #e8e8f0;
   --ramp-ink-high: #0a0a10;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Cyber, light: the same neon idea on cool white; deep cyan and magenta for reading ── */
@@ -162,6 +173,17 @@
   --ramp-9: #183772;
   --ramp-ink-low: #0b1526;
   --ramp-ink-high: #ffffff;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Pro Dark, dark: graphite surfaces, one blue accent, 1 px borders, no glow, sentence case ── */
@@ -231,6 +253,17 @@
   --ramp-9: #cde2fb;
   --ramp-ink-low: #e8e8f0;
   --ramp-ink-high: #0a0a10;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Pro Dark, light: the same layout on white ── */
@@ -300,6 +333,17 @@
   --ramp-9: #183772;
   --ramp-ink-low: #0b1526;
   --ramp-ink-high: #ffffff;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Light, light: warm paper, deep teal accent, IBM Plex, rounder corners (a business office look) ── */
@@ -369,6 +413,17 @@
   --ramp-9: #183772;
   --ramp-ink-low: #0b1526;
   --ramp-ink-high: #ffffff;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Light, dark: the same office look on warm charcoal (for evening shifts) ── */
@@ -438,6 +493,17 @@
   --ramp-9: #cde2fb;
   --ramp-ink-low: #e8e8f0;
   --ramp-ink-high: #0a0a10;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Arcade, dark: night-sky purple, coin yellow and hot pink, pixel headings, square corners, hard shadows ── */
@@ -507,6 +573,17 @@
   --ramp-9: #cde2fb;
   --ramp-ink-low: #e8e8f0;
   --ramp-ink-high: #0a0a10;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Arcade, light: cream paper, ink-purple outlines, magenta accent ── */
@@ -576,6 +653,17 @@
   --ramp-9: #183772;
   --ramp-ink-low: #0b1526;
   --ramp-ink-high: #ffffff;
+  /* Styles phase 1: the signature colour, the 10-minute colour, zone colours of a style, the figure font */
+  --sig: var(--accent);
+  --sig-ink: var(--accent-contrast);
+  --soon: var(--warn);
+  --soon-fill: var(--warn);
+  --soon-ink: var(--on-status);
+  --zone-1: var(--info);
+  --zone-2: var(--ok);
+  --zone-3: var(--warn);
+  --zone-4: var(--event);
+  --font-figures: var(--font-mono);
 }
 
 /* ── Arcade: the pixel font is wide and has one weight; it is used for headings only, a size smaller ── */
@@ -600,3 +688,485 @@
 [data-theme="arcade"] .stat-card-value,
 [data-theme="arcade"] .data-table thead th,
 [data-theme="arcade"] .zreport h1 { font-family: var(--font-body); }
+
+/* ═══════════════════════════════════════════════════════════════
+   STYLES PHASE 1: six new styles with one mode each (app/styles.json, Cms.Shared.ClubStyles). A style is a bundle:
+   these tokens, the chrome rules of app/style-<id>.css and the hall view of app/halls/. The mockups are
+   x/design3 (A, B, C) and x/design4 (D, E, F). --bg-panel equals ClubStyles.SurfaceHex. Fonts (next/font, self-hosted,
+   SIL OFL 1.1, Cyrillic + ₴): Geologica (A); Fira Sans Extra Condensed + Martian Mono (B); Alegreya Sans (C);
+   Fira Sans + Fira Sans Extra Condensed (D); Onest + Martian Mono (E); PT Sans + PT Sans Narrow (F).
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── A. Креслення залу / Plan: a cool white drawing sheet, black ink, the red revision mark ── */
+[data-theme="plan"][data-mode="light"] {
+  color-scheme: light;
+  --bg-abyss: #e7eaec;
+  --bg-dark: #e7eaec;
+  --bg-panel: #ffffff;
+  --bg-card: #ffffff;
+  --bg-elevated: #f3f5f6;
+  --bg-hover: #eceff1;
+  --bg-glass: #e3e6e9;
+  --grid-faint: rgba(29, 35, 43, 0.06);
+  --border: #cdd2d6;
+  --border-strong: #1d232b;
+  --text-primary: #1d232b;
+  --text-secondary: #4b535e;
+  --text-muted: #59616b;
+  --accent: #1d232b;
+  --accent-2: #c2361f;
+  --accent-contrast: #ffffff;
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --ok: #165c38;
+  --warn: #744b00;
+  --danger: #9b2816;
+  --info: #1f4c86;
+  --event: #6338a8;
+  --on-status: #ffffff;
+  --on-data: #ffffff;
+  --glow-strength: 0;
+  --scanlines: 0;
+  --decor: 0;
+  --card-shadow: none;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-pill: 4px;
+  --label-case: none;
+  --tracking: 0;
+  --font-display: var(--font-geologica), 'Geologica', sans-serif;
+  --font-body: var(--font-geologica), 'Geologica', sans-serif;
+  --font-mono: var(--font-geologica), 'Geologica', sans-serif;
+  --font-wordmark: var(--font-geologica), 'Geologica', sans-serif;
+  --shape-chip: none;
+  --shape-control: none;
+  --shape-tile: none;
+  --shape-card-sm: none;
+  --shape-card: none;
+  --shape-dialog: none;
+  --shape-dot: circle(50%);
+  --chart-time: #2b6cc4;
+  --chart-bar: #c44e1c;
+  --chart-cash: #2b6cc4;
+  --chart-card: #c44e1c;
+  --chart-balance: #12805a;
+  --chart-bonus: #9a6400;
+  --chart-debt: #c03d6e;
+  --ramp-0: #eef4fd;
+  --ramp-1: #dbe8fb;
+  --ramp-2: #c3d8f7;
+  --ramp-3: #a8c6f2;
+  --ramp-4: #8db3ec;
+  --ramp-5: #73a0e5;
+  --ramp-6: #5b8edd;
+  --ramp-7: #2f5fb0;
+  --ramp-8: #244c92;
+  --ramp-9: #183772;
+  --ramp-ink-low: #0b1526;
+  --ramp-ink-high: #ffffff;
+  --sig: #c2361f;
+  --sig-ink: #ffffff;
+  --soon: #9b2816;
+  --soon-fill: #c2361f;
+  --soon-ink: #ffffff;
+  --zone-1: #ffffff;
+  --zone-2: #eef2ec;
+  --zone-3: #f4f0e9;
+  --zone-4: #eef0f5;
+  --font-figures: var(--font-geologica), 'Geologica', sans-serif;
+}
+
+/* ── B. Табло відправлень / Board: a navy departure board, amber split-flap tiles ── */
+[data-theme="board"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg-abyss: #0c1626;
+  --bg-dark: #08111e;
+  --bg-panel: #101c2f;
+  --bg-card: #101c2f;
+  --bg-elevated: #16243a;
+  --bg-hover: #1b2b45;
+  --bg-glass: #16243a;
+  --grid-faint: rgba(232, 237, 244, 0.06);
+  --border: #24324a;
+  --border-strong: #5c6b84;
+  --text-primary: #eceff4;
+  --text-secondary: #a9b4c5;
+  --text-muted: #8c99ae;
+  --accent: #f2b63e;
+  --accent-2: #f2b63e;
+  --accent-contrast: #0c1626;
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --ok: #86d8a0;
+  --warn: #f2b63e;
+  --danger: #f6928a;
+  --info: #93bdf2;
+  --event: #c9aef6;
+  --on-status: #0c1626;
+  --on-data: #ffffff;
+  --glow-strength: 0;
+  --scanlines: 0;
+  --decor: 0;
+  --card-shadow: none;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 4px;
+  --label-case: none;
+  --tracking: 0;
+  --font-display: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+  --font-body: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+  --font-mono: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+  --font-wordmark: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+  --shape-chip: none;
+  --shape-control: none;
+  --shape-tile: none;
+  --shape-card-sm: none;
+  --shape-card: none;
+  --shape-dialog: none;
+  --shape-dot: circle(50%);
+  --chart-time: #3987e5;
+  --chart-bar: #d95926;
+  --chart-cash: #3987e5;
+  --chart-card: #d95926;
+  --chart-balance: #199e70;
+  --chart-bonus: #c98500;
+  --chart-debt: #d55181;
+  --ramp-0: #0b2447;
+  --ramp-1: #0d2e5a;
+  --ramp-2: #10386d;
+  --ramp-3: #134381;
+  --ramp-4: #164e94;
+  --ramp-5: #1a59a6;
+  --ramp-6: #1f63b5;
+  --ramp-7: #5598e7;
+  --ramp-8: #86b6ef;
+  --ramp-9: #cde2fb;
+  --ramp-ink-low: #e8e8f0;
+  --ramp-ink-high: #0a0a10;
+  --sig: #f2b63e;
+  --sig-ink: #0c1626;
+  --soon: #f2b63e;
+  --soon-fill: #f2b63e;
+  --soon-ink: #0c1626;
+  --zone-1: #16243a;
+  --zone-2: #16243a;
+  --zone-3: #16243a;
+  --zone-4: #16243a;
+  --font-figures: var(--font-martian), 'Martian Mono', monospace;
+}
+
+/* ── C. Зошит адміністратора / Notebook: white squared paper, ballpoint blue, the red margin line ── */
+[data-theme="notebook"][data-mode="light"] {
+  color-scheme: light;
+  --bg-abyss: #edf0f3;
+  --bg-dark: #edf0f3;
+  --bg-panel: #ffffff;
+  --bg-card: #ffffff;
+  --bg-elevated: #f5f7fa;
+  --bg-hover: #e8edf4;
+  --bg-glass: #dfe7f0;
+  --grid-faint: #dfe7f0;
+  --border: #d5dde6;
+  --border-strong: #222838;
+  --text-primary: #222838;
+  --text-secondary: #515969;
+  --text-muted: #5a6273;
+  --accent: #2742a0;
+  --accent-2: #d6504a;
+  --accent-contrast: #ffffff;
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --ok: #1c6140;
+  --warn: #7a4f00;
+  --danger: #a22d28;
+  --info: #2742a0;
+  --event: #6338a8;
+  --on-status: #ffffff;
+  --on-data: #ffffff;
+  --glow-strength: 0;
+  --scanlines: 0;
+  --decor: 0;
+  --card-shadow: none;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+  --label-case: none;
+  --tracking: 0;
+  --font-display: var(--font-alegreya), 'Alegreya Sans', sans-serif;
+  --font-body: var(--font-alegreya), 'Alegreya Sans', sans-serif;
+  --font-mono: var(--font-alegreya), 'Alegreya Sans', sans-serif;
+  --font-wordmark: var(--font-alegreya), 'Alegreya Sans', sans-serif;
+  --shape-chip: none;
+  --shape-control: none;
+  --shape-tile: none;
+  --shape-card-sm: none;
+  --shape-card: none;
+  --shape-dialog: none;
+  --shape-dot: circle(50%);
+  --chart-time: #2742a0;
+  --chart-bar: #c44e1c;
+  --chart-cash: #2742a0;
+  --chart-card: #c44e1c;
+  --chart-balance: #12805a;
+  --chart-bonus: #9a6400;
+  --chart-debt: #c03d6e;
+  --ramp-0: #eef4fd;
+  --ramp-1: #dbe8fb;
+  --ramp-2: #c3d8f7;
+  --ramp-3: #a8c6f2;
+  --ramp-4: #8db3ec;
+  --ramp-5: #73a0e5;
+  --ramp-6: #5b8edd;
+  --ramp-7: #2f5fb0;
+  --ramp-8: #244c92;
+  --ramp-9: #183772;
+  --ramp-ink-low: #0b1526;
+  --ramp-ink-high: #ffffff;
+  --sig: #c8433d;
+  --sig-ink: #ffffff;
+  --soon: #a22d28;
+  --soon-fill: #c8433d;
+  --soon-ink: #ffffff;
+  --zone-1: #2742a0;
+  --zone-2: #2742a0;
+  --zone-3: #2742a0;
+  --zone-4: #2742a0;
+  --font-figures: var(--font-alegreya), 'Alegreya Sans', sans-serif;
+}
+
+/* ── D. Зал в ефірі / On Air: studio ink, lower-third name plates, team colours by zone, the red tally ── */
+[data-theme="onair"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg-abyss: #0c111a;
+  --bg-dark: #0a0e16;
+  --bg-panel: #121925;
+  --bg-card: #121925;
+  --bg-elevated: #192230;
+  --bg-hover: #212c3c;
+  --bg-glass: #080c13;
+  --grid-faint: rgba(226, 234, 246, 0.05);
+  --border: #222c3a;
+  --border-strong: #5d6a7e;
+  --text-primary: #edf1f7;
+  --text-secondary: #a3aec0;
+  --text-muted: #8a95a8;
+  --accent: #edf1f7;
+  --accent-2: #6ea8ff;
+  --accent-contrast: #0c111a;
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --ok: #5fd3a0;
+  --warn: #e3c06b;
+  --danger: #ff8a7d;
+  --info: #7fb2ff;
+  --event: #c6aaf6;
+  --on-status: #0c111a;
+  --on-data: #ffffff;
+  --glow-strength: 0;
+  --scanlines: 0;
+  --decor: 0;
+  --card-shadow: none;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 4px;
+  --label-case: none;
+  --tracking: 0;
+  --font-display: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+  --font-body: var(--font-fira), 'Fira Sans', sans-serif;
+  --font-mono: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+  --font-wordmark: var(--font-fira), 'Fira Sans', sans-serif;
+  --shape-chip: none;
+  --shape-control: none;
+  --shape-tile: none;
+  --shape-card-sm: none;
+  --shape-card: none;
+  --shape-dialog: none;
+  --shape-dot: circle(50%);
+  --chart-time: #3987e5;
+  --chart-bar: #d95926;
+  --chart-cash: #3987e5;
+  --chart-card: #d95926;
+  --chart-balance: #199e70;
+  --chart-bonus: #c98500;
+  --chart-debt: #d55181;
+  --ramp-0: #0b2447;
+  --ramp-1: #0d2e5a;
+  --ramp-2: #10386d;
+  --ramp-3: #134381;
+  --ramp-4: #164e94;
+  --ramp-5: #1a59a6;
+  --ramp-6: #1f63b5;
+  --ramp-7: #5598e7;
+  --ramp-8: #86b6ef;
+  --ramp-9: #cde2fb;
+  --ramp-ink-low: #e8e8f0;
+  --ramp-ink-high: #0a0a10;
+  --sig: #ff5a4a;
+  --sig-ink: #0c111a;
+  --soon: #ff8a7d;
+  --soon-fill: #ff5a4a;
+  --soon-ink: #0c111a;
+  --zone-1: #6ea8ff;
+  --zone-2: #38c6b2;
+  --zone-3: #e3c06b;
+  --zone-4: #c6aaf6;
+  --font-figures: var(--font-fira-cond), 'Fira Sans Extra Condensed', sans-serif;
+}
+
+/* ── E. Зал на клавішах / Keycaps: aluminium and white keycaps, graphite caps in play, signal yellow ── */
+[data-theme="keycaps"][data-mode="light"] {
+  color-scheme: light;
+  --bg-abyss: #eceef1;
+  --bg-dark: #ffffff;
+  --bg-panel: #fbfbfb;
+  --bg-card: #ffffff;
+  --bg-elevated: #f4f5f7;
+  --bg-hover: #e9ebee;
+  --bg-glass: #d6dade;
+  --grid-faint: rgba(21, 24, 29, 0.06);
+  --border: #d9dce1;
+  --border-strong: #69717d;
+  --text-primary: #15181d;
+  --text-secondary: #4a525e;
+  --text-muted: #5b636f;
+  --accent: #2a2e34;
+  --accent-2: #ffc531;
+  --accent-contrast: #ffffff;
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --ok: #126438;
+  --warn: #7a5000;
+  --danger: #9f2d23;
+  --info: #1e599e;
+  --event: #6338a8;
+  --on-status: #ffffff;
+  --on-data: #ffffff;
+  --glow-strength: 0;
+  --scanlines: 0;
+  --decor: 0;
+  --card-shadow: 0 1px 0 #d6dade;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-pill: 6px;
+  --label-case: none;
+  --tracking: 0;
+  --font-display: var(--font-onest), 'Onest', sans-serif;
+  --font-body: var(--font-onest), 'Onest', sans-serif;
+  --font-mono: var(--font-martian), 'Martian Mono', monospace;
+  --font-wordmark: var(--font-onest), 'Onest', sans-serif;
+  --shape-chip: none;
+  --shape-control: none;
+  --shape-tile: none;
+  --shape-card-sm: none;
+  --shape-card: none;
+  --shape-dialog: none;
+  --shape-dot: circle(50%);
+  --chart-time: #2b6cc4;
+  --chart-bar: #c44e1c;
+  --chart-cash: #2b6cc4;
+  --chart-card: #c44e1c;
+  --chart-balance: #12805a;
+  --chart-bonus: #9a6400;
+  --chart-debt: #c03d6e;
+  --ramp-0: #eef4fd;
+  --ramp-1: #dbe8fb;
+  --ramp-2: #c3d8f7;
+  --ramp-3: #a8c6f2;
+  --ramp-4: #8db3ec;
+  --ramp-5: #73a0e5;
+  --ramp-6: #5b8edd;
+  --ramp-7: #2f5fb0;
+  --ramp-8: #244c92;
+  --ramp-9: #183772;
+  --ramp-ink-low: #0b1526;
+  --ramp-ink-high: #ffffff;
+  --sig: #ffc531;
+  --sig-ink: #1a1608;
+  --soon: #7a5000;
+  --soon-fill: #ffc531;
+  --soon-ink: #1a1608;
+  --zone-1: #454a53;
+  --zone-2: #383d45;
+  --zone-3: #2a2e34;
+  --zone-4: #dca31a;
+  --font-figures: var(--font-martian), 'Martian Mono', monospace;
+}
+
+/* ── F. Локалка 2004 / LAN 2004: the olive menus of the 2000s shooters, bevels, yellow number keys ── */
+[data-theme="lan2004"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg-abyss: #363d30;
+  --bg-dark: #2b3126;
+  --bg-panel: #434a3a;
+  --bg-card: #3d4435;
+  --bg-elevated: #434a3a;
+  --bg-hover: #4f5745;
+  --bg-glass: #22271d;
+  --grid-faint: rgba(236, 238, 228, 0.05);
+  --border: #565f4a;
+  --border-strong: #6a745c;
+  --text-primary: #eceee4;
+  --text-secondary: #d0d5c4;
+  --text-muted: #b9c0aa;
+  --accent: #e8cf6a;
+  --accent-2: #df9562;
+  --accent-contrast: #22271d;
+  --accent-text: #f5e69d;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --ok: #e0ebc0;
+  --warn: #f5e69d;
+  --danger: #ffe0d8;
+  --info: #d7e7f6;
+  --event: #f0e0f8;
+  --on-status: #22271d;
+  --on-data: #ffffff;
+  --glow-strength: 0;
+  --scanlines: 0;
+  --decor: 0;
+  --card-shadow: inset 1px 1px 0 #6a745c, inset -1px -1px 0 #1f241a;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-pill: 0px;
+  --label-case: none;
+  --tracking: 0;
+  --font-display: var(--font-ptnarrow), 'PT Sans Narrow', sans-serif;
+  --font-body: var(--font-ptsans), 'PT Sans', sans-serif;
+  --font-mono: var(--font-ptnarrow), 'PT Sans Narrow', sans-serif;
+  --font-wordmark: var(--font-ptsans), 'PT Sans', sans-serif;
+  --shape-chip: none;
+  --shape-control: none;
+  --shape-tile: none;
+  --shape-card-sm: none;
+  --shape-card: none;
+  --shape-dialog: none;
+  --shape-dot: none;
+  --chart-time: #93b9dd;
+  --chart-bar: #df9562;
+  --chart-cash: #93b9dd;
+  --chart-card: #df9562;
+  --chart-balance: #bccf8d;
+  --chart-bonus: #e8cf6a;
+  --chart-debt: #f07259;
+  --ramp-0: #2b3126;
+  --ramp-1: #343c2d;
+  --ramp-2: #3e4734;
+  --ramp-3: #49533c;
+  --ramp-4: #566245;
+  --ramp-5: #66744f;
+  --ramp-6: #7a8a5c;
+  --ramp-7: #95a573;
+  --ramp-8: #b4c294;
+  --ramp-9: #d8e0be;
+  --ramp-ink-low: #eceee4;
+  --ramp-ink-high: #22271d;
+  --sig: #e8cf6a;
+  --sig-ink: #22271d;
+  --soon: #ffe0d8;
+  --soon-fill: #f07259;
+  --soon-ink: #22271d;
+  --zone-1: #93b9dd;
+  --zone-2: #df9562;
+  --zone-3: #bccf8d;
+  --zone-4: #dcbdec;
+  --font-figures: var(--font-ptnarrow), 'PT Sans Narrow', sans-serif;
+}

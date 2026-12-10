@@ -4,6 +4,8 @@ import { API, Me, api, getJson } from '../api';
 import { dateTime, fmt, lang, methodLabel, money, setCurrency, t } from '../i18n';
 import { MethodSums, ZReport, signedMoney } from '../pos';
 import { Icon } from '../icons';
+import { BoardZHead, GrandTotal, PlanZHead, Variance } from './style-heads';
+import '../halls/halls.css';
 
 /**
  * Printable Z-report of a shift (zreport.html?id=N): every section of the server report, the variance,
@@ -13,9 +15,12 @@ export default function ZReportPage() {
   const [id, setId] = useState<number | null>(null);
   const [report, setReport] = useState<ZReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The style of this page (set by the <head> script): plan, board and notebook add their own parts (styles phase 1)
+  const [style, setStyle] = useState('');
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    setStyle(document.documentElement.dataset.theme ?? '');
     const n = Number(new URLSearchParams(window.location.search).get('id'));
     if (!Number.isInteger(n) || n <= 0) { setError('?id='); return; }
     setId(n);
@@ -51,7 +56,7 @@ export default function ZReportPage() {
   );
 
   return (
-    <div className="zreport">
+    <div className={`zreport z-style-${style || 'theme'}`}>
       <div className="z-actions no-print">
         <button className="btn btn-primary" onClick={() => window.print()}><Icon name="print" /> {t.print}</button>
         <a className="btn" href={`${API}/api/shifts/${id}/report.csv?lang=uk&sep=semicolon`} download>{t.z.csv}</a>
@@ -61,6 +66,10 @@ export default function ZReportPage() {
 
       <h1>{fmt(s.status === 'closed' ? t.z.title : t.z.xTitle, { id: s.id })}</h1>
       <div className="z-sub">{fmt(t.z.generated, { time: dateTime(z.generatedUtc), zone: z.timeZone })}</div>
+
+      {style === 'plan' && <PlanZHead z={z} />}
+      {style === 'board' && <BoardZHead z={z} />}
+      {style === 'notebook' && <Variance z={z} cloud={false} />}
 
       <div className="z-grid">
         <section>
@@ -161,6 +170,8 @@ export default function ZReportPage() {
           {z.other.rows > 0 && <><h2>{t.z.other}</h2><table><tbody><Row label={`${methodLabel('cash')} / ${methodLabel('card')} (${z.other.rows})`} value={money(z.other.cash + z.other.card)} /></tbody></table></>}
         </section>
       </div>
+
+      {(style === 'plan' || style === 'notebook') && <GrandTotal z={z} />}
 
       {z.bar.items.length > 0 && (
         <section>
