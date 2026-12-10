@@ -230,7 +230,8 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
       getJson<Zone[]>('/api/zones'),
       can.frontDesk ? getJson<Tariff[]>('/api/tariffs') : Promise.resolve(null),
       can.frontDesk ? getJson<User[]>('/api/users') : Promise.resolve(null),
-      can.frontDesk ? getJson<Session[]>('/api/sessions') : Promise.resolve(null),
+      // Active sessions only: the screen needs no other (the sessions tab pages all of them with /api/sessions/search)
+      can.frontDesk ? getJson<Session[]>('/api/sessions/active') : Promise.resolve(null),
       can.management ? getJson<Revenue>('/api/sessions/revenue') : Promise.resolve(null),
       api('/api/auth/me'),
     ]);
