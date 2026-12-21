@@ -485,6 +485,18 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     extend: (s: Seat, minutes: number) => { if (s.d.activeSessionId) extendSession(s.d.activeSessionId, minutes, s.host); },
     end: (s: Seat) => { if (s.d.activeSessionId) endSession(s.d.activeSessionId); },
     pause: (s: Seat) => { if (s.d.activeSessionId) pauseOrResume(s.d.activeSessionId, !!s.d.sessionPausedUtc, s.host); },
+    // The Lanshift hall map layout: one PUT per changed seat (the server has no batch call), then one refresh
+    savePositions: can.deviceAdmin ? async (moves: { id: string; x: number; y: number }[]) => {
+      const failed: string[] = [];
+      for (const m of moves) {
+        const res = await postJson(`/api/devices/${m.id}/position`, { x: m.x, y: m.y }, 'PUT');
+        if (!res.ok) failed.push(m.id);
+      }
+      await fetchAll();
+      if (failed.length) toast(fmtText(t.styles.lanshift.failed, { n: failed.length }), 'error');
+      else toast(fmtText(t.styles.lanshift.saved, { n: moves.length }), 'success');
+      return failed;
+    } : undefined,
   } : null;
 
   // ===== Render Helpers =====

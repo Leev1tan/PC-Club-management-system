@@ -2,7 +2,7 @@ import {
   Ban, CalendarDays, CircleArrowUp, CircleCheck, CircleStop, ClipboardList, Coins, CreditCard, CupSoda, Download, EyeOff, Gamepad2,
   Gift, Hourglass, KeyRound, LayoutDashboard, Lock, LockOpen, LogOut, Map as MapIcon, Medal, Menu, Monitor, Moon, Package, Pause, Play, Plus,
   Power, Printer, ReceiptText, RefreshCw, RotateCw, ScrollText, Search, Settings, ShoppingCart, Shuffle, Sun, Ticket, Timer,
-  TrendingUp, TriangleAlert, Trophy, User, UserCog, Users, WifiOff, Zap, type LucideIcon,
+  TrendingUp, TriangleAlert, Trophy, Undo2, User, UserCog, Users, WifiOff, Zap, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -18,7 +18,7 @@ const icons = {
   price: Coins, free: CircleCheck, check: CircleCheck, sleep: Moon, pause: Pause, play: Play, transfer: Shuffle, reboot: RotateCw, power: Power,
   wake: Zap, processes: ClipboardList, lock: Lock, unlock: LockOpen, logoff: LogOut, revoke: Ban, key: KeyRound, warning: TriangleAlert,
   pending: Hourglass, ticket: Ticket, gift: Gift, user: User, search: Search, print: Printer, sun: Sun, moon: Moon, winner: Medal,
-  offline: WifiOff, upgrade: CircleArrowUp, card: CreditCard, hidden: EyeOff, stop: CircleStop, refresh: RefreshCw, download: Download, add: Plus, more: Menu,
+  offline: WifiOff, upgrade: CircleArrowUp, card: CreditCard, hidden: EyeOff, stop: CircleStop, refresh: RefreshCw, download: Download, add: Plus, more: Menu, undo: Undo2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

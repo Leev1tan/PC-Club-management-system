@@ -147,6 +147,21 @@ public sealed class AuthorizationTests : IClassFixture<CmsFactory>
     }
 
     [Fact]
+    public async Task The_hall_layout_is_saved_by_staff_who_manage_PCs_only()
+    {
+        // The Lanshift hall map saves a seat as the top left corner of its tile in px (PUT /api/devices/{id}/position)
+        var pc = await TestPc.AddAsync(_factory);
+        var tech = await CreateStaffAndLoginAsync(StaffRoles.Tech);
+        Assert.Equal(HttpStatusCode.OK, (await tech.PutAsJsonAsync($"/api/devices/{pc.Id}/position", new { x = 120, y = 280 })).StatusCode);
+        var row = (await tech.GetFromJsonAsync<JsonElement>("/api/devices")).EnumerateArray().Single(d => d.GetProperty("id").GetGuid() == pc.Id);
+        Assert.Equal(120, row.GetProperty("positionX").GetInt32());
+        Assert.Equal(280, row.GetProperty("positionY").GetInt32());
+        // The front desk sees the map but does not change it
+        var cashier = await CreateStaffAndLoginAsync(StaffRoles.Cashier);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PutAsJsonAsync($"/api/devices/{pc.Id}/position", new { x = 0, y = 0 })).StatusCode);
+    }
+
+    [Fact]
     public async Task Manager_changes_tariffs_but_not_staff()
     {
         var manager = await CreateStaffAndLoginAsync(StaffRoles.Manager);
@@ -270,5 +285,18 @@ public sealed class DemoLoginTests : IClassFixture<DemoFactory>
         var owner = await _factory.LoginAsync("demo-owner", "demo");
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync("/api/staff", new { username = "x1", password = "xxxxxxxxxx", role = "Owner" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync("/api/auth/password", new { currentPassword = "demo", newPassword = "changed-pass" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Demo_PCs_stand_on_the_20_px_grid_of_the_hall_map_without_overlap()
+    {
+        var cashier = await _factory.LoginAsync("demo-cashier", "demo");
+        var pcs = (await cashier.GetFromJsonAsync<JsonElement>("/api/devices")).EnumerateArray()
+            .Select(d => (Host: d.GetProperty("hostname").GetString(), X: d.GetProperty("positionX").GetInt32(), Y: d.GetProperty("positionY").GetInt32())).ToList();
+        Assert.All(pcs, p => Assert.True(p.X % 20 == 0 && p.Y % 20 == 0 && p.X >= 20 && p.Y >= 40, $"{p.Host} at {p.X}, {p.Y}"));
+        // A seat tile is 80 x 96 px: no two tiles overlap
+        for (var i = 0; i < pcs.Count; i++)
+            for (var j = i + 1; j < pcs.Count; j++)
+                Assert.False(Math.Abs(pcs[i].X - pcs[j].X) < 80 && Math.Abs(pcs[i].Y - pcs[j].Y) < 96, $"{pcs[i].Host} and {pcs[j].Host} overlap");
     }
 }

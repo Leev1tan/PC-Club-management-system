@@ -576,7 +576,7 @@ public class DeviceEntity
     public DateTimeOffset? LastSeenUtc { get; set; }
     public string? LastIp { get; set; }
     public Guid? ZoneId { get; set; }
-    public int? PositionX { get; set; }  // For PC map grid
+    public int? PositionX { get; set; }  // Hall map (Lanshift): top left corner of the seat tile in px on the 20 px grid; null = not placed
     public int? PositionY { get; set; }
     /// <summary>MAC address of the network card the agent uses ("AA:BB:CC:DD:EE:FF"), from the heartbeat; for Wake-on-LAN.</summary>
     public string? MacAddress { get; set; }

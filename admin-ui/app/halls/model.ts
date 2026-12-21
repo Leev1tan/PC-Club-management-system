@@ -89,6 +89,11 @@ export type HallProps = {
   extend: (seat: Seat, minutes: number) => void;
   end: (seat: Seat) => void;
   pause: (seat: Seat) => void;
+  /**
+   * Saves seat positions of the Lanshift hall map (PUT /api/devices/{id}/position) and refreshes the data; resolves to the
+   * ids that the server did not take. Only for staff who may manage PCs (Owner, Manager, Tech); else undefined.
+   */
+  savePositions?: (moves: { id: string; x: number; y: number }[]) => Promise<string[]>;
 };
 
 const minutesLeft = (endUtc: string | null, pausedUtc: string | null | undefined, now: number) =>

@@ -408,8 +408,10 @@ public static partial class DemoSeeder
                         LastSeenUtc = offline ? _now.AddHours(-3).AddMinutes(-12) : _now,
                         LastIp = ip,
                         ZoneId = zone.Id,
-                        PositionX = (i - 1) % 6,
-                        PositionY = row + (i - 1) / 6,
+                        // The hall map (Lanshift): the top left corner of the seat tile in px on the 20 px grid,
+                        // 6 seats a row, one seat every 100 x 120 px, an empty row between the zones (the rooms)
+                        PositionX = 20 + (i - 1) % 6 * 100,
+                        PositionY = 40 + (row + (i - 1) / 6) * 120,
                         MacAddress = mac
                     };
                     Club.Add(device);

@@ -1,10 +1,16 @@
-/* Lanshift hall map (/root/lanshift-design/DESIGN.md, reference/index.html): one canvas, one seat tile,
-   positions on the 20 px grid. Colours only from the --ls-* palette of app/themes.css. Type: 12 / 14 / 20. */
+/* Lanshift hall map (/root/lanshift-design/DESIGN.md, reference/index.html): one canvas and one seat tile for Live and
+   Edit layout, positions on the 20 px grid. Colours only from the --ls-* palette of app/themes.css. Type: 12 / 14 / 20. */
 .hv.hv-lanshift { display: block; color: var(--ls-paper); }
 .hv-lanshift .ls-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 40px; margin-bottom: 12px; }
 .hv-lanshift .ls-head .page-title { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; margin: 0; white-space: nowrap; }
 .hv-lanshift .ls-grow { flex: 1; }
 .hv-lanshift .ls-head .hv-start { margin-left: 0; }
+
+/* Live / Edit layout */
+.ls-seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--ls-night); border: 1px solid var(--ls-hair); border-radius: 8px; }
+.ls-seg button { font: inherit; font-size: 14px; font-weight: 500; height: 32px; padding: 0 16px; border: 0; border-radius: 6px; background: none; color: var(--ls-muted); cursor: pointer; white-space: nowrap; }
+.ls-seg button.on { background: var(--ls-raised); color: var(--ls-paper); }
+.ls-seg button:focus-visible { outline: 2px solid var(--ls-blue); outline-offset: 2px; }
 
 /* The counts and the legend of the time line */
 .ls-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 40px; margin-bottom: 16px; font-size: 14px; color: var(--ls-muted); }
@@ -21,9 +27,17 @@
 .ls-sw.book { height: 0; border-radius: 0; background: none; border-top: 1px dashed var(--ls-muted); }
 .ls-sw.off { opacity: 0.45; }
 
-/* The canvas: rooms and seats */
+/* The edit bar: the selected seat, the number of changed seats, the hint */
+.ls-editbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-height: 40px; margin-bottom: 16px; font-size: 14px; color: var(--ls-muted); }
+.ls-selected b { color: var(--ls-paper); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ls-was { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.ls-changed { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ls-hint { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 16px; }
+
+/* The canvas: rooms and seats; the dot grid only in Edit layout */
 .ls-viewport { overflow: auto; padding-bottom: 8px; }
 .ls-canvas { position: relative; }
+.ls-canvas.grid { border-radius: 12px; background-image: radial-gradient(circle, var(--ls-dot) 1px, transparent 1.2px); background-size: 20px 20px; background-position: -10px -10px; }
 .ls-room { position: absolute; border: 1px solid var(--ls-hair-strong); border-radius: 12px; pointer-events: none; }
 .ls-room-label { position: absolute; left: 20px; top: 8px; max-width: calc(100% - 40px); display: flex; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ls-paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-room-label em { font-style: normal; font-weight: 400; color: var(--ls-muted); }
@@ -54,6 +68,15 @@
 .ls-seat.sel { z-index: 3; border-color: var(--ls-blue); box-shadow: 0 0 0 1px var(--ls-blue); }
 .ls-seat .popover { top: calc(100% + 4px); cursor: default; }
 
+/* Edit layout: only the IDs, every seat at full strength, a lifted seat tilts by 10 degrees over its old place */
+.hv-lanshift.edit .ls-seat { cursor: grab; touch-action: none; }
+.hv-lanshift.edit .ls-seat :is(.ls-t, .ls-p, .ls-line) { visibility: hidden; }
+.hv-lanshift.edit .ls-seat.off { background: var(--ls-desk); }
+.hv-lanshift.edit .ls-seat.off > span { opacity: 1; }
+.ls-slot { position: absolute; width: 80px; height: 96px; border: 1px dashed var(--ls-muted); border-radius: 10px; pointer-events: none; }
+.ls-seat.drag { z-index: 4; transform: rotate(-10deg); background: var(--ls-raised); border-color: var(--ls-blue); box-shadow: 0 0 0 1px var(--ls-blue); cursor: grabbing; }
+
 @media (max-width: 768px) {
   .ls-legend .ls-legend-note { display: none; }
+  .ls-changed { margin-left: 0; }
 }

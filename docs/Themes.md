@@ -159,6 +159,14 @@ end (`+` and the time played), booked (a reservation or an event that holds the 
 line), offline and waiting for approval (the tile steps back). There is no "over time" state: the server ends a prepaid
 session at its end (`SessionExpiryService`).
 
+**The layout.** A seat position is the top left corner of its tile in px on the 20 px grid (`Device.PositionX`,
+`PositionY`). A room is one outline per zone around its seats (the bounding box plus 20 px, the zone name and the seat
+count). A seat without a position stands in a default grid by zone below the placed seats. Staff who may manage PCs
+(Owner, Manager, Tech) switch the map to Edit layout: a dot grid, drag a seat or move the selected seat with the arrow
+keys (20 px a step), Undo (also Ctrl+Z) takes back one step, Cancel restores the saved layout, and Save layout sends
+`PUT /api/devices/{id}/position` for every changed seat. The first save also writes the seats that had no position, so
+the layout stays where the staff saw it. The demo seeds its PCs on this grid.
+
 ## Readability rules
 
 - Every text colour has a contrast of at least 4.5:1 on every surface of its theme and mode, also on a soft fill of
