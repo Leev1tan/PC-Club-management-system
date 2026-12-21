@@ -57,7 +57,7 @@ public class BrandingController : ControllerBase
     }
 
     /// <summary>
-    /// Theme (or style) and accent together. The theme is one of the ten ids of ClubStyles.All. The accent is "#RRGGBB"
+    /// Theme (or style) and accent together. The theme is one of the ids of ClubStyles.All. The accent is "#RRGGBB"
     /// or empty (the accent of the theme); it must reach a contrast of 3:1 against the surface of BOTH modes of a club
     /// theme, because every staff member may switch to the other mode. A new style has one mode; its accent must also
     /// suit the surface of the lock screen theme that the PCs show (ClubStyles.AccentSurfaces).

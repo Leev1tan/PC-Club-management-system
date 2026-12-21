@@ -1266,7 +1266,7 @@ export const uk = {
     hallTab: 'Зал',
     names: {
       cyber: 'Кібер', 'pro-dark': 'Професійна темна', light: 'Світла', arcade: 'Аркада',
-      plan: 'Креслення залу', board: 'Табло відправлень', notebook: 'Зошит адміністратора', onair: 'Зал в ефірі', keycaps: 'Зал на клавішах', lan2004: 'Локалка 2004',
+      plan: 'Креслення залу', board: 'Табло відправлень', notebook: 'Зошит адміністратора', onair: 'Зал в ефірі', keycaps: 'Зал на клавішах', lan2004: 'Локалка 2004', lanshift: 'Lanshift',
     } as Record<string, string>,
     texts: {
       plan: 'Світле креслення залу: столи, каса й вхід. Червона хмарка позначає те, що потребує касира.',
@@ -1275,6 +1275,7 @@ export const uk = {
       onair: 'Ефір кіберспорту: таблички гравців, кольори зон і червоний таймер.',
       keycaps: 'Зал як клавіатура: ПК — клавіші, пробіл — нова сесія.',
       lan2004: 'Оливкове меню клубу 2000-х: таблиця Tab, радар і клавіші 1–4.',
+      lanshift: 'Тихий графіт для нічної зміни, один синій акцент. План залу, який власник розставляє сам.',
     } as Record<string, string>,
     groupThemes: 'Теми (темний і світлий варіант)',
     groupStyles: 'Стилі залу (один варіант, свій вигляд залу)',
@@ -2790,7 +2791,7 @@ export const en: typeof uk = {
     hallTab: 'Hall',
     names: {
       cyber: 'Cyber', 'pro-dark': 'Pro Dark', light: 'Light', arcade: 'Arcade',
-      plan: 'Hall drawing', board: 'Departure board', notebook: 'Admin notebook', onair: 'Hall on air', keycaps: 'Keycap hall', lan2004: 'LAN club 2004',
+      plan: 'Hall drawing', board: 'Departure board', notebook: 'Admin notebook', onair: 'Hall on air', keycaps: 'Keycap hall', lan2004: 'LAN club 2004', lanshift: 'Lanshift',
     } as Record<string, string>,
     texts: {
       plan: 'A light drawing of the hall: desks, the front desk and the door. A red cloud marks what needs the cashier.',
@@ -2799,6 +2800,7 @@ export const en: typeof uk = {
       onair: 'An esports broadcast: player name plates, zone colours and a red clock.',
       keycaps: 'The hall as a keyboard: PCs are keys, the space bar starts a session.',
       lan2004: 'The olive menu of a 2000s LAN club: the Tab table, a radar and keys 1-4.',
+      lanshift: 'Quiet graphite for the night shift, one blue accent. A hall map that the owner arranges.',
     } as Record<string, string>,
     groupThemes: 'Themes (a dark and a light variant)',
     groupStyles: 'Hall styles (one variant, an own hall view)',

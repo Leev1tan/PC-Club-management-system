@@ -13,7 +13,7 @@ import { ZONE_COLORS } from './palettes';
 import { pressable } from './pressable';
 import { ClubLogo, ClubThemeProvider, ModeToggle, useClubTheme } from './theme';
 import { isNewStyle, navOf } from './styles';
-import { NavTab, TabBar, TopNav, UserMenu } from './style-nav';
+import { LanshiftMark, NavTab, TabBar, TopNav, UserMenu } from './style-nav';
 import { HallView, StyleDashboard } from './halls';
 import { Seat, buildHall } from './halls/model';
 import { GamesTab } from './games-tab';
@@ -879,7 +879,10 @@ function AdminPage({ me, onLogout }: { me: Me; onLogout: () => void }) {
     alert: x.id === 'orders',
   }));
   const pickTab = (id: string) => { setActiveTab(id as Tab); setPcPopover(null); };
-  const brand = (
+  // Lanshift shows its own mark and wordmark; the other styles show the club logo and "PC Club"
+  const brand = theme === 'lanshift' ? (
+    <div className="sidebar-logo ls-brand"><LanshiftMark /><span className="sidebar-logo-text">Lanshift</span></div>
+  ) : (
     <div className="sidebar-logo">
       <div className="sidebar-logo-icon"><ClubLogo alt={t.theme.logoAlt} /></div>
       <div>

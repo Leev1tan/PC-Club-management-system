@@ -7,6 +7,19 @@ import { Icon, IconName } from './icons';
 import { DEFAULT_MODE, STYLES, StyleId } from './styles';
 import { useClubTheme } from './theme';
 
+/**
+ * The Lanshift mark (/root/lanshift-design/logo/mark-on-dark.svg): a snap grid of five dots and one seat, lifted and
+ * tilted by 10 degrees as when the owner drags a seat on the hall map. The colours come from app/themes.css.
+ */
+export function LanshiftMark({ size = 28 }: { size?: number }) {
+  return (
+    <svg className="ls-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      {[[10, 10], [10, 24], [10, 38], [24, 38], [38, 38]].map(([x, y]) => <circle key={`${x}-${y}`} className="ls-mark-dot" cx={x} cy={y} r={3} />)}
+      <rect className="ls-mark-seat" x={23} y={8} width={17} height={17} rx={3.5} transform="rotate(-10 31.5 16.5)" />
+    </svg>
+  );
+}
+
 export type NavTab = { id: string; label: string; icon: IconName; section?: string; badge?: number; alert?: boolean };
 
 /** Closes a menu on a click outside it and on Esc (the Esc handler of the page closes dialogs first). */

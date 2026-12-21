@@ -235,6 +235,7 @@ public sealed class BrandingTests : ApiTestBase, IClassFixture<CmsFactory>
     [InlineData("onair", "pro-dark")]
     [InlineData("keycaps", "light")]
     [InlineData("lan2004", "pro-dark")]
+    [InlineData("lanshift", "pro-dark")]
     public async Task A_new_style_reaches_the_pages_and_the_PCs_get_the_nearest_theme(string style, string launcher)
     {
         var owner = await OwnerWithDefaultsAsync();

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import {
-  Alegreya_Sans, Exo_2, Fira_Sans, Fira_Sans_Extra_Condensed, Geologica, IBM_Plex_Mono, IBM_Plex_Sans, Inter, JetBrains_Mono, Martian_Mono,
-  Onest, Orbitron, PT_Sans, PT_Sans_Narrow, Press_Start_2P, Rubik,
+  Alegreya_Sans, Exo_2, Fira_Sans, Fira_Sans_Extra_Condensed, Geologica, IBM_Plex_Mono, IBM_Plex_Sans, Inter, JetBrains_Mono, Manrope,
+  Martian_Mono, Onest, Orbitron, PT_Sans, PT_Sans_Narrow, Press_Start_2P, Rubik,
 } from "next/font/google";
 import { themeBootScript } from "./theme-script";
 import "./themes.css";
@@ -34,8 +34,14 @@ const onest = Onest({ variable: "--font-onest", subsets: ["latin", "latin-ext", 
 const ptSans = PT_Sans({ variable: "--font-ptsans", subsets: ["latin", "latin-ext", "cyrillic", "cyrillic-ext"], weight: ["400", "700"], display: "swap", preload: false });
 const ptNarrow = PT_Sans_Narrow({ variable: "--font-ptnarrow", subsets: ["latin", "latin-ext", "cyrillic", "cyrillic-ext"], weight: ["400", "700"], display: "swap", preload: false });
 
+// Lanshift (/root/lanshift-design/DESIGN.md): Manrope 400/500/600 for the interface, JetBrains Mono 500 only for times,
+// money and seat IDs. A second JetBrains Mono entry with the -ext ranges carries the ₴ sign; the entry above stays as it
+// is for the four club themes. Both families: SIL OFL 1.1, Latin and Cyrillic.
+const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin", "latin-ext", "cyrillic", "cyrillic-ext"], weight: ["400", "500", "600"], display: "swap", preload: false });
+const jetbrainsLs = JetBrains_Mono({ variable: "--font-jetbrains-ls", subsets: ["latin", "latin-ext", "cyrillic", "cyrillic-ext"], weight: ["500"], display: "swap", preload: false });
+
 const fontVariables = [exo2, jetbrains, orbitron, inter, plexSans, plexMono, pressStart, rubik,
-  geologica, firaCond, martian, alegreya, fira, onest, ptSans, ptNarrow].map(f => f.variable).join(" ");
+  geologica, firaCond, martian, alegreya, fira, onest, ptSans, ptNarrow, manrope, jetbrainsLs].map(f => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: "Club Management System",

@@ -1,5 +1,5 @@
 {
-  "comment": "Club styles (styles phase 1). Read by app/styles.ts, app/theme-script.ts and scripts/check-tokens.mjs. The ids and modes must match Cms.Shared.ClubStyles. themes: the four club themes with a dark and a light mode (the mode is the default). styles: the six new styles with one mode, the navigation (side or top) and the lock screen theme that the PCs get (ClubStyles.LauncherTheme).",
+  "comment": "Club styles (styles phase 1). Read by app/styles.ts, app/theme-script.ts and scripts/check-tokens.mjs. The ids and modes must match Cms.Shared.ClubStyles. themes: the four club themes with a dark and a light mode (the mode is the default). styles: the new styles with one mode, the navigation (side or top) and the lock screen theme that the PCs get (ClubStyles.LauncherTheme).",
   "themes": {
     "cyber": { "mode": "dark" },
     "pro-dark": { "mode": "dark" },
@@ -12,6 +12,7 @@
     "notebook": { "mode": "light", "nav": "side", "launcher": "light" },
     "onair": { "mode": "dark", "nav": "side", "launcher": "pro-dark" },
     "keycaps": { "mode": "light", "nav": "top", "launcher": "light" },
-    "lan2004": { "mode": "dark", "nav": "top", "launcher": "pro-dark" }
+    "lan2004": { "mode": "dark", "nav": "top", "launcher": "pro-dark" },
+    "lanshift": { "mode": "dark", "nav": "side", "launcher": "pro-dark" }
   }
 }

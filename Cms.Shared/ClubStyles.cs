@@ -5,7 +5,8 @@ namespace Cms.Shared;
 /// UI: design tokens (admin-ui/app/themes.css), the hall view and small signature parts. The four club themes of
 /// <see cref="ClubThemes"/> are styles too and keep their two modes. The six new styles have one mode each:
 /// plan (A, light floor plan), board (B, dark departure board), notebook (C, light squared paper), onair (D, dark
-/// esports broadcast), keycaps (E, light keycap hall) and lan2004 (F, olive LAN club of the 2000s, a dark mode).
+/// esports broadcast), keycaps (E, light keycap hall), lan2004 (F, olive LAN club of the 2000s, a dark mode) and
+/// lanshift (quiet graphite with one Signal Blue accent and an editable hall map, a dark mode).
 /// The lock screens of the club PCs know only the four themes: the server sends them <see cref="LauncherTheme"/>,
 /// the nearest theme. An older agent that still gets an unknown name reads it as cyber (ClubThemes.Normalize).
 /// </summary>
@@ -17,9 +18,10 @@ public static class ClubStyles
     public const string OnAir = "onair";
     public const string Keycaps = "keycaps";
     public const string Lan2004 = "lan2004";
+    public const string Lanshift = "lanshift";
 
     /// <summary>The new styles, in the order of the style picker.</summary>
-    public static readonly IReadOnlyList<string> New = new[] { Plan, Board, Notebook, OnAir, Keycaps, Lan2004 };
+    public static readonly IReadOnlyList<string> New = new[] { Plan, Board, Notebook, OnAir, Keycaps, Lan2004, Lanshift };
 
     /// <summary>Every style id: the four club themes, then the new styles.</summary>
     public static readonly IReadOnlyList<string> All = ClubThemes.All.Concat(New).ToArray();
@@ -34,6 +36,7 @@ public static class ClubStyles
             [OnAir] = (ClubThemes.DarkMode, "#121925", ClubThemes.ProDark),
             [Keycaps] = (ClubThemes.LightMode, "#FBFBFB", ClubThemes.Light),
             [Lan2004] = (ClubThemes.DarkMode, "#434A3A", ClubThemes.ProDark),
+            [Lanshift] = (ClubThemes.DarkMode, "#17191C", ClubThemes.ProDark),
         };
 
     /// <summary>The style id (any case, spaces around it are ignored); null for an unknown style.</summary>
@@ -46,7 +49,7 @@ public static class ClubStyles
     /// <summary>The style, or cyber when it is missing or unknown (a newer server, a manual database edit).</summary>
     public static string Normalize(string? style) => Find(style) ?? ClubThemes.Cyber;
 
-    /// <summary>True for the six new styles (one mode, their own hall view).</summary>
+    /// <summary>True for the new styles (one mode, their own hall view).</summary>
     public static bool IsNew(string? style) => NewStyles.ContainsKey(Normalize(style));
 
     /// <summary>The modes of the style: both for a club theme, the one mode of a new style.</summary>

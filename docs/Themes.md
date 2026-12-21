@@ -109,6 +109,7 @@ mockups (x/design3 and x/design4). Each new style has one mode, so the dark/ligh
 | Зал в ефірі (D) | `onair` | dark | side | player name plates by zone in team colours, the "Далі" rail | red time tag for 10 minutes or less |
 | Зал на клавішах (E) | `keycaps` | light | top | a keyboard: one keycap per PC, the space bar starts a session (also the Space key) | the keycap |
 | Локалка 2004 (F) | `lan2004` | dark (olive) | top | the Tab scoreboard with team sections, a radar, the money in the HUD | yellow number keys 1-4 (+30 min, +1 h, pause, end) |
+| Lanshift | `lanshift` | dark (graphite) | side | the hall map on the owner's layout, Live and Edit layout (see below) | the snap grid mark; the dot grid in Edit layout |
 
 Every hall view draws the same data as the PC map and calls the same actions: a click on a seat opens the same PC menu
 (start, +30 min, pause, transfer, end, check-in, lock, power, message). On a phone every new style has a bottom tab bar.
@@ -133,6 +134,23 @@ mockups): Geologica (plan); Fira Sans Extra Condensed and Martian Mono (board); 
 block, that every block defines the same tokens, and that the text colours reach 4.5:1 (the same rule as
 `ThemeTokensParityTests`). `ClubStylesTests` and `BrandingTests` cover the names, the modes, the lock screen theme and the
 manager endpoint.
+
+## Lanshift
+
+Lanshift is a new style with one mode (dark), from the design system in `/root/lanshift-design/DESIGN.md` (on the build
+host, not in the repository). It is quiet graphite for a 12-hour night shift: Night Graphite `#17191c` page, Desk Graphite
+`#1f2124` cards, Raised Graphite `#2a2c30` for hover and the active item, hairlines of Warm Paper at 9 %, one Signal Blue
+accent `#4c97f5` (text on it `#17191c`), and three seat state colours: Free Sage `#7fae95`, Ending Amber `#e0a93b`,
+Over Red `#ec5a5e`. Fonts: Manrope 400/500/600 for the interface, JetBrains Mono 500 only for times, money and seat IDs
+(SIL OFL 1.1, self-hosted by next/font).
+
+| Item | Value |
+| --- | --- |
+| Id | `lanshift`, side navigation, the lock screens show `pro-dark` |
+| Exact colours | The `--ls-*` palette in `admin-ui/app/themes.css` (hall map, seat tiles, outlines, the mark) |
+| Shared text tokens | `--accent-text` and `--info` `#6ba7f3`, `--danger` `#ed8586`, `--ok` `#80af96`: the design colours lifted towards Warm Paper until they pass 4.5:1 on their own 20 % fill (the rule of `ThemeTokensParityTests`) |
+| Chrome | The Lanshift mark (five dots and a seat tilted by 10 degrees) and the wordmark replace the club logo in the sidebar |
+| Hall map | `admin-ui/app/halls/lanshift.tsx`: seat tiles on the owner's layout, rooms per zone, Live and Edit layout |
 
 ## Readability rules
 
