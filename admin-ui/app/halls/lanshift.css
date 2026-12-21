@@ -43,13 +43,17 @@
 .ls-room-label em { font-style: normal; font-weight: 400; color: var(--ls-muted); }
 
 /* The seat tile: ID, time left, price per hour or a state word, the 3 px time line */
-.ls-seat { position: absolute; width: 80px; height: 96px; padding: 8px; display: flex; flex-direction: column; background: var(--ls-desk); border: 1px solid var(--ls-hair); border-radius: 10px; color: var(--ls-paper); cursor: pointer; user-select: none; -webkit-user-select: none; }
+/* Absolute on the canvas: stronger than the .hv [data-pc] { position: relative } of halls.css */
+.hv.hv-lanshift .ls-seat { position: absolute; }
+.ls-seat { width: 80px; height: 96px; padding: 8px; display: flex; flex-direction: column; background: var(--ls-desk); border: 1px solid var(--ls-hair); border-radius: 10px; color: var(--ls-paper); cursor: pointer; user-select: none; -webkit-user-select: none; }
 .ls-seat:hover { background: var(--ls-raised); }
 .ls-seat:focus-visible { outline: 2px solid var(--ls-blue); outline-offset: 2px; }
 .ls-seat > span { display: block; }
 .ls-id { font-family: var(--font-mono); font-weight: 500; font-size: 12px; line-height: 16px; color: var(--ls-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .ls-t { margin-top: 4px; font-family: var(--font-mono); font-weight: 500; font-size: 20px; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ls-t.word { font-family: var(--font-body); }
+/* A long state word ("Вільний") takes the next size down of the scale, so it stays inside the 80 px tile */
+.ls-t.word.long { font-size: 16px; }
 .ls-p { font-size: 12px; line-height: 16px; color: var(--ls-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-p.mono { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
 .ls-line { margin-top: auto; height: 3px; border-radius: 2px; background: var(--ls-track); overflow: hidden; }

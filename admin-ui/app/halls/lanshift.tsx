@@ -107,7 +107,8 @@ function tileText(s: Seat, k: Kind, price: number | null, now: number): { big: s
     case 'paused': return { big: s.left === null ? '—' : hh(s.left), small: L().paused, mono: false };
     case 'open': {
       const start = s.startUtc ? new Date(s.startUtc).getTime() : NaN;
-      return { big: start <= now ? `+${hh(Math.floor((now - start) / 60000))}` : '—', small: L().open, mono: false };
+      // The time played: a session without an end has no time left (the word "open" says so; a + does not fit the tile)
+      return { big: start <= now ? hh(Math.floor((now - start) / 60000)) : '—', small: L().open, mono: false };
     }
     case 'book': return { big: s.resv?.held ? s.resv.startLocal : s.event?.startLocal ?? '—', small: L().booked, mono: false };
     default: return { big: '—', small: s.state === 'pending' ? L().pending : L().offline, mono: false };
@@ -122,7 +123,7 @@ function Tile({ s, k, pos, price, now, className, extra, children }: {
   return (
     <div className={`ls-seat ${k} ${className ?? ''}`} style={{ left: pos.x, top: pos.y }} {...extra}>
       <span className="ls-id">{s.host}</span>
-      <span className={`ls-t ${k === 'free' ? 'word' : ''}`}>{text.big}</span>
+      <span className={`ls-t ${k === 'free' ? 'word' : ''} ${k === 'free' && text.big.length > 5 ? 'long' : ''}`}>{text.big}</span>
       <span className={`ls-p ${text.mono ? 'mono' : ''}`}>{text.small}</span>
       <span className="ls-line" aria-hidden="true">{(k === 'busy' || k === 'end' || k === 'paused') && <i style={{ width: `${linePct(s)}%` }} />}</span>
       {children}
@@ -188,8 +189,8 @@ export function LanshiftHall({ p, banner }: { p: HallProps; banner?: ReactNode }
     return () => window.removeEventListener('keydown', onKey);
   }, [mode]);
 
-  // Rooms: one outline per zone around its seats as they are shown now (also while a seat is dragged)
-  const rooms = zones.map(z => ({ z, r: roomRect(z.seats.map(s => shown(s.id))) }));
+  // Rooms: one outline per zone around its seats; a lifted seat changes its room only when it is put down
+  const rooms = zones.map(z => ({ z, r: roomRect(z.seats.map(s => posOf(s.id))) }));
   const minX = Math.min(0, ...rooms.map(x => x.r.x)), minY = Math.min(0, ...rooms.map(x => x.r.y));
   const off = { x: -minX, y: -minY };   // stored positions near the corner would put a room label outside the canvas
   const width = Math.max(TILE_W, ...rooms.map(x => x.r.x + x.r.w)) + off.x + (mode === 'edit' ? EDIT_ROOM : 0);

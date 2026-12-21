@@ -155,7 +155,7 @@ Over Red `#ec5a5e`. Fonts: Manrope 400/500/600 for the interface, JetBrains Mono
 **The seat tile.** The seat ID (12 px, mono, muted), the time left (20 px, mono), the price per hour or a state word
 (12 px) and a 3 px time line that gets shorter as the paid time runs out. States: free (the word in sage, an empty
 track), busy (paper), ending at 15 minutes or less (amber time and line), paused (muted time), open session without an
-end (`+` and the time played), booked (a reservation or an event that holds the PC now: its start time and a dashed
+end (the time played and the word "open"), booked (a reservation or an event that holds the PC now: its start time and a dashed
 line), offline and waiting for approval (the tile steps back). There is no "over time" state: the server ends a prepaid
 session at its end (`SessionExpiryService`).
 

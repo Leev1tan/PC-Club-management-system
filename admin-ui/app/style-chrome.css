@@ -217,7 +217,9 @@
   & .ls-mark-seat { fill: var(--ls-blue); }
   & .ls-brand .sidebar-logo-text { font-family: var(--font-wordmark); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--ls-paper); }
   & .sidebar-nav { padding: 8px 0; }
-  & .sidebar-section { font-size: 12px; line-height: 16px; color: var(--ls-muted); padding: 16px 28px 4px; }
+  & .sidebar-section { font-size: 12px; line-height: 16px; color: var(--ls-muted); padding: 16px 28px 4px; text-transform: lowercase; }
+  /* Sentence case: the section names are capitals in i18n.ts for the club themes */
+  & .sidebar-section::first-letter { text-transform: uppercase; }
   & .nav-item { height: 36px; padding: 0 12px; margin: 2px 16px; width: calc(100% - 32px); gap: 12px; border-radius: 8px; color: var(--ls-muted); font-size: 14px; font-weight: 500; }
   & .nav-item:hover { background: var(--ls-raised); color: var(--ls-paper); }
   & .nav-item.active { background: var(--ls-raised); color: var(--ls-paper); font-weight: 500; }
