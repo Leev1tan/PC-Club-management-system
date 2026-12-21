@@ -1276,3 +1276,11 @@
   --zone-4: #2a2c30;
   --font-figures: var(--font-jetbrains-ls), 'JetBrains Mono', monospace;
 }
+
+/* Lanshift: the happy-hour strip is information, not a seat state. No zone hue dots (one accent rule) and no amber,
+   because amber means "ending, 15 min or less" on the hall map. */
+[data-theme="lanshift"] .happy-strip .zone-dot { display: none; }
+[data-theme="lanshift"] .happy-chip { border-radius: 8px; font-size: 12px; padding: 4px 12px; gap: 8px; }
+[data-theme="lanshift"] .happy-chip.active {
+  color: var(--text-primary); border-color: var(--border); background: var(--bg-card);
+}
