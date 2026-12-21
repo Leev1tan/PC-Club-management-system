@@ -14,6 +14,8 @@ export type HallDevice = {
   occupancyStatus: string; activeSessionId: string | null; activeUserId: string | null; sessionEndUtc: string | null;
   enrollment?: string; sessionPausedUtc?: string | null; sessionLabel?: string | null; sessionIsPackage?: boolean;
   currentGame?: string | null; currentGameColor?: string | null; reservation?: PcReservation | null; event?: PcEvent | null;
+  /** The place of the seat on the Lanshift hall map: the top left corner in px on the 20 px grid (null: not placed). */
+  positionX?: number | null; positionY?: number | null;
 };
 export type HallZone = { id: string; name: string; color: string; sortOrder: number };
 export type HallSession = {

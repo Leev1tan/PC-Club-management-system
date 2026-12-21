@@ -1343,6 +1343,18 @@ export const uk = {
       keys: 'Клавіші', radar: 'Мапа залу', radarHint: 'вид згори', today: 'сьогодні', cash: 'Каса: {amount}', next: 'Наступна бронь: {text}',
       soon: 'Закінчуються', soonHint: 'до 10 хв', all: 'Усі', pause: 'пауза', resume: 'продовжити', end: 'завершити', select: 'Стрілки вибирають ПК, 1–4 діють на нього',
     },
+    lanshift: {
+      map: 'План залу', live: 'Наживо', edit: 'Редагувати план', modes: 'Режим плану',
+      save: 'Зберегти план', cancel: 'Скасувати', undo: 'Крок назад',
+      free: 'Вільний', booked: 'бронь', offline: 'офлайн', paused: 'пауза', open: 'відкрита', pending: 'чекає схвалення',
+      seats: 'місць', busy: 'зайняті', freeN: 'вільні', ending: 'закінчуються', bookedN: 'бронь', offlineN: 'офлайн', pausedN: 'пауза',
+      legendBusy: 'Зайнятий', legendEnding: 'Лишилось 15 хв або менше', legendFree: 'Вільний', legendBooked: 'Бронь', legendOffline: 'Офлайн',
+      editHint: 'Перетягніть місце або виберіть його й рухайте стрілками, крок 20 px. Зміни діють після «Зберегти план».',
+      firstSave: 'Місця без позиції стоять за зонами. «Зберегти план» запише позиції всіх місць.',
+      selected: '{host} · {zone} · {x}, {y}', was: 'було {x}, {y}', none: 'Виберіть місце',
+      changed: 'Змінено місць: {n}', discard: 'Скасувати незбережені зміни плану?',
+      saved: 'План залу збережено: {n} місць', failed: 'Не збережено місць: {n}',
+    },
     z: {
       variance: 'Розбіжність', short: 'не вистачає готівки', over: 'зайва готівка', exact: 'готівка збігається',
       chain: 'Готівка в касі: від розмінної суми до перерахунку', float: 'Розмінна', in: 'Надійшло', out: 'Видано', expected: 'Очікується', counted: 'Пораховано',
@@ -2866,6 +2878,18 @@ export const en: typeof uk = {
     lan2004: {
       keys: 'Keys', radar: 'Hall map', radarHint: 'top view', today: 'today', cash: 'Cash: {amount}', next: 'Next booking: {text}',
       soon: 'Ending', soonHint: 'within 10 min', all: 'All', pause: 'pause', resume: 'resume', end: 'end', select: 'Arrows choose a PC, 1-4 act on it',
+    },
+    lanshift: {
+      map: 'Hall map', live: 'Live', edit: 'Edit layout', modes: 'Map mode',
+      save: 'Save layout', cancel: 'Cancel', undo: 'Undo',
+      free: 'Free', booked: 'booked', offline: 'offline', paused: 'paused', open: 'open', pending: 'waits for approval',
+      seats: 'seats', busy: 'busy', freeN: 'free', ending: 'ending', bookedN: 'booked', offlineN: 'offline', pausedN: 'paused',
+      legendBusy: 'Busy', legendEnding: 'Ending, 15 min or less', legendFree: 'Free', legendBooked: 'Booked', legendOffline: 'Offline',
+      editHint: 'Drag a seat, or select it and use the arrow keys, step 20 px. Changes go live after Save layout.',
+      firstSave: 'Seats without a position stand by zone. Save layout writes the position of every seat.',
+      selected: '{host} · {zone} · {x}, {y}', was: 'was {x}, {y}', none: 'Select a seat',
+      changed: 'Changed seats: {n}', discard: 'Discard the unsaved layout changes?',
+      saved: 'Hall layout saved: {n} seats', failed: 'Not saved: {n} seats',
     },
     z: {
       variance: 'Variance', short: 'cash is missing', over: 'extra cash', exact: 'the cash matches',

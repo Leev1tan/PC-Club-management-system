@@ -1,0 +1,59 @@
+/* Lanshift hall map (/root/lanshift-design/DESIGN.md, reference/index.html): one canvas, one seat tile,
+   positions on the 20 px grid. Colours only from the --ls-* palette of app/themes.css. Type: 12 / 14 / 20. */
+.hv.hv-lanshift { display: block; color: var(--ls-paper); }
+.hv-lanshift .ls-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 40px; margin-bottom: 12px; }
+.hv-lanshift .ls-head .page-title { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; margin: 0; white-space: nowrap; }
+.hv-lanshift .ls-grow { flex: 1; }
+.hv-lanshift .ls-head .hv-start { margin-left: 0; }
+
+/* The counts and the legend of the time line */
+.ls-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 40px; margin-bottom: 16px; font-size: 14px; color: var(--ls-muted); }
+.ls-legend > span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ls-legend b { color: var(--ls-paper); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ls-legend .f b { color: var(--ls-sage); }
+.ls-legend .e b { color: var(--ls-amber); }
+.ls-legend .ls-legend-note { font-size: 12px; margin-left: auto; }
+.ls-sw { position: relative; display: inline-block; width: 24px; height: 3px; border-radius: 2px; background: var(--ls-track); overflow: hidden; }
+.ls-sw::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+.ls-sw.busy::before { width: 60%; background: var(--ls-paper); }
+.ls-sw.end::before { width: 15%; background: var(--ls-amber); }
+.ls-sw.paused::before { width: 60%; background: var(--ls-muted); }
+.ls-sw.book { height: 0; border-radius: 0; background: none; border-top: 1px dashed var(--ls-muted); }
+.ls-sw.off { opacity: 0.45; }
+
+/* The canvas: rooms and seats */
+.ls-viewport { overflow: auto; padding-bottom: 8px; }
+.ls-canvas { position: relative; }
+.ls-room { position: absolute; border: 1px solid var(--ls-hair-strong); border-radius: 12px; pointer-events: none; }
+.ls-room-label { position: absolute; left: 20px; top: 8px; max-width: calc(100% - 40px); display: flex; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ls-paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-room-label em { font-style: normal; font-weight: 400; color: var(--ls-muted); }
+
+/* The seat tile: ID, time left, price per hour or a state word, the 3 px time line */
+.ls-seat { position: absolute; width: 80px; height: 96px; padding: 8px; display: flex; flex-direction: column; background: var(--ls-desk); border: 1px solid var(--ls-hair); border-radius: 10px; color: var(--ls-paper); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ls-seat:hover { background: var(--ls-raised); }
+.ls-seat:focus-visible { outline: 2px solid var(--ls-blue); outline-offset: 2px; }
+.ls-seat > span { display: block; }
+.ls-id { font-family: var(--font-mono); font-weight: 500; font-size: 12px; line-height: 16px; color: var(--ls-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ls-t { margin-top: 4px; font-family: var(--font-mono); font-weight: 500; font-size: 20px; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ls-t.word { font-family: var(--font-body); }
+.ls-p { font-size: 12px; line-height: 16px; color: var(--ls-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-p.mono { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ls-line { margin-top: auto; height: 3px; border-radius: 2px; background: var(--ls-track); overflow: hidden; }
+.ls-line i { display: block; height: 3px; background: var(--ls-paper); }
+.ls-seat.free .ls-t { color: var(--ls-sage); }
+.ls-seat.end .ls-t { color: var(--ls-amber); }
+.ls-seat.end .ls-line i { background: var(--ls-amber); }
+.ls-seat.paused .ls-t { color: var(--ls-muted); }
+.ls-seat.paused .ls-line i { background: var(--ls-muted); }
+.ls-seat.book .ls-t { color: var(--ls-muted); }
+.ls-seat.book .ls-line { height: 0; border-radius: 0; background: none; border-top: 1px dashed var(--ls-muted); }
+/* Offline: the tile steps back (the PC menu inside it keeps full strength) */
+.ls-seat.off { background: color-mix(in srgb, var(--ls-desk) 45%, var(--ls-night)); }
+.ls-seat.off > span { opacity: 0.45; }
+.ls-seat.off .ls-t { color: var(--ls-muted); }
+.ls-seat.sel { z-index: 3; border-color: var(--ls-blue); box-shadow: 0 0 0 1px var(--ls-blue); }
+.ls-seat .popover { top: calc(100% + 4px); cursor: default; }
+
+@media (max-width: 768px) {
+  .ls-legend .ls-legend-note { display: none; }
+}

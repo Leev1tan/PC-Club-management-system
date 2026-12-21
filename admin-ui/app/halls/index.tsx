@@ -5,6 +5,7 @@ import { cash, dateOnly, fmt, t } from '../i18n';
 import { BoardHall } from './board';
 import { KeycapsHall } from './keycaps';
 import { LanHall } from './lan2004';
+import { LanshiftHall } from './lanshift';
 import { HallProps, zonePrice } from './model';
 import { NotebookHall } from './notebook';
 import { OnAirHall } from './onair';
@@ -21,6 +22,7 @@ export function HallView({ style, p, banner }: { style: string; p: HallProps; ba
     case 'onair': return <OnAirHall p={p} banner={banner} />;
     case 'keycaps': return <KeycapsHall p={p} banner={banner} />;
     case 'lan2004': return <LanHall p={p} banner={banner} />;
+    case 'lanshift': return <LanshiftHall p={p} banner={banner} />;
     default: return null;
   }
 }
